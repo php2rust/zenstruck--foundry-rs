@@ -234,6 +234,25 @@ impl PersistenceManager {
         Ok(object_from_db)
     }
 
+    /// `delete($object)`: the object Doctrine removed (a detached object
+    /// is reattached first). The port has no proxies nor lazy objects.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn delete(&self, object: &Object) -> Result<Object, Thrown> {
+        // Doctrine cannot remove a detached object
+        let object = self.reattach(object)?;
+
+        let om = self
+            .strategy_for(object.class())?
+            .object_manager_for(object.class())?;
+        om.remove(&object)?;
+        self.flush(&om)?;
+
+        Ok(object)
+    }
+
     /// `reattach($object)`.
     ///
     /// # Errors
