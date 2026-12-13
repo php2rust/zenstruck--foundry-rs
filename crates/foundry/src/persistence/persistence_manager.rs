@@ -15,8 +15,8 @@
     reason = "the strategies and managers are shared objects (Arc), as PHP shares objects"
 )]
 
-use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::{fmt, mem};
 
 use php_value::value::same_object;
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -39,6 +39,7 @@ pub type Strategies =
 pub type AfterPersistCallback = Box<dyn FnOnce() -> Result<bool, Thrown> + Send + Sync>;
 
 /// The state PHP keeps in the manager's properties.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's flags")]
 #[derive(Default)]
 struct State {
     flush: bool,
@@ -78,7 +79,7 @@ impl PersistenceManager {
         }
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+    fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(ignore_poison)
     }
 
@@ -310,7 +311,7 @@ impl PersistenceManager {
 
     /// `resetDatabaseManager()`.
     #[must_use]
-    pub fn reset_database_manager(&self) -> &Arc<ResetDatabaseManager> {
+    pub const fn reset_database_manager(&self) -> &Arc<ResetDatabaseManager> {
         &self.reset_database_manager
     }
 
@@ -344,7 +345,7 @@ impl PersistenceManager {
             if !state.flush || state.after_persist_callbacks.is_empty() {
                 return Ok(false);
             }
-            std::mem::take(&mut state.after_persist_callbacks)
+            mem::take(&mut state.after_persist_callbacks)
         };
 
         let mut should_flush = false;

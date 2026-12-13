@@ -2,6 +2,11 @@
 //!
 //! Upstream: fakerphp/faker src/Faker/Provider/en_US/Person.php
 
+#![expect(
+    clippy::doc_markdown,
+    reason = "the Upstream line names upstream's `en_US` path"
+)]
+
 /// `$maleNameFormats`.
 pub const MALE_NAME_FORMATS: &[&str] = &[
     "{{firstNameMale}} {{lastName}}",

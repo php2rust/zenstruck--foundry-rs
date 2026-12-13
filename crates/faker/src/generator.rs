@@ -3,11 +3,12 @@
 //!
 //! Upstream: fakerphp/faker src/Faker/Generator.php
 
+use std::error::Error;
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
 
 use crate::mt_rand::MtRand;
-use crate::provider::person;
+use crate::provider::{base, person};
 
 /// An unknown formatter: `InvalidArgumentException`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +20,7 @@ impl fmt::Display for UnknownFormat {
     }
 }
 
-impl std::error::Error for UnknownFormat {}
+impl Error for UnknownFormat {}
 
 /// `Faker\Generator` with the `en_US` person provider.
 #[derive(Debug, Default)]
@@ -40,6 +41,11 @@ impl Generator {
     }
 
     /// `seed($seed)`: `mt_srand((int) $seed)`, or a random seed.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "mt_srand() takes the low 32 bits"
+    )]
     pub fn seed(&self, seed: Option<i64>) {
         // `mt_srand()` takes the low 32 bits.
         let mt = seed.map_or_else(MtRand::default, |seed| MtRand::new(seed as u32));
@@ -48,7 +54,7 @@ impl Generator {
 
     /// `numberBetween($int1, $int2)`.
     pub fn number_between(&self, int1: i64, int2: i64) -> i64 {
-        self.with_mt(|mt| crate::provider::base::number_between(mt, int1, int2))
+        self.with_mt(|mt| base::number_between(mt, int1, int2))
     }
 
     /// `format($format)`: the formatter `format` of a provider.
@@ -61,14 +67,12 @@ impl Generator {
             "name" => return Ok(self.name(None)),
             "firstName" => {
                 return self.parse(self.with_mt(|mt| {
-                    crate::provider::base::random_element(mt, person::FIRST_NAME_FORMAT)
-                        .unwrap_or_default()
+                    base::random_element(mt, person::FIRST_NAME_FORMAT).unwrap_or_default()
                 }));
             }
             "title" => {
                 return self.parse(self.with_mt(|mt| {
-                    crate::provider::base::random_element(mt, person::TITLE_FORMAT)
-                        .unwrap_or_default()
+                    base::random_element(mt, person::TITLE_FORMAT).unwrap_or_default()
                 }));
             }
             "firstNameMale" => self.with_mt(person::first_name_male).to_owned(),

@@ -1,5 +1,6 @@
-//! The run-time constructors of Foundry's services. Not upstream's: PHP's
-//! container runs `new $class(...$arguments)`; a Rust container calls
+//! The run-time constructors of Foundry's services.
+//!
+//! Not upstream's: PHP's container runs `new $class(...$arguments)`; a Rust container calls
 //! these. [`ZenstruckFoundryBundle`](crate::ZenstruckFoundryBundle)'s
 //! `build()` adds them to the container's classes.
 //!
@@ -16,6 +17,7 @@
 
 pub mod object;
 
+use std::result::Result as StdResult;
 use std::sync::Arc;
 
 use faker::{Factory, Generator};
@@ -128,20 +130,24 @@ fn strings(arguments: &PhpArray, position: i64, name: &str) -> Vec<String> {
 
 /// The values of an iterable argument (an array or a
 /// `RewindableGenerator`), read when it is used.
-fn iterable_values(iterable: &Value) -> std::result::Result<Vec<Value>, Thrown> {
+fn iterable_values(iterable: &Value) -> StdResult<Vec<Value>, Thrown> {
     match iterable {
         Value::Array(array) => Ok(array.values().cloned().collect()),
-        Value::Object(object) => match object.downcast_ref::<RewindableGenerator>() {
-            Some(generator) => generator
-                .get_iterator()
-                .map(|pair| pair.map(|(_, value)| value).map_err(|e| thrown(&e)))
-                .collect(),
-            None => Err(Thrown::new(
-                "TypeError",
-                format!("An iterable was expected, {} given.", iterable.debug_type()),
-                0,
-            )),
-        },
+        Value::Object(object) => object.downcast_ref::<RewindableGenerator>().map_or_else(
+            || {
+                Err(Thrown::new(
+                    "TypeError",
+                    format!("An iterable was expected, {} given.", iterable.debug_type()),
+                    0,
+                ))
+            },
+            |generator| {
+                generator
+                    .get_iterator()
+                    .map(|pair| pair.map(|(_, value)| value).map_err(|e| thrown(&e)))
+                    .collect()
+            },
+        ),
         Value::Null => Ok(Vec::new()),
         other => Err(Thrown::new(
             "TypeError",
@@ -155,7 +161,7 @@ fn iterable_values(iterable: &Value) -> std::result::Result<Vec<Value>, Thrown> 
 fn lazy_services<T: ?Sized + 'static>(
     iterable: Value,
     of: impl Fn(&Value) -> Option<Arc<T>> + Send + Sync + 'static,
-) -> Box<dyn Fn() -> std::result::Result<Vec<Arc<T>>, Thrown> + Send + Sync> {
+) -> Box<dyn Fn() -> StdResult<Vec<Arc<T>>, Thrown> + Send + Sync> {
     Box::new(move || {
         iterable_values(&iterable)?
             .iter()
@@ -202,19 +208,18 @@ fn add_static(
     let implementation = MethodMetadata::default()
         .with_implementation(implementation)
         .implementation;
-    match metadata
+    if let Some(known) = metadata
         .methods
         .iter_mut()
         .find(|m| m.name.eq_ignore_ascii_case(method))
     {
-        Some(known) => known.implementation = implementation,
-        None => {
-            let mut known = MethodMetadata::public(method)
-                .with_static(true)
-                .with_return_type(return_type);
-            known.implementation = implementation;
-            metadata.methods.push(known);
-        }
+        known.implementation = implementation;
+    } else {
+        let mut known = MethodMetadata::public(method)
+            .with_static(true)
+            .with_return_type(return_type);
+        known.implementation = implementation;
+        metadata.methods.push(known);
     }
     registry.add_class(metadata);
 }
@@ -225,6 +230,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_persistence(registry);
 }
 
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 fn register_configuration(registry: &mut ClassRegistry) {
     add(registry, Configuration::CLASS, |arguments| {
         let class = Configuration::CLASS;
@@ -425,7 +431,7 @@ pub fn run_time_classes() -> ClassRegistry {
 /// # Errors
 ///
 /// A `TypeError` for another value.
-pub fn configuration_of(value: &Value) -> std::result::Result<Arc<Configuration>, Thrown> {
+pub fn configuration_of(value: &Value) -> StdResult<Arc<Configuration>, Thrown> {
     ServiceObject::<Configuration>::of(value).ok_or_else(|| {
         Thrown::new(
             "TypeError",

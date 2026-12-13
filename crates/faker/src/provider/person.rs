@@ -3,6 +3,11 @@
 //!
 //! Upstream: fakerphp/faker src/Faker/Provider/Person.php src/Faker/Provider/en_US/Person.php
 
+#![expect(
+    clippy::doc_markdown,
+    reason = "the Upstream line names upstream's `en_US` path"
+)]
+
 use crate::mt_rand::MtRand;
 use crate::provider::base::random_element;
 use crate::provider::en_us::person as en_us;

@@ -146,6 +146,7 @@ fn ordered<T: Clone>(hooks: &Hooks<T>) -> Vec<T> {
 pub const PRIORITY_SCHEDULE_FOR_INSERT: i64 = -10;
 
 /// `Zenstruck\Foundry\Persistence\PersistentObjectFactory`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's flags")]
 #[derive(Clone)]
 pub struct PersistentObjectFactory {
     definition: Arc<dyn FactoryDefinition>,
@@ -183,7 +184,7 @@ impl PersistentObjectFactory {
         attributes: Attributes,
     ) -> Result<Self, Thrown> {
         let factory = Self {
-            definition: Arc::clone(&definition),
+            definition,
             attributes: Vec::new(),
             before_instantiate: BTreeMap::new(),
             after_instantiate: BTreeMap::new(),
@@ -194,6 +195,7 @@ impl PersistentObjectFactory {
             in_events_scope: false,
         };
 
+        let definition = Arc::clone(&factory.definition);
         Ok(definition
             .initialize(factory.initialize_internal())?
             .with(attributes))

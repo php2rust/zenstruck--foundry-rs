@@ -119,6 +119,10 @@ impl FactoryCollection {
     /// # Errors
     ///
     /// What a creation throws.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "upstream's create($attributes)"
+    )]
     pub fn create(&self, attributes: Attributes) -> Result<Vec<Object>, Thrown> {
         let mut factories = self.all()?;
 
@@ -147,6 +151,7 @@ impl FactoryCollection {
     /// # Errors
     ///
     /// None today; PHP's items callable may throw.
+    #[expect(clippy::unnecessary_wraps, reason = "PHP's items callable may throw")]
     pub fn all(&self) -> Result<Vec<PersistentObjectFactory>, Thrown> {
         let factories: Vec<PersistentObjectFactory> = match &self.items {
             Items::Factories(factories) => factories.clone(),

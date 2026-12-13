@@ -1,4 +1,6 @@
 //! `mt_srand()` / `mt_rand()` against PHP.
+//!
+//! Upstream: none
 
 use faker::mt_rand::MtRand;
 use rstest::rstest;

@@ -69,7 +69,7 @@ impl Configuration {
     /// `new Configuration($factories, $fakerAdapter, $instantiator,
     /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         faker_adapter: Arc<FakerAdapter>,
         instantiator: Instantiator,
         persistence: Option<Arc<PersistenceManager>>,
@@ -126,12 +126,14 @@ impl Configuration {
 
     /// `inADataProvider()`: data providers are not ported.
     #[must_use]
+    #[expect(clippy::unused_self, reason = "upstream's instance method")]
     pub const fn in_a_data_provider(&self) -> bool {
         false
     }
 
     /// `isInMemoryEnabled()`: in-memory repositories are not ported.
     #[must_use]
+    #[expect(clippy::unused_self, reason = "upstream's instance method")]
     pub const fn is_in_memory_enabled(&self) -> bool {
         false
     }

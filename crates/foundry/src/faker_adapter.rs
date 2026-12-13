@@ -18,6 +18,7 @@ use faker::Generator;
 use faker::mt_rand::MtRand;
 
 /// The static properties of `FakerAdapter`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's static flags")]
 #[derive(Debug, Default)]
 struct Statics {
     faker_seed: Option<i64>,
@@ -128,10 +129,9 @@ impl FakerAdapter {
 
 /// `seedForCurrentTest($runSeed)`: `crc32($runSeed.'::'.$testId)`.
 fn seed_for_current_test(run_seed: i64, current_test_id: Option<&str>) -> i64 {
-    match current_test_id {
-        None => run_seed,
-        Some(test_id) => i64::from(crc32(format!("{run_seed}::{test_id}").as_bytes())),
-    }
+    current_test_id.map_or(run_seed, |test_id| {
+        i64::from(crc32(format!("{run_seed}::{test_id}").as_bytes()))
+    })
 }
 
 /// PHP's `crc32()` (IEEE 802.3).

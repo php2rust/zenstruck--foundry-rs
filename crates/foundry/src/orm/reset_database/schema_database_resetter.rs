@@ -18,15 +18,15 @@
     reason = "Doctrine's managers and connections are shared objects (Arc), as PHP shares objects"
 )]
 
-use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::{fmt, fs};
 
 use php_value::{Key, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
 use php2rust_doctrine_dbal::platforms::SQLitePlatform;
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::exception::from_dbal;
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_orm::tools::schema_tool::SchemaTool;
@@ -66,7 +66,7 @@ impl SchemaDatabaseResetter {
 
     /// `new SchemaDatabaseResetter($registry, $managers, $connections)`.
     #[must_use]
-    pub fn new(registry: Value, managers: Vec<String>, connections: Vec<String>) -> Self {
+    pub const fn new(registry: Value, managers: Vec<String>, connections: Vec<String>) -> Self {
         Self {
             registry,
             managers,
@@ -124,7 +124,7 @@ impl SchemaDatabaseResetter {
                 if let Some(db_path) = db_path
                     && Path::new(&db_path).exists()
                 {
-                    std::fs::write(&db_path, b"").map_err(|e| {
+                    fs::write(&db_path, b"").map_err(|e| {
                         Thrown::new(
                             "ErrorException",
                             format!("file_put_contents({db_path}): Failed to open stream: {e}"),
@@ -174,8 +174,7 @@ impl SchemaDatabaseResetter {
 fn entity_manager(
     registry: &dyn ManagerRegistry,
     manager: &str,
-) -> Result<Arc<dyn php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface>, Thrown>
-{
+) -> Result<Arc<dyn EntityManagerInterface>, Thrown> {
     let om = registry.get_manager(Some(manager))?;
     entity_manager_of(om).ok_or_else(|| {
         Thrown::new(

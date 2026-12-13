@@ -51,7 +51,7 @@ impl OrmV3PersistenceStrategy {
 
     /// `new OrmV3PersistenceStrategy($registry)`.
     #[must_use]
-    pub fn new(registry: Value) -> Self {
+    pub const fn new(registry: Value) -> Self {
         Self { registry }
     }
 
@@ -69,6 +69,10 @@ impl OrmV3PersistenceStrategy {
 
     /// `getAssociationMapping($entityClass, $targetEntity, $field)`: the
     /// target entity and the inverse field of the mapping, with its kind.
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the metadata stays read while the mapping is used"
+    )]
     fn association(
         &self,
         entity_class: &str,

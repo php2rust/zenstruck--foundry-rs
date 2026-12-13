@@ -5,6 +5,7 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher as _, Hasher as _};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const N: usize = 624;
 const M: usize = 397;
@@ -25,11 +26,12 @@ impl Default for MtRand {
 }
 
 /// A random 32-bit seed (PHP: `php_random_bytes`).
+#[expect(clippy::cast_possible_truncation, reason = "the low 32 bits")]
 fn random_seed() -> u32 {
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u64(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
     );
     let bits = hasher.finish();
@@ -129,7 +131,7 @@ impl MtRand {
             return result;
         }
         let umax = umax + 1;
-        if umax & (umax - 1) == 0 {
+        if umax.is_power_of_two() {
             return result & (umax - 1);
         }
         let ceiling = u32::MAX - (u32::MAX % umax) - 1;
@@ -152,7 +154,7 @@ impl MtRand {
             return result;
         }
         let umax = umax + 1;
-        if umax & (umax - 1) == 0 {
+        if umax.is_power_of_two() {
             return result & (umax - 1);
         }
         let ceiling = u64::MAX - (u64::MAX % umax) - 1;

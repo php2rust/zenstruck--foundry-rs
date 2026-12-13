@@ -75,7 +75,7 @@ impl Hydrator {
             let parameter = key_name(key);
 
             if let Names::List(extra) = &self.extra_attributes
-                && extra.iter().any(|name| *name == parameter)
+                && extra.contains(&parameter)
             {
                 continue;
             }

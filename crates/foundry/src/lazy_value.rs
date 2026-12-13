@@ -39,6 +39,10 @@ impl LazyValue {
 
     /// `LazyValue::new($factory)`.
     #[must_use]
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "PHP's static constructor; the object is a PHP value"
+    )]
     pub fn new(factory: LazyFactory) -> Value {
         Value::new_object(Self {
             factory,
@@ -87,7 +91,7 @@ impl LazyValue {
         }
 
         if let Value::Array(array) = value {
-            value = Value::Array(normalize_array(array)?);
+            value = Value::Array(normalize_array(&array)?);
         }
 
         if self.memoize {
@@ -100,11 +104,11 @@ impl LazyValue {
 
 /// `normalizeArray($value)`: every lazy value in the (nested) array
 /// evaluated.
-fn normalize_array(array: PhpArray) -> Result<PhpArray, Thrown> {
+fn normalize_array(array: &PhpArray) -> Result<PhpArray, Thrown> {
     let mut normalized = PhpArray::new();
     for (key, value) in array.iter() {
         let value = match value {
-            Value::Array(inner) => Value::Array(normalize_array(inner.clone())?),
+            Value::Array(inner) => Value::Array(normalize_array(inner)?),
             value => match LazyValue::of(value) {
                 Some(lazy) => lazy.invoke()?,
                 None => value.clone(),
