@@ -1,7 +1,8 @@
-//! Port of the functions of `Zenstruck\Foundry\Persistence` that make
-//! objects: `persistent_factory()`, `persist()`, `refresh()` and
-//! `delete()`, with the anonymous factory class that
-//! `AnonymousFactoryGenerator` makes for them.
+//! Port of the functions of `Zenstruck\Foundry\Persistence`.
+//!
+//! `persistent_factory()`, `persist()`, `refresh()` and `delete()`, with
+//! the anonymous factory class that `AnonymousFactoryGenerator` makes for
+//! them.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/functions.php src/AnonymousFactoryGenerator.php
 
