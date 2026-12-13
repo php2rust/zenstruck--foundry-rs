@@ -8,7 +8,7 @@ config/persistence.php	-	47	ported	crates/foundry/src/config/persistence.rs
 config/services.php	-	44	ported	crates/foundry/src/config/services.rs
 skeleton/Factory.tpl.php	-	42	pending	
 skeleton/Story.tpl.php	-	4	pending	
-src/AnonymousFactoryGenerator.php	AnonymousFactoryGenerator	31	pending	
+src/AnonymousFactoryGenerator.php	AnonymousFactoryGenerator	31	ported	crates/foundry/src/persistence/functions.rs
 src/ArrayFactory.php	ArrayFactory	8	pending	
 src/Attribute/AsFixture.php	AsFixture	11	pending	
 src/Attribute/AsFoundryHook.php	AsFoundryHook	13	pending	
@@ -16,19 +16,19 @@ src/Attribute/ResetDatabase.php	ResetDatabase	5	pending
 src/Attribute/WithStory.php	WithStory	14	pending	
 src/Command/LoadFixturesCommand.php	LoadFixturesCommand	114	pending	
 src/Command/StubCommand.php	StubCommand	19	pending	
-src/Configuration.php	Configuration	130	pending	
+src/Configuration.php	Configuration	130	ported	crates/foundry/src/configuration.rs
 src/DependencyInjection/AsFixtureStoryCompilerPass.php	AsFixtureStoryCompilerPass	42	ported	crates/foundry/src/dependency_injection/as_fixture_story_compiler_pass.rs
 src/Exception/CannotCreateFactory.php	CannotCreateFactory	9	pending	
 src/Exception/FactoriesTraitNotUsed.php	FactoriesTraitNotUsed	44	pending	
-src/Exception/FoundryNotBooted.php	FoundryNotBooted	12	pending	
+src/Exception/FoundryNotBooted.php	FoundryNotBooted	12	ported	crates/foundry/src/exception.rs
 src/Exception/PersistenceDisabled.php	PersistenceDisabled	4	pending	
-src/Exception/PersistenceNotAvailable.php	PersistenceNotAvailable	4	pending	
-src/Factory.php	Factory	173	pending	
-src/FactoryCollection.php	FactoryCollection	181	pending	
+src/Exception/PersistenceNotAvailable.php	PersistenceNotAvailable	4	ported	crates/foundry/src/exception.rs
+src/Factory.php	Factory	173	ported	crates/foundry/src/persistence/persistent_object_factory.rs
+src/FactoryCollection.php	FactoryCollection	181	ported	crates/foundry/src/persistence/factory_collection.rs
 src/FactoryRegistry.php	FactoryRegistry	21	pending	
 src/FactoryRegistryInterface.php	FactoryRegistryInterface	5	pending	
-src/FakerAdapter.php	FakerAdapter	60	pending	
-src/ForceValue.php	ForceValue	17	pending	
+src/FakerAdapter.php	FakerAdapter	60	ported	crates/foundry/src/faker_adapter.rs
+src/ForceValue.php	ForceValue	17	ported	crates/foundry/src/lazy_value.rs
 src/InMemory/AsInMemoryTest.php	AsInMemoryTest	14	pending	
 src/InMemory/CannotEnableInMemory.php	CannotEnableInMemory	13	pending	
 src/InMemory/DependencyInjection/InMemoryCompilerPass.php	InMemoryCompilerPass	33	ported	crates/foundry/src/dependency_injection/in_memory_compiler_pass.rs
@@ -38,7 +38,7 @@ src/InMemory/InMemoryFactoryRegistry.php	InMemoryFactoryRegistry	29	pending
 src/InMemory/InMemoryRepository.php	InMemoryRepository	8	pending	
 src/InMemory/InMemoryRepositoryRegistry.php	InMemoryRepositoryRegistry	18	pending	
 src/InMemory/InMemoryRepositoryTrait.php	InMemoryRepositoryTrait	19	pending	
-src/LazyValue.php	LazyValue	51	pending	
+src/LazyValue.php	LazyValue	51	ported	crates/foundry/src/lazy_value.rs
 src/Maker/Factory/AbstractDefaultPropertyGuesser.php	AbstractDefaultPropertyGuesser	25	pending	
 src/Maker/Factory/AbstractDoctrineDefaultPropertiesGuesser.php	AbstractDoctrineDefaultPropertiesGuesser	15	pending	
 src/Maker/Factory/DefaultPropertiesGuesser.php	DefaultPropertiesGuesser	7	pending	
@@ -61,25 +61,25 @@ src/Maker/NamespaceGuesser.php	NamespaceGuesser	42	pending
 src/Mongo/MongoPersistenceStrategy.php	MongoPersistenceStrategy	94	pending	
 src/Mongo/MongoResetter.php	MongoResetter	6	pending	
 src/Mongo/MongoSchemaResetter.php	MongoSchemaResetter	22	pending	
-src/ORM/AbstractORMPersistenceStrategy.php	AbstractORMPersistenceStrategy	193	pending	
+src/ORM/AbstractORMPersistenceStrategy.php	AbstractORMPersistenceStrategy	193	ported	crates/foundry/src/orm/orm_v3_persistence_strategy.rs
 src/ORM/DoctrineOrmVersionGuesser.php	DoctrineOrmVersionGuesser	10	ported	crates/foundry/src/config/orm.rs
 src/ORM/OrmV2PersistenceStrategy.php	OrmV2PersistenceStrategy	62	pending	
-src/ORM/OrmV3PersistenceStrategy.php	OrmV3PersistenceStrategy	67	pending	
+src/ORM/OrmV3PersistenceStrategy.php	OrmV3PersistenceStrategy	67	ported	crates/foundry/src/orm/orm_v3_persistence_strategy.rs
 src/ORM/ResetDatabase/AutoDatabaseResetter.php	AutoDatabaseResetter	37	pending	
-src/ORM/ResetDatabase/BaseOrmResetter.php	BaseOrmResetter	49	pending	
+src/ORM/ResetDatabase/BaseOrmResetter.php	BaseOrmResetter	49	ported	crates/foundry/src/orm/reset_database/schema_database_resetter.rs
 src/ORM/ResetDatabase/DamaDatabaseResetter.php	DamaDatabaseResetter	44	pending	
 src/ORM/ResetDatabase/MigrateDatabaseResetter.php	MigrateDatabaseResetter	37	pending	
 src/ORM/ResetDatabase/OrmResetter.php	OrmResetter	7	pending	
 src/ORM/ResetDatabase/ResetDatabaseMode.php	ResetDatabaseMode	8	pending	
-src/ORM/ResetDatabase/SchemaDatabaseResetter.php	SchemaDatabaseResetter	33	pending	
+src/ORM/ResetDatabase/SchemaDatabaseResetter.php	SchemaDatabaseResetter	33	ported	crates/foundry/src/orm/reset_database/schema_database_resetter.rs
 src/Object/Event/AfterInstantiate.php	AfterInstantiate	17	pending	
 src/Object/Event/BeforeInstantiate.php	BeforeInstantiate	17	pending	
 src/Object/Event/Event.php	Event	6	pending	
 src/Object/Event/HookListenerFilter.php	HookListenerFilter	20	pending	
-src/Object/Hydrator.php	Hydrator	178	pending	
-src/Object/Instantiator.php	Instantiator	138	pending	
-src/Object/PropertyLocator.php	PropertyLocator	14	pending	
-src/ObjectFactory.php	ObjectFactory	144	pending	
+src/Object/Hydrator.php	Hydrator	178	ported	crates/foundry/src/object/hydrator.rs
+src/Object/Instantiator.php	Instantiator	138	ported	crates/foundry/src/object/instantiator.rs
+src/Object/PropertyLocator.php	PropertyLocator	14	ported	crates/foundry/src/object/property_locator.rs
+src/ObjectFactory.php	ObjectFactory	144	ported	crates/foundry/src/persistence/persistent_object_factory.rs
 src/PHPUnit/AttributeReader.php	AttributeReader	22	pending	
 src/PHPUnit/BootFoundryOnPreparationStarted.php	BootFoundryOnPreparationStarted	35	pending	
 src/PHPUnit/BuildStoryOnTestPrepared.php	BuildStoryOnTestPrepared	29	pending	
@@ -96,43 +96,43 @@ src/PHPUnit/ResetDatabase/ResetDatabaseOnTestSuiteStarted.php	ResetDatabaseOnTes
 src/PHPUnit/ShutdownFoundryOnTestFinished.php	ShutdownFoundryOnTestFinished	11	pending	
 src/Persistence/DoctrineEventsScope.php	DoctrineEventsScope	43	pending	
 src/Persistence/Event/AfterPersist.php	AfterPersist	18	pending	
-src/Persistence/Exception/NoPersistenceStrategy.php	NoPersistenceStrategy	12	pending	
+src/Persistence/Exception/NoPersistenceStrategy.php	NoPersistenceStrategy	12	ported	crates/foundry/src/exception.rs
 src/Persistence/Exception/NotEnoughObjects.php	NotEnoughObjects	4	pending	
-src/Persistence/Exception/ObjectHasUnsavedChanges.php	ObjectHasUnsavedChanges	11	pending	
-src/Persistence/Exception/ObjectNoLongerExist.php	ObjectNoLongerExist	9	pending	
+src/Persistence/Exception/ObjectHasUnsavedChanges.php	ObjectHasUnsavedChanges	11	ported	crates/foundry/src/exception.rs
+src/Persistence/Exception/ObjectNoLongerExist.php	ObjectNoLongerExist	9	ported	crates/foundry/src/exception.rs
 src/Persistence/Exception/RefreshObjectFailed.php	RefreshObjectFailed	5	pending	
 src/Persistence/IdentifierResolver.php	IdentifierResolver	6	pending	
 src/Persistence/InitializeTrackedGhostsBeforeFlushListener.php	InitializeTrackedGhostsBeforeFlushListener	39	pending	
 src/Persistence/IsProxy.php	IsProxy	119	pending	
-src/Persistence/PersistMode.php	PersistMode	12	pending	
+src/Persistence/PersistMode.php	PersistMode	12	ported	crates/foundry/src/persistence/persist_mode.rs
 src/Persistence/PersistedObjectsTracker.php	PersistedObjectsTracker	81	pending	
-src/Persistence/PersistenceManager.php	PersistenceManager	346	pending	
-src/Persistence/PersistenceStrategy.php	PersistenceStrategy	45	pending	
-src/Persistence/PersistentObjectFactory.php	PersistentObjectFactory	444	pending	
+src/Persistence/PersistenceManager.php	PersistenceManager	346	ported	crates/foundry/src/persistence/persistence_manager.rs
+src/Persistence/PersistenceStrategy.php	PersistenceStrategy	45	ported	crates/foundry/src/persistence/persistence_strategy.rs
+src/Persistence/PersistentObjectFactory.php	PersistentObjectFactory	444	ported	crates/foundry/src/persistence/persistent_object_factory.rs
 src/Persistence/PersistentProxyObjectFactory.php	PersistentProxyObjectFactory	68	pending	
 src/Persistence/Proxy.php	Proxy	18	pending	
 src/Persistence/ProxyGenerator.php	ProxyGenerator	105	pending	
 src/Persistence/ProxyRepositoryDecorator.php	ProxyRepositoryDecorator	91	pending	
-src/Persistence/Relationship/ManyToOneRelationship.php	ManyToOneRelationship	14	pending	
-src/Persistence/Relationship/OneToManyRelationship.php	OneToManyRelationship	14	pending	
-src/Persistence/Relationship/OneToOneRelationship.php	OneToOneRelationship	14	pending	
-src/Persistence/Relationship/RelationshipMetadata.php	RelationshipMetadata	5	pending	
+src/Persistence/Relationship/ManyToOneRelationship.php	ManyToOneRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
+src/Persistence/Relationship/OneToManyRelationship.php	OneToManyRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
+src/Persistence/Relationship/OneToOneRelationship.php	OneToOneRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
+src/Persistence/Relationship/RelationshipMetadata.php	RelationshipMetadata	5	ported	crates/foundry/src/persistence/relationship.rs
 src/Persistence/RepositoryAssertions.php	RepositoryAssertions	72	pending	
 src/Persistence/RepositoryDecorator.php	RepositoryDecorator	161	pending	
-src/Persistence/ResetDatabase/BeforeEachTestResetter.php	BeforeEachTestResetter	7	pending	
-src/Persistence/ResetDatabase/BeforeFirstTestResetter.php	BeforeFirstTestResetter	7	pending	
-src/Persistence/ResetDatabase/ResetDatabaseManager.php	ResetDatabaseManager	64	pending	
-src/Persistence/functions.php	-	89	pending	
+src/Persistence/ResetDatabase/BeforeEachTestResetter.php	BeforeEachTestResetter	7	ported	crates/foundry/src/persistence/reset_database/resetter.rs
+src/Persistence/ResetDatabase/BeforeFirstTestResetter.php	BeforeFirstTestResetter	7	ported	crates/foundry/src/persistence/reset_database/resetter.rs
+src/Persistence/ResetDatabase/ResetDatabaseManager.php	ResetDatabaseManager	64	ported	crates/foundry/src/persistence/reset_database/reset_database_manager.rs
+src/Persistence/functions.php	-	89	ported	crates/foundry/src/persistence/functions.rs
 src/Story.php	Story	115	pending	
 src/Story/Event/StateAddedToStory.php	StateAddedToStory	9	pending	
 src/Story/FixtureStoryNotFound.php	FixtureStoryNotFound	18	pending	
 src/Story/FixtureStoryResolver.php	FixtureStoryResolver	44	pending	
 src/StoryRegistry.php	StoryRegistry	50	pending	
-src/Test/Factories.php	Factories Factories CommonFactories	67	pending	
-src/Test/ResetDatabase.php	ResetDatabase ResetDatabase CommonResetDatabase	78	pending	
+src/Test/Factories.php	Factories Factories CommonFactories	67	ported	crates/foundry/src/test/factories.rs
+src/Test/ResetDatabase.php	ResetDatabase ResetDatabase CommonResetDatabase	78	ported	crates/foundry/src/test/reset_database.rs
 src/Test/UnitTestConfig.php	UnitTestConfig	36	pending	
 src/ZenstruckFoundryBundle.php	ZenstruckFoundryBundle	442	ported	crates/foundry/src/zenstruck_foundry_bundle.rs
-src/functions.php	-	36	pending	
+src/functions.php	-	36	ported	crates/foundry/src/lazy_value.rs
 src/symfony_console.php	-	18	pending	
 utils/psalm/FixCreateHelpersReturnType.php	FixCreateHelpersReturnType	88	pending	
 utils/psalm/FixProxyFactoryMethodsReturnType.php	FixProxyFactoryMethodsReturnType	50	pending	
