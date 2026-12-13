@@ -1,6 +1,8 @@
-//! Port of the functions of `Zenstruck\Foundry\Persistence` that make
-//! objects: `persistent_factory()`, `persist()` and `refresh()`, with the anonymous
-//! factory class that `AnonymousFactoryGenerator` makes for them.
+//! Port of the functions of `Zenstruck\Foundry\Persistence`.
+//!
+//! `persistent_factory()`, `persist()`, `refresh()` and `delete()`, with
+//! the anonymous factory class that `AnonymousFactoryGenerator` makes for
+//! them.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/functions.php src/AnonymousFactoryGenerator.php
 
@@ -91,4 +93,13 @@ pub fn refresh(object: &Object) -> Result<Object, Thrown> {
     Configuration::instance()?
         .persistence()?
         .refresh(object, true)
+}
+
+/// `delete($object)`.
+///
+/// # Errors
+///
+/// `NoPersistenceStrategy`, or what Doctrine throws.
+pub fn delete(object: &Object) -> Result<Object, Thrown> {
+    Configuration::instance()?.persistence()?.delete(object)
 }
