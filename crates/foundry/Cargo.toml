@@ -1,0 +1,35 @@
+[package]
+name = "php2rust-zenstruck-foundry"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Port of zenstruck/foundry"
+# The integration tests build as one binary (tests/main.rs).
+autotests = false
+
+[lib]
+name = "foundry"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[dependencies]
+php-value = { workspace = true }
+symfony-config = { workspace = true }
+symfony-dependency-injection = { workspace = true }
+symfony-finder = { workspace = true }
+symfony-deprecation-contracts = { workspace = true }
+
+[dev-dependencies]
+php-value = { workspace = true, features = ["vectors"] }
+rstest = { workspace = true }
+serde_json = { workspace = true }
+# recorded_classes, for the classes PHP declared.
+symfony-dependency-injection = { workspace = true, features = ["vectors"] }
+# Composer versions, for the recorded installs.
+symfony-config = { workspace = true }
+
+[lints]
+workspace = true
