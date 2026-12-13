@@ -1,0 +1,239 @@
+//! Port of `OrmV3PersistenceStrategy`, with what it inherits from
+//! `AbstractORMPersistenceStrategy`.
+//!
+//! The registry is the `doctrine` service: a
+//! [`ManagerRegistryObject`], read when the strategy is used.
+//!
+//! The index paths of indexed collections are not read (they serve the
+//! relationship wiring, which is not ported).
+//!
+//! `hasChanges()` does not compute a change set on a clone of the unit of
+//! work (orm-rs's unit of work cannot be cloned): it compares the fields
+//! and to-one associations of the entity with its original data, as
+//! `computeChangeSet()` does, without changing the unit of work.
+//!
+//! Upstream: zenstruck/foundry src/ORM/OrmV3PersistenceStrategy.php src/ORM/AbstractORMPersistenceStrategy.php
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "Doctrine's managers are shared objects (Arc), as PHP shares objects"
+)]
+
+use std::fmt;
+use std::sync::Arc;
+
+use php_value::{Key, Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rust_doctrine_persistence::php_reflection::is_a;
+use symfony_dependency_injection::service_object::initialize_lazy_object;
+use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
+
+use crate::exception::logic;
+use crate::persistence::persistence_strategy::PersistenceStrategy;
+use crate::persistence::relationship::RelationshipMetadata;
+
+/// `Zenstruck\Foundry\ORM\OrmV3PersistenceStrategy`.
+pub struct OrmV3PersistenceStrategy {
+    registry: Value,
+}
+
+impl fmt::Debug for OrmV3PersistenceStrategy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OrmV3PersistenceStrategy")
+            .finish_non_exhaustive()
+    }
+}
+
+impl OrmV3PersistenceStrategy {
+    /// `OrmV3PersistenceStrategy::class`.
+    pub const CLASS: &'static str = "Zenstruck\\Foundry\\ORM\\OrmV3PersistenceStrategy";
+
+    /// `new OrmV3PersistenceStrategy($registry)`.
+    #[must_use]
+    pub fn new(registry: Value) -> Self {
+        Self { registry }
+    }
+
+    /// The entity manager of a class.
+    fn entity_manager_for(&self, class: &str) -> Result<Arc<dyn EntityManagerInterface>, Thrown> {
+        let om = self.object_manager_for(class)?;
+        entity_manager_of(om).ok_or_else(|| {
+            Thrown::new(
+                "TypeError",
+                format!("The object manager of \"{class}\" is not a Doctrine\\ORM\\EntityManagerInterface"),
+                0,
+            )
+        })
+    }
+
+    /// `getAssociationMapping($entityClass, $targetEntity, $field)`: the
+    /// target entity and the inverse field of the mapping, with its kind.
+    fn association(
+        &self,
+        entity_class: &str,
+        target_entity: &str,
+        field: &str,
+    ) -> Result<Option<(String, Option<RelationshipMetadata>)>, Thrown> {
+        let em = self.entity_manager_for(entity_class)?;
+        let Ok(metadata) = em.get_class_metadata(entity_class) else {
+            return Ok(None);
+        };
+        let metadata = metadata.read();
+        let Ok(association_mapping) = metadata.get_association_mapping(field) else {
+            return Ok(None);
+        };
+
+        if !is_a(target_entity, &association_mapping.target_entity) {
+            return Ok(None);
+        }
+
+        let inverse_field = if association_mapping.is_owning_side() {
+            association_mapping.inversed_by.clone()
+        } else {
+            association_mapping.mapped_by.clone()
+        };
+
+        let relationship = inverse_field.map(|inverse_field| {
+            if association_mapping.is_one_to_many() {
+                Some(RelationshipMetadata::OneToMany {
+                    inverse_field,
+                    collection_index_by_path: None,
+                })
+            } else if association_mapping.is_one_to_one() {
+                Some(RelationshipMetadata::OneToOne {
+                    inverse_field,
+                    is_owning: association_mapping.is_owning_side(),
+                })
+            } else if association_mapping.is_many_to_one() {
+                Some(RelationshipMetadata::ManyToOne {
+                    inverse_field,
+                    collection_index_by_path: None,
+                })
+            } else {
+                None
+            }
+        });
+
+        Ok(Some((
+            association_mapping.target_entity.clone(),
+            relationship.flatten(),
+        )))
+    }
+}
+
+impl PersistenceStrategy for OrmV3PersistenceStrategy {
+    fn registry(&self) -> Result<Arc<dyn ManagerRegistry>, Thrown> {
+        let registry = initialize_lazy_object(&self.registry)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+        ManagerRegistryObject::of(&registry).ok_or_else(|| {
+            Thrown::new(
+                "TypeError",
+                format!(
+                    "Zenstruck\\Foundry\\Persistence\\PersistenceStrategy::__construct(): Argument #1 ($registry) must be of type Doctrine\\Persistence\\ManagerRegistry, {} given",
+                    registry.debug_type()
+                ),
+                0,
+            )
+        })
+    }
+
+    fn bidirectional_relationship_metadata(
+        &self,
+        parent: &str,
+        child: &str,
+        field: &str,
+    ) -> Result<Option<RelationshipMetadata>, Thrown> {
+        let Some((target_entity, relationship)) = self.association(parent, child, field)? else {
+            return Ok(None);
+        };
+
+        if !is_a(child, &target_entity) {
+            // is_a() handles inheritance as well
+            return Err(logic(format!(
+                "Cannot find correct association named \"{field}\" between classes [parent: \"{parent}\", child: \"{child}\"]"
+            )));
+        }
+
+        Ok(relationship)
+    }
+
+    fn contains(&self, object: &Object) -> Result<bool, Thrown> {
+        let em = self.entity_manager_for(object.class())?;
+        Ok(em.contains(object)? && !em.get_unit_of_work().is_scheduled_for_insert(object))
+    }
+
+    fn has_changes(&self, object: &Object) -> Result<bool, Thrown> {
+        let em = self.entity_manager_for(object.class())?;
+
+        if !em.contains(object)? {
+            return Ok(false);
+        }
+
+        let original = em.get_unit_of_work().get_original_entity_data(object);
+        let metadata = em.get_class_metadata(object.class())?;
+        let info = metadata.read();
+        let names = info.get_field_names().into_iter().chain(
+            info.get_association_names()
+                .into_iter()
+                .filter(|name| info.is_single_valued_association(name)),
+        );
+        for name in names {
+            if (info.is_identifier(&name) && info.is_id_generator_identity())
+                || info.version_field.as_deref() == Some(name.as_str())
+            {
+                continue;
+            }
+            // skip field, its a partially omitted one!
+            let Some(original_value) = original.get(&Key::from(name.as_str())) else {
+                continue;
+            };
+            if !original_value.identical(&info.get_field_value(object, &name)?) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn get_identifier_values(&self, object: &Object) -> Result<PhpArray, Thrown> {
+        let om = self.object_manager_for(object.class())?;
+        let identifiers = om
+            .get_class_metadata(object.class())?
+            .get_identifier_values(object)?;
+
+        // "Derived entities" could return an entity as part of the identifier array
+        let mut values = PhpArray::new();
+        for (key, value) in identifiers.iter() {
+            let value = match value {
+                Value::Object(entity) if om.contains(entity) => {
+                    let id_values = om
+                        .get_class_metadata(entity.class())?
+                        .get_identifier_values(entity)?;
+                    // for now we don't support composite identifiers for derived entities
+                    if id_values.len() == 1 {
+                        id_values.values().next().cloned().unwrap_or_default()
+                    } else {
+                        Value::Array(id_values)
+                    }
+                }
+                value => value.clone(),
+            };
+            values.insert(key.clone(), value);
+        }
+        Ok(values)
+    }
+
+    fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown> {
+        let em = self.entity_manager_for(object.class())?;
+        let metadata = em.get_class_metadata(object.class())?;
+        let is_embedded_class = metadata.read().is_embedded_class;
+        Ok(is_embedded_class)
+    }
+
+    fn is_scheduled_for_insert(&self, object: &Object) -> Result<bool, Thrown> {
+        Ok(self
+            .entity_manager_for(object.class())?
+            .get_unit_of_work()
+            .is_scheduled_for_insert(object))
+    }
+}

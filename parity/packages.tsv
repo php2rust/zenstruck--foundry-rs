@@ -3,3 +3,4 @@
 # Checked out at upstream/<package> by scripts/fetch-upstream.sh.
 # package	version	reference	repository
 zenstruck/foundry	v2.17.1	47fb82606cffb570f8b4fdb201cb307f238b9bbf	https://github.com/zenstruck/foundry.git
+fakerphp/faker	v1.24.1	e0ee18eb1e6dc3cda3ce9fd97e5a0689a88a64b5	https://github.com/FakerPHP/Faker.git

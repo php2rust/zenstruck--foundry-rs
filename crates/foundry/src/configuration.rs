@@ -1,0 +1,170 @@
+//! Port of `Configuration`: Foundry's services, booted for a test.
+//!
+//! The static instance of the PHP class is per thread here: each Rust
+//! test runs on its own thread, as each PHP test run is its own process.
+//!
+//! Not ported: the factory registry (factories are not container
+//! services here), stories, the in-memory repositories, the persisted
+//! objects tracker (auto-refresh) and data providers; Foundry's events
+//! (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) are not
+//! dispatched.
+//!
+//! Upstream: zenstruck/foundry src/Configuration.php
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "the configuration is shared by the container and the factories (Arc), as PHP shares objects"
+)]
+
+use std::cell::RefCell;
+use std::fmt;
+use std::sync::Arc;
+
+use faker::Generator;
+use php_value::{Thrown, Value};
+
+use crate::exception::{foundry_not_booted, persistence_not_available};
+use crate::faker_adapter::FakerAdapter;
+use crate::object::instantiator::Instantiator;
+use crate::persistence::persistence_manager::PersistenceManager;
+
+/// `Zenstruck\Foundry\Configuration`.
+pub struct Configuration {
+    /// `$fakerAdapter`.
+    pub faker_adapter: Arc<FakerAdapter>,
+    /// `$instantiator`.
+    pub instantiator: Instantiator,
+    persistence: Option<Arc<PersistenceManager>>,
+    /// `$flushOnce`.
+    pub flush_once: bool,
+    event_dispatcher: Option<Value>,
+}
+
+impl fmt::Debug for Configuration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Configuration")
+            .field("flush_once", &self.flush_once)
+            .finish_non_exhaustive()
+    }
+}
+
+/// `Configuration::$instance`: a configuration, or the closure that
+/// gives it.
+#[derive(Clone)]
+pub enum Instance {
+    /// A booted configuration.
+    Configuration(Arc<Configuration>),
+    /// `\Closure`: the configuration from the test's container.
+    Closure(Arc<dyn Fn() -> Result<Arc<Configuration>, Thrown>>),
+}
+
+thread_local! {
+    static INSTANCE: RefCell<Option<Instance>> = const { RefCell::new(None) };
+}
+
+impl Configuration {
+    /// `Configuration::class`.
+    pub const CLASS: &'static str = "Zenstruck\\Foundry\\Configuration";
+
+    /// `new Configuration($factories, $fakerAdapter, $instantiator,
+    /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
+    #[must_use]
+    pub fn new(
+        faker_adapter: Arc<FakerAdapter>,
+        instantiator: Instantiator,
+        persistence: Option<Arc<PersistenceManager>>,
+        flush_once: bool,
+        event_dispatcher: Option<Value>,
+    ) -> Self {
+        Self {
+            faker_adapter,
+            instantiator,
+            persistence,
+            flush_once,
+            event_dispatcher,
+        }
+    }
+
+    /// `faker()`.
+    #[must_use]
+    pub fn faker(&self) -> Arc<Generator> {
+        self.faker_adapter.faker()
+    }
+
+    /// `persistence()`.
+    ///
+    /// # Errors
+    ///
+    /// `PersistenceNotAvailable` without persistence managers.
+    pub fn persistence(&self) -> Result<&Arc<PersistenceManager>, Thrown> {
+        self.persistence.as_ref().ok_or_else(|| {
+            persistence_not_available(
+                "No persistence managers configured. Note: persistence cannot be used in unit tests.",
+            )
+        })
+    }
+
+    /// `isPersistenceAvailable()`.
+    #[must_use]
+    pub const fn is_persistence_available(&self) -> bool {
+        self.persistence.is_some()
+    }
+
+    /// `isPersistenceEnabled()`.
+    #[must_use]
+    pub fn is_persistence_enabled(&self) -> bool {
+        self.persistence
+            .as_ref()
+            .is_some_and(|persistence| persistence.is_enabled())
+    }
+
+    /// `hasEventDispatcher()`.
+    #[must_use]
+    pub const fn has_event_dispatcher(&self) -> bool {
+        self.event_dispatcher.is_some()
+    }
+
+    /// `inADataProvider()`: data providers are not ported.
+    #[must_use]
+    pub const fn in_a_data_provider(&self) -> bool {
+        false
+    }
+
+    /// `isInMemoryEnabled()`: in-memory repositories are not ported.
+    #[must_use]
+    pub const fn is_in_memory_enabled(&self) -> bool {
+        false
+    }
+
+    /// `Configuration::instance()`.
+    ///
+    /// # Errors
+    ///
+    /// `FoundryNotBooted`, or what the boot closure throws.
+    pub fn instance() -> Result<Arc<Self>, Thrown> {
+        let instance = INSTANCE
+            .with_borrow(Clone::clone)
+            .ok_or_else(foundry_not_booted)?;
+        match instance {
+            Instance::Configuration(configuration) => Ok(configuration),
+            Instance::Closure(closure) => closure(),
+        }
+    }
+
+    /// `Configuration::isBooted()`.
+    #[must_use]
+    pub fn is_booted() -> bool {
+        INSTANCE.with_borrow(Option::is_some)
+    }
+
+    /// `Configuration::boot($configuration)`.
+    pub fn boot(configuration: Instance) {
+        INSTANCE.with_borrow_mut(|instance| *instance = Some(configuration));
+    }
+
+    /// `Configuration::shutdown()`.
+    pub fn shutdown() {
+        FakerAdapter::reset();
+        INSTANCE.with_borrow_mut(|instance| *instance = None);
+    }
+}

@@ -1,0 +1,373 @@
+//! Port of `PersistenceManager`: persists and finds the objects of the
+//! factories through the persistence strategies.
+//!
+//! The strategies are a tagged iterator in the container: they are read
+//! at each use, as PHP iterates them ([`Strategies`]).
+//!
+//! Not ported: proxies and auto-refresh (`autorefresh()`, `refresh()`),
+//! `transactional()`, `flushAfter()`, `delete()`, `truncate()`,
+//! `repositoryFor()`, the metadata helpers and `disableDoctrineEvents()`.
+//!
+//! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "the strategies and managers are shared objects (Arc), as PHP shares objects"
+)]
+
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use php_value::value::same_object;
+use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::ObjectManager;
+
+use super::persistence_strategy::PersistenceStrategy;
+use super::relationship::RelationshipMetadata;
+use super::reset_database::reset_database_manager::ResetDatabaseManager;
+use crate::exception::{
+    no_persistence_strategy, object_has_unsaved_changes, object_no_longer_exist,
+};
+use crate::poison::ignore_poison;
+
+/// `iterable $strategies`: read at each use.
+pub type Strategies =
+    Box<dyn Fn() -> Result<Vec<Arc<dyn PersistenceStrategy>>, Thrown> + Send + Sync>;
+
+/// A callback that runs after the objects are persisted: `true` asks for
+/// another flush.
+pub type AfterPersistCallback = Box<dyn FnOnce() -> Result<bool, Thrown> + Send + Sync>;
+
+/// The state PHP keeps in the manager's properties.
+#[derive(Default)]
+struct State {
+    flush: bool,
+    persist: bool,
+    after_persist_callbacks: Vec<AfterPersistCallback>,
+    pending_for_insert: Vec<Object>,
+}
+
+/// `Zenstruck\Foundry\Persistence\PersistenceManager`.
+pub struct PersistenceManager {
+    strategies: Strategies,
+    reset_database_manager: Arc<ResetDatabaseManager>,
+    state: Mutex<State>,
+}
+
+impl fmt::Debug for PersistenceManager {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PersistenceManager").finish_non_exhaustive()
+    }
+}
+
+impl PersistenceManager {
+    /// `PersistenceManager::class`.
+    pub const CLASS: &'static str = "Zenstruck\\Foundry\\Persistence\\PersistenceManager";
+
+    /// `new PersistenceManager($strategies, $resetDatabaseManager)`.
+    #[must_use]
+    pub fn new(strategies: Strategies, reset_database_manager: Arc<ResetDatabaseManager>) -> Self {
+        Self {
+            strategies,
+            reset_database_manager,
+            state: Mutex::new(State {
+                flush: true,
+                persist: true,
+                ..State::default()
+            }),
+        }
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(ignore_poison)
+    }
+
+    /// `isEnabled()`.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.state().persist
+    }
+
+    /// `disablePersisting()`.
+    pub fn disable_persisting(&self) {
+        self.state().persist = false;
+    }
+
+    /// `enablePersisting()`.
+    pub fn enable_persisting(&self) {
+        self.state().persist = true;
+    }
+
+    /// `save($object)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn save(&self, object: &Object) -> Result<(), Thrown> {
+        self.persist_scheduled()?;
+
+        let om = self
+            .strategy_for(object.class())?
+            .object_manager_for(object.class())?;
+        om.persist(object)?;
+        self.flush(&om)?;
+
+        if self.call_post_persist_callbacks()? {
+            self.flush(&om)?;
+        }
+
+        Ok(())
+    }
+
+    /// `scheduleForInsert($object, $afterPersistCallbacks)`.
+    pub fn schedule_for_insert(
+        &self,
+        object: &Object,
+        after_persist_callbacks: Vec<AfterPersistCallback>,
+    ) {
+        let mut state = self.state();
+        if !state
+            .pending_for_insert
+            .iter()
+            .any(|pending| same_object(pending, object))
+        {
+            state.pending_for_insert.push(object.clone());
+        }
+        state
+            .after_persist_callbacks
+            .extend(after_persist_callbacks);
+    }
+
+    /// `persistScheduled()`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn persist_scheduled(&self) -> Result<(), Thrown> {
+        // a "pre persist" listener may schedule new objects: keep draining until empty
+        loop {
+            let object = {
+                let mut state = self.state();
+                if state.pending_for_insert.is_empty() {
+                    break;
+                }
+                state.pending_for_insert.remove(0)
+            };
+            self.strategy_for(object.class())?
+                .object_manager_for(object.class())?
+                .persist(&object)?;
+        }
+        Ok(())
+    }
+
+    /// `discardScheduled()`.
+    pub fn discard_scheduled(&self) {
+        self.state().pending_for_insert.clear();
+    }
+
+    /// `flush($om)`.
+    ///
+    /// # Errors
+    ///
+    /// What Doctrine throws.
+    pub fn flush(&self, om: &Arc<dyn ObjectManager>) -> Result<(), Thrown> {
+        if self.state().flush {
+            om.flush()?;
+        }
+        Ok(())
+    }
+
+    /// `refresh($object, $canThrow)`: the object, or the managed object of
+    /// the same identity (PHP assigns it to `$object`, which is passed by
+    /// reference).
+    ///
+    /// # Errors
+    ///
+    /// `ObjectHasUnsavedChanges`, `ObjectNoLongerExist` (when `can_throw`),
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn refresh(&self, object: &Object, can_throw: bool) -> Result<Object, Thrown> {
+        if !self.state().flush {
+            return Ok(object.clone());
+        }
+
+        let strategy = self.strategy_for(object.class())?;
+
+        if strategy.is_embeddable(object)? {
+            return Ok(object.clone());
+        }
+
+        if strategy.has_changes(object)? {
+            if !can_throw {
+                return Ok(object.clone());
+            }
+
+            return Err(object_has_unsaved_changes(object.class()));
+        }
+
+        let om = strategy.object_manager_for(object.class())?;
+
+        if strategy.contains(object)? {
+            if let Err(e) = om.refresh(object) {
+                // prevent entities/documents with readonly properties to create an error
+                // LogicException is for ORM / Error is for ODM
+                // @see https://github.com/doctrine/orm/issues/9505
+                if !matches!(e.class.as_str(), "LogicException" | "Error") {
+                    return Err(e);
+                }
+            }
+
+            return Ok(object.clone());
+        }
+
+        let object_from_db = self.reattach(object)?;
+
+        if same_object(&object_from_db, object) {
+            // reattach() could not find a managed instance: the object no longer exists
+            if !can_throw {
+                return Ok(object.clone());
+            }
+
+            return Err(object_no_longer_exist(object.class()));
+        }
+
+        Ok(object_from_db)
+    }
+
+    /// `reattach($object)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn reattach(&self, object: &Object) -> Result<Object, Thrown> {
+        let strategy = self.strategy_for(object.class())?;
+
+        if strategy.contains(object)? {
+            return Ok(object.clone());
+        }
+
+        let id = strategy.get_identifier_values(object)?;
+
+        if id.is_empty() {
+            return Ok(object.clone());
+        }
+
+        Ok(strategy
+            .object_manager_for(object.class())?
+            .find(object.class(), &Value::Array(id))?
+            .unwrap_or_else(|| object.clone()))
+    }
+
+    /// `isPersisted($object)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn is_persisted(&self, object: &Object) -> Result<bool, Thrown> {
+        let persistence_strategy = self.strategy_for(object.class())?;
+
+        // prevents doctrine to use its cache and think the object is persisted
+        if persistence_strategy.is_scheduled_for_insert(object)? {
+            return Ok(false);
+        }
+
+        let om = persistence_strategy.object_manager_for(object.class())?;
+        let id = persistence_strategy.get_identifier_values(object)?;
+
+        Ok(!id.is_empty() && om.find(object.class(), &Value::Array(id))?.is_some())
+    }
+
+    /// `bidirectionalRelationshipMetadata($parent, $child, $field)`.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    pub fn bidirectional_relationship_metadata(
+        &self,
+        parent: &str,
+        child: &str,
+        field: &str,
+    ) -> Result<Option<RelationshipMetadata>, Thrown> {
+        match self.strategy_for(parent) {
+            Ok(strategy) => strategy.bidirectional_relationship_metadata(parent, child, field),
+            // ie: in-memory objects in a kernel without their persistence strategy
+            Err(e) if is_no_persistence_strategy(&e) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `hasPersistenceFor($object)`.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    pub fn has_persistence_for(&self, object: &Object) -> Result<bool, Thrown> {
+        match self.strategy_for(object.class()) {
+            Ok(strategy) => Ok(!strategy.is_embeddable(object)?),
+            Err(e) if is_no_persistence_strategy(&e) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `resetDatabaseManager()`.
+    #[must_use]
+    pub fn reset_database_manager(&self) -> &Arc<ResetDatabaseManager> {
+        &self.reset_database_manager
+    }
+
+    /// `getIdentifierValues($object)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what the mapping throws.
+    pub fn get_identifier_values(&self, object: &Object) -> Result<PhpArray, Thrown> {
+        self.strategy_for(object.class())?
+            .get_identifier_values(object)
+    }
+
+    /// The object managers of every strategy.
+    ///
+    /// # Errors
+    ///
+    /// What the registries throw.
+    pub fn object_managers(&self) -> Result<Vec<Arc<dyn ObjectManager>>, Thrown> {
+        let mut managers = Vec::new();
+        for strategy in (self.strategies)()? {
+            managers.extend(strategy.object_managers()?);
+        }
+        Ok(managers)
+    }
+
+    /// `callPostPersistCallbacks()`.
+    fn call_post_persist_callbacks(&self) -> Result<bool, Thrown> {
+        let after_persist_callbacks = {
+            let mut state = self.state();
+            if !state.flush || state.after_persist_callbacks.is_empty() {
+                return Ok(false);
+            }
+            std::mem::take(&mut state.after_persist_callbacks)
+        };
+
+        let mut should_flush = false;
+        for after_persist_callback in after_persist_callbacks {
+            if after_persist_callback()? {
+                should_flush = true;
+            }
+        }
+        Ok(should_flush)
+    }
+
+    /// `strategyFor($class)`.
+    fn strategy_for(&self, class: &str) -> Result<Arc<dyn PersistenceStrategy>, Thrown> {
+        for strategy in (self.strategies)()? {
+            if strategy.supports(class)? {
+                return Ok(strategy);
+            }
+        }
+        Err(no_persistence_strategy(class))
+    }
+}
+
+/// `catch (NoPersistenceStrategy)`.
+fn is_no_persistence_strategy(e: &Thrown) -> bool {
+    e.class == "Zenstruck\\Foundry\\Persistence\\Exception\\NoPersistenceStrategy"
+}

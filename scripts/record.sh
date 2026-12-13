@@ -49,5 +49,6 @@ target=${1:?usage: scripts/record.sh TARGET}
 install
 case "$target" in
     extension) record extension extension.json ;;
+    faker) data=crates/faker/tests/data record faker faker.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

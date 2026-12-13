@@ -1,0 +1,446 @@
+//! The run-time constructors of Foundry's services. Not upstream's: PHP's
+//! container runs `new $class(...$arguments)`; a Rust container calls
+//! these. [`ZenstruckFoundryBundle`](crate::ZenstruckFoundryBundle)'s
+//! `build()` adds them to the container's classes.
+//!
+//! The services that the ported code does not use (the factory and story
+//! registries, the in-memory repositories) are objects of their class
+//! that hold nothing.
+//!
+//! Upstream: none
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
+)]
+
+pub mod object;
+
+use std::sync::Arc;
+
+use faker::{Factory, Generator};
+use php_value::{PhpArray, Thrown, Value};
+use symfony_dependency_injection::argument::RewindableGenerator;
+use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
+use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
+use symfony_http_kernel::services::argument;
+
+pub use self::object::ServiceObject;
+use crate::configuration::Configuration;
+use crate::faker_adapter::FakerAdapter;
+use crate::object::instantiator::Instantiator;
+use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
+use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
+use crate::persistence::persistence_manager::PersistenceManager;
+use crate::persistence::persistence_strategy::PersistenceStrategy;
+use crate::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
+use crate::persistence::reset_database::resetter::{
+    BeforeEachTestResetter, BeforeFirstTestResetter,
+};
+
+const FAKER_GENERATOR: &str = "Faker\\Generator";
+const FAKER_FACTORY: &str = "Faker\\Factory";
+const STORY_REGISTRY: &str = "Zenstruck\\Foundry\\StoryRegistry";
+const FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\FactoryRegistry";
+const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
+const IN_MEMORY_REPOSITORY_REGISTRY: &str =
+    "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
+const FACTORY_REGISTRY_INTERFACE: &str = "Zenstruck\\Foundry\\FactoryRegistryInterface";
+/// The classes of fakerphp/faker that the services use: PHP autoloads
+/// them at run time.
+pub const AUTOLOADED_CLASSES: [&str; 2] = [FAKER_FACTORY, FAKER_GENERATOR];
+
+const ORM_RESETTER: &str = "Zenstruck\\Foundry\\ORM\\ResetDatabase\\OrmResetter";
+
+/// A resetter service: what it resets.
+pub struct ResetterService {
+    before_first_test: Option<Arc<dyn BeforeFirstTestResetter>>,
+    before_each_test: Option<Arc<dyn BeforeEachTestResetter>>,
+}
+
+/// A service of a class the port does not use: it holds nothing.
+#[derive(Debug)]
+pub struct NotUsed;
+
+/// A thrown PHP error as the container's error.
+fn error(e: &Thrown) -> Error {
+    Error::new(
+        ErrorKind::Other(e.class.clone()),
+        e.message.to_string_lossy().into_owned(),
+    )
+}
+
+/// A container error as a thrown PHP error.
+fn thrown(e: &Error) -> Thrown {
+    Thrown::new(e.class(), e.message(), e.code())
+}
+
+/// `TypeError` for a constructor argument of the wrong type.
+fn type_error(class: &str, position: i64, name: &str, type_name: &str, given: &Value) -> Error {
+    Error::new(
+        ErrorKind::Other("TypeError".to_owned()),
+        format!(
+            "{class}::__construct(): Argument #{} (${name}) must be of type {type_name}, {} given",
+            position + 1,
+            given.debug_type()
+        ),
+    )
+}
+
+/// An argument that must be the service object of a `T`.
+fn required<T: ?Sized + Send + Sync + 'static>(
+    arguments: &PhpArray,
+    class: &str,
+    position: i64,
+    name: &str,
+    type_name: &str,
+) -> Result<Arc<T>> {
+    let value = argument(arguments, position, name);
+    ServiceObject::<T>::of(&value)
+        .ok_or_else(|| type_error(class, position, name, type_name, &value))
+}
+
+/// An `?int` argument.
+fn optional_int(
+    arguments: &PhpArray,
+    class: &str,
+    position: i64,
+    name: &str,
+) -> Result<Option<i64>> {
+    match argument(arguments, position, name) {
+        Value::Null => Ok(None),
+        Value::Int(value) => Ok(Some(value)),
+        other => Err(type_error(class, position, name, "?int", &other)),
+    }
+}
+
+/// The strings of a list argument.
+fn strings(arguments: &PhpArray, position: i64, name: &str) -> Vec<String> {
+    match argument(arguments, position, name) {
+        Value::Array(array) => array
+            .values()
+            .filter_map(Value::to_php_string)
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The values of an iterable argument (an array or a
+/// `RewindableGenerator`), read when it is used.
+fn iterable_values(iterable: &Value) -> std::result::Result<Vec<Value>, Thrown> {
+    match iterable {
+        Value::Array(array) => Ok(array.values().cloned().collect()),
+        Value::Object(object) => match object.downcast_ref::<RewindableGenerator>() {
+            Some(generator) => generator
+                .get_iterator()
+                .map(|pair| pair.map(|(_, value)| value).map_err(|e| thrown(&e)))
+                .collect(),
+            None => Err(Thrown::new(
+                "TypeError",
+                format!("An iterable was expected, {} given.", iterable.debug_type()),
+                0,
+            )),
+        },
+        Value::Null => Ok(Vec::new()),
+        other => Err(Thrown::new(
+            "TypeError",
+            format!("An iterable was expected, {} given.", other.debug_type()),
+            0,
+        )),
+    }
+}
+
+/// The services of an iterable argument, as `of` reads them.
+fn lazy_services<T: ?Sized + 'static>(
+    iterable: Value,
+    of: impl Fn(&Value) -> Option<Arc<T>> + Send + Sync + 'static,
+) -> Box<dyn Fn() -> std::result::Result<Vec<Arc<T>>, Thrown> + Send + Sync> {
+    Box::new(move || {
+        iterable_values(&iterable)?
+            .iter()
+            .map(|value| {
+                of(value).ok_or_else(|| {
+                    Thrown::new(
+                        "TypeError",
+                        format!(
+                            "A service of another kind was expected, {} given.",
+                            value.debug_type()
+                        ),
+                        0,
+                    )
+                })
+            })
+            .collect()
+    })
+}
+
+/// Sets the constructor of `class`.
+fn add(
+    registry: &mut ClassRegistry,
+    class: &str,
+    constructor: impl Fn(&PhpArray) -> Result<Value> + Send + Sync + 'static,
+) {
+    let metadata = registry
+        .class(class)
+        .map_or_else(|| ClassMetadata::class(class), |c| (*c).clone())
+        .with_constructor(constructor);
+    registry.add_class(metadata);
+}
+
+/// Sets the static method `method` of `class` (a service factory).
+fn add_static(
+    registry: &mut ClassRegistry,
+    class: &str,
+    method: &str,
+    return_type: &str,
+    implementation: impl Fn(&PhpArray) -> Result<Value> + Send + Sync + 'static,
+) {
+    let mut metadata = registry
+        .class(class)
+        .map_or_else(|| ClassMetadata::class(class), |c| (*c).clone());
+    let implementation = MethodMetadata::default()
+        .with_implementation(implementation)
+        .implementation;
+    match metadata
+        .methods
+        .iter_mut()
+        .find(|m| m.name.eq_ignore_ascii_case(method))
+    {
+        Some(known) => known.implementation = implementation,
+        None => {
+            let mut known = MethodMetadata::public(method)
+                .with_static(true)
+                .with_return_type(return_type);
+            known.implementation = implementation;
+            metadata.methods.push(known);
+        }
+    }
+    registry.add_class(metadata);
+}
+
+/// Adds the constructors of the services to `registry`.
+pub fn register_classes(registry: &mut ClassRegistry) {
+    register_configuration(registry);
+    register_persistence(registry);
+}
+
+fn register_configuration(registry: &mut ClassRegistry) {
+    add(registry, Configuration::CLASS, |arguments| {
+        let class = Configuration::CLASS;
+        let faker_adapter =
+            required::<FakerAdapter>(arguments, class, 1, "fakerAdapter", FakerAdapter::CLASS)?;
+        let instantiator = argument(arguments, 2, "instantiator");
+        let instantiator = ServiceObject::<Instantiator>::of(&instantiator)
+            .ok_or_else(|| type_error(class, 2, "instantiator", "callable", &instantiator))?;
+        let persistence = match argument(arguments, 4, "persistence") {
+            Value::Null => None,
+            value => Some(
+                ServiceObject::<PersistenceManager>::of(&value).ok_or_else(|| {
+                    type_error(
+                        class,
+                        4,
+                        "persistence",
+                        "?Zenstruck\\Foundry\\Persistence\\PersistenceManager",
+                        &value,
+                    )
+                })?,
+            ),
+        };
+        let flush_once = argument(arguments, 5, "flushOnce").is_truthy();
+        let event_dispatcher = match argument(arguments, 9, "eventDispatcher") {
+            Value::Null => None,
+            value => Some(value),
+        };
+        let configuration = Configuration::new(
+            faker_adapter,
+            (*instantiator).clone(),
+            persistence,
+            flush_once,
+            event_dispatcher,
+        );
+        Ok(ServiceObject::value(class, &[], Arc::new(configuration)))
+    });
+
+    add(registry, FakerAdapter::CLASS, |arguments| {
+        let class = FakerAdapter::CLASS;
+        let faker = required::<Generator>(arguments, class, 0, "faker", FAKER_GENERATOR)?;
+        let from_config = optional_int(arguments, class, 1, "forcedFakerSeedFromConfig")?;
+        let from_env = optional_int(arguments, class, 2, "forcedFakerSeedFromEnv")?;
+        let manage_faker_seed = match argument(arguments, 3, "manageFakerSeed") {
+            Value::Null => true,
+            value => value.is_truthy(),
+        };
+        Ok(ServiceObject::value(
+            class,
+            &[],
+            Arc::new(FakerAdapter::new(
+                faker,
+                from_config,
+                from_env,
+                manage_faker_seed,
+            )),
+        ))
+    });
+
+    add_static(
+        registry,
+        FAKER_FACTORY,
+        "create",
+        FAKER_GENERATOR,
+        |_arguments| {
+            Ok(ServiceObject::value(
+                FAKER_GENERATOR,
+                &[],
+                Arc::new(Factory::create()),
+            ))
+        },
+    );
+
+    add_static(
+        registry,
+        Instantiator::CLASS,
+        "withConstructor",
+        Instantiator::CLASS,
+        |_arguments| {
+            Ok(ServiceObject::value(
+                Instantiator::CLASS,
+                &[],
+                Arc::new(Instantiator::with_constructor()),
+            ))
+        },
+    );
+
+    add_static(
+        registry,
+        Instantiator::CLASS,
+        "withoutConstructor",
+        Instantiator::CLASS,
+        |_arguments| {
+            Ok(ServiceObject::value(
+                Instantiator::CLASS,
+                &[],
+                Arc::new(Instantiator::without_constructor()),
+            ))
+        },
+    );
+
+    for class in [STORY_REGISTRY, IN_MEMORY_REPOSITORY_REGISTRY] {
+        add(registry, class, move |_arguments| {
+            Ok(ServiceObject::value(class, &[], Arc::new(NotUsed)))
+        });
+    }
+    for class in [FACTORY_REGISTRY, IN_MEMORY_FACTORY_REGISTRY] {
+        add(registry, class, move |_arguments| {
+            Ok(ServiceObject::value(
+                class,
+                &[FACTORY_REGISTRY_INTERFACE],
+                Arc::new(NotUsed),
+            ))
+        });
+    }
+}
+
+fn register_persistence(registry: &mut ClassRegistry) {
+    add(registry, PersistenceManager::CLASS, |arguments| {
+        let class = PersistenceManager::CLASS;
+        let strategies = lazy_services(
+            argument(arguments, 0, "strategies"),
+            ServiceObject::<dyn PersistenceStrategy>::of,
+        );
+        let reset_database_manager = required::<ResetDatabaseManager>(
+            arguments,
+            class,
+            1,
+            "resetDatabaseManager",
+            ResetDatabaseManager::CLASS,
+        )?;
+        Ok(ServiceObject::value(
+            class,
+            &[],
+            Arc::new(PersistenceManager::new(strategies, reset_database_manager)),
+        ))
+    });
+
+    add(registry, ResetDatabaseManager::CLASS, |arguments| {
+        let before_first = lazy_services(
+            argument(arguments, 0, "beforeFirstTestResetters"),
+            |value| {
+                ServiceObject::<ResetterService>::of(value)
+                    .and_then(|service| service.before_first_test.clone())
+            },
+        );
+        let before_each =
+            lazy_services(argument(arguments, 1, "beforeEachTestResetter"), |value| {
+                ServiceObject::<ResetterService>::of(value)
+                    .and_then(|service| service.before_each_test.clone())
+            });
+        Ok(ServiceObject::value(
+            ResetDatabaseManager::CLASS,
+            &[],
+            Arc::new(ResetDatabaseManager::new(before_first, before_each)),
+        ))
+    });
+
+    add(registry, OrmV3PersistenceStrategy::CLASS, |arguments| {
+        let strategy: Arc<dyn PersistenceStrategy> = Arc::new(OrmV3PersistenceStrategy::new(
+            argument(arguments, 0, "registry"),
+        ));
+        Ok(ServiceObject::value(
+            OrmV3PersistenceStrategy::CLASS,
+            &[],
+            strategy,
+        ))
+    });
+
+    add(registry, SchemaDatabaseResetter::CLASS, |arguments| {
+        let resetter = Arc::new(SchemaDatabaseResetter::new(
+            argument(arguments, 0, "registry"),
+            strings(arguments, 1, "managers"),
+            strings(arguments, 2, "connections"),
+        ));
+        let service = ResetterService {
+            before_first_test: Some(Arc::clone(&resetter) as Arc<dyn BeforeFirstTestResetter>),
+            before_each_test: Some(resetter as Arc<dyn BeforeEachTestResetter>),
+        };
+        Ok(ServiceObject::value(
+            SchemaDatabaseResetter::CLASS,
+            &[ORM_RESETTER],
+            Arc::new(service),
+        ))
+    });
+}
+
+/// The run-time constructors, for `adopt_implementations`.
+#[must_use]
+pub fn run_time_classes() -> ClassRegistry {
+    let mut registry = ClassRegistry::new();
+    register_classes(&mut registry);
+    registry
+}
+
+/// `$container->get('.zenstruck_foundry.configuration')` as the
+/// configuration.
+///
+/// # Errors
+///
+/// A `TypeError` for another value.
+pub fn configuration_of(value: &Value) -> std::result::Result<Arc<Configuration>, Thrown> {
+    ServiceObject::<Configuration>::of(value).ok_or_else(|| {
+        Thrown::new(
+            "TypeError",
+            format!(
+                "A {} was expected, {} given.",
+                Configuration::CLASS,
+                value.debug_type()
+            ),
+            0,
+        )
+    })
+}
+
+/// The container's error of a thrown error.
+#[must_use]
+pub fn container_error(e: &Thrown) -> Error {
+    error(e)
+}

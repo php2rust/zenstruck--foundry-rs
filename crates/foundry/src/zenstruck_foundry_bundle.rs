@@ -472,6 +472,23 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
 
 impl AbstractBundleSubclass for ZenstruckFoundryBundle {
     fn build(&self, container: &mut ContainerBuilder) -> Result<()> {
+        // Rust only: the bundle's run-time classes get their Rust
+        // constructors, as PHP's autoloader finds them once the bundle is
+        // installed.
+        let mut classes = (*container.class_registry()).clone();
+        let run_time_classes = crate::services::run_time_classes();
+        classes.adopt_implementations(&run_time_classes);
+        // fakerphp/faker's classes, which PHP autoloads when the
+        // container is first used (compiling it loads none of them).
+        for class in crate::services::AUTOLOADED_CLASSES {
+            if classes.class(class).is_none()
+                && let Some(metadata) = run_time_classes.class(class)
+            {
+                classes.add_class((*metadata).clone());
+            }
+        }
+        container.set_class_registry(std::sync::Arc::new(classes));
+
         container.add_compiler_pass(
             Pass::new(ZenstruckFoundryBundlePass),
             PassType::BeforeOptimization,
