@@ -1,0 +1,10 @@
+# rust file	package	upstream path	reference
+crates/foundry/src/config/command_stubs.rs	zenstruck/foundry	config/command_stubs.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/config/in_memory.rs	zenstruck/foundry	config/in_memory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/config/orm.rs	zenstruck/foundry	config/orm.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/config/orm.rs	zenstruck/foundry	src/ORM/DoctrineOrmVersionGuesser.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/config/persistence.rs	zenstruck/foundry	config/persistence.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/config/services.rs	zenstruck/foundry	config/services.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/dependency_injection/as_fixture_story_compiler_pass.rs	zenstruck/foundry	src/DependencyInjection/AsFixtureStoryCompilerPass.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/dependency_injection/in_memory_compiler_pass.rs	zenstruck/foundry	src/InMemory/DependencyInjection/InMemoryCompilerPass.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/zenstruck_foundry_bundle.rs	zenstruck/foundry	src/ZenstruckFoundryBundle.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf

@@ -1,0 +1,5 @@
+# Upstream packages, at the version the symfony--ux-rs test kernel installs
+# (symfony/ux-live-component's require-dev resolved on 2026-12-12).
+# Checked out at upstream/<package> by scripts/fetch-upstream.sh.
+# package	version	reference	repository
+zenstruck/foundry	v2.17.1	47fb82606cffb570f8b4fdb201cb307f238b9bbf	https://github.com/zenstruck/foundry.git
