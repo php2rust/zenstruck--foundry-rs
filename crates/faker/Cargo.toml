@@ -1,0 +1,22 @@
+[package]
+name = "php2rust-fakerphp-faker"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Port of fakerphp/faker: the parts that Foundry's factories use"
+autotests = false
+
+[lib]
+name = "faker"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[dev-dependencies]
+rstest = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -33,16 +33,18 @@ use symfony_dependency_injection::compiler::{
 };
 use symfony_dependency_injection::container_builder::AttributeConfiguratorReflector;
 use symfony_dependency_injection::extension::ConfigurableExtensionInterface;
-use symfony_dependency_injection::kernel::{AbstractBundle, AbstractBundleSubclass};
+use symfony_dependency_injection::kernel::AbstractBundleSubclass;
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{IgnoreErrors, PhpFile, SharedContainer};
 use symfony_dependency_injection::{
     ContainerBuilder, Definition, Error, InvalidBehavior, Reference, Result,
 };
 use symfony_finder::{embedded, fs};
+use symfony_http_kernel::bundle::AbstractBundle;
 
 use crate::config::{self, ORM_RESETTER};
 use crate::dependency_injection::{AsFixtureStoryCompilerPass, InMemoryCompilerPass};
+use crate::services;
 
 /// `ZenstruckFoundryBundle::class`.
 pub const CLASS: &str = "Zenstruck\\Foundry\\ZenstruckFoundryBundle";
@@ -471,6 +473,23 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
 
 impl AbstractBundleSubclass for ZenstruckFoundryBundle {
     fn build(&self, container: &mut ContainerBuilder) -> Result<()> {
+        // Rust only: the bundle's run-time classes get their Rust
+        // constructors, as PHP's autoloader finds them once the bundle is
+        // installed.
+        let mut classes = (*container.class_registry()).clone();
+        let run_time_classes = services::run_time_classes();
+        classes.adopt_implementations(&run_time_classes);
+        // fakerphp/faker's classes, which PHP autoloads when the
+        // container is first used (compiling it loads none of them).
+        for class in services::AUTOLOADED_CLASSES {
+            if classes.class(class).is_none()
+                && let Some(metadata) = run_time_classes.class(class)
+            {
+                classes.add_class((*metadata).clone());
+            }
+        }
+        container.set_class_registry(Arc::new(classes));
+
         container.add_compiler_pass(
             Pass::new(ZenstruckFoundryBundlePass),
             PassType::BeforeOptimization,
