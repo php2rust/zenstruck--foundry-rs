@@ -20,6 +20,7 @@ php-value = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }
 symfony-finder = { workspace = true }
+symfony-http-kernel = { workspace = true }
 symfony-deprecation-contracts = { workspace = true }
 
 [dev-dependencies]
