@@ -16,12 +16,12 @@ php-value = { package = "php2rust-value", git = "https://github.com/php2rust/com
 
 # The Symfony components and bundles from php2rust/symfony--symfony-rs,
 # pinned to a commit of its main branch.
-symfony-config = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
-symfony-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
-symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
-symfony-http-kernel = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
-symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
-symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "7524c397f25af6e93391d1177fc143498a02d44c" }
+symfony-config = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
+symfony-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
+symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
+symfony-http-kernel = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
+symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
+symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "e5f3a5f72a2ed3b853ea11bc8d7a477b8e769de9" }
 
 # The Doctrine crates, at the revisions symfony--symfony-rs uses.
 php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "b0e9b02efa6b2ce9bf1b0c830867720ab014895f" }
