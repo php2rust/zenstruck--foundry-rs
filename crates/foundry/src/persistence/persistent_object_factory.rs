@@ -23,10 +23,11 @@
 )]
 
 use std::collections::BTreeMap;
-use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::{fmt, mem};
 
 use faker::Generator;
+use php_value::object::EnumCase;
 use php_value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
 
 use super::factory_collection::FactoryCollection;
@@ -36,7 +37,9 @@ use super::relationship::RelationshipMetadata;
 use crate::configuration::Configuration;
 use crate::exception::{logic, not_ported};
 use crate::lazy_value::LazyValue;
+use crate::object::hydrator;
 use crate::object::instantiator::Instantiator;
+use crate::poison::ignore_poison;
 
 /// `array|callable $attributes`: an array, or a callable that gets the
 /// index of the object in its collection.
@@ -159,7 +162,19 @@ pub struct PersistentObjectFactory {
     is_root_factory: bool,
     /// An outer factory's Doctrine events scope is open.
     in_events_scope: bool,
+    /// `$inverseRelationshipCallbacks`: what the normalization of the
+    /// parameters left for the new object. Clones share it; a `create()`
+    /// takes them all in its `afterInstantiate()` hook.
+    inverse_relationship_callbacks: Arc<Mutex<Vec<InverseRelationshipCallback>>>,
 }
+
+/// An inverse relationship callback: wires the new object on the other
+/// side of a relationship.
+type InverseRelationshipCallback = Box<dyn FnOnce(&Object) -> Result<(), Thrown> + Send>;
+
+/// `PersistentObjectFactory`'s priority of the hook that runs the inverse
+/// relationship callbacks.
+const PRIORITY_INVERSE_RELATIONSHIP_CALLBACKS: i64 = 1000;
 
 impl fmt::Debug for PersistentObjectFactory {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -193,6 +208,7 @@ impl PersistentObjectFactory {
             after_persist: BTreeMap::new(),
             is_root_factory: true,
             in_events_scope: false,
+            inverse_relationship_callbacks: Arc::default(),
         };
 
         let definition = Arc::clone(&factory.definition);
@@ -627,10 +643,24 @@ impl PersistentObjectFactory {
                     "The inverse side of a OneToOne relationship in a factory",
                 ));
             }
-            Some(RelationshipMetadata::ManyToOne { .. }) => {
-                return Err(not_ported(
-                    "The inverse side of a ManyToOne relationship in a factory",
-                ));
+            Some(RelationshipMetadata::ManyToOne {
+                inverse_field,
+                collection_index_by_path,
+            }) => {
+                // `skipInverseWiringFor()` is not ported: no field is skipped
+                let inverse_object = object.clone();
+                self.push_inverse_relationship_callback(Box::new(move |new_object| {
+                    let key = match &collection_index_by_path {
+                        Some(path) => index_key(new_object, path)?,
+                        None => None,
+                    };
+                    hydrator::add(
+                        &inverse_object,
+                        &inverse_field,
+                        &Value::Object(new_object.clone()),
+                        key,
+                    )
+                }));
             }
             _ => {}
         }
@@ -652,6 +682,25 @@ impl PersistentObjectFactory {
     /// right after instantiation.
     fn initialize_internal(self) -> Self {
         self.after_instantiate(Arc::new(schedule_for_insert), PRIORITY_SCHEDULE_FOR_INSERT)
+            // Always register the callback that executes inverse relationship callbacks.
+            // This is needed even when Foundry is not booted (e.g., when factories are created in data providers
+            // without the PHPUnit extension), because the callbacks are populated later during create().
+            .after_instantiate(
+                Arc::new(|object, _parameters, factory_used| {
+                    let temp_after_instantiate_callbacks =
+                        mem::take(&mut *lock(&factory_used.inverse_relationship_callbacks));
+                    for temp_after_instantiate_callback in temp_after_instantiate_callbacks {
+                        temp_after_instantiate_callback(object)?;
+                    }
+                    Ok(())
+                }),
+                PRIORITY_INVERSE_RELATIONSHIP_CALLBACKS,
+            )
+    }
+
+    /// `$this->inverseRelationshipCallbacks[] = $callback`.
+    fn push_inverse_relationship_callback(&self, callback: InverseRelationshipCallback) {
+        lock(&self.inverse_relationship_callbacks).push(callback);
     }
 }
 
@@ -690,6 +739,36 @@ fn schedule_for_insert(
     }
 
     Ok(())
+}
+
+/// The inverse relationship callbacks, locked.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(ignore_poison)
+}
+
+/// `indexKey($object, $indexByPath)`: null when the key is not known yet
+/// (ie: an auto-generated id not flushed yet).
+fn index_key(object: &Object, index_by_path: &[String]) -> Result<Option<Key>, Thrown> {
+    let mut key = Value::Object(object.clone());
+    for property in index_by_path {
+        key = match &key {
+            Value::Object(value) => hydrator::get(value, property)?,
+            _ => Value::Null,
+        };
+    }
+
+    Ok(match &key {
+        Value::Int(int) => Some(Key::Int(*int)),
+        Value::String(string) => Some(Key::from(string.clone())),
+        Value::Object(object) => {
+            match object.downcast_ref::<EnumCase>().and_then(EnumCase::value) {
+                Some(Value::Int(int)) => Some(Key::Int(*int)),
+                Some(Value::String(string)) => Some(Key::from(string.clone())),
+                _ => key.to_php_string_or_stringable().map(Key::from),
+            }
+        }
+        _ => None,
+    })
 }
 
 /// `isPersistenceEnabled()`: `false` when Foundry is not booted.
