@@ -5,18 +5,24 @@
 //! The objects of a factory are entities of the port's class registry,
 //! which `PropertyAccessor`'s port cannot read, so [`set_value`] does
 //! what `PropertyAccessor::setValue()` does for them: it calls the
-//! public setter (`set` and the camelized name) or writes the public
-//! property. Not ported: adders and removers, `__set()` and `__call()`.
+//! adder and remover of a collection property (`add`/`remove` and a
+//! singular of the camelized name, `writeCollection()`), else the public
+//! setter (`set` and the camelized name), or writes the public property.
+//! Not ported: `__set()` and `__call()`.
 //!
-//! Not ported either: `add()`, `addAll()`, `hydrateFromOtherObject()`
-//! and `hydrateFromSnapshot()` (relationship wiring and auto-refresh).
+//! Not ported either: `addAll()`, `hydrateFromOtherObject()` and
+//! `hydrateFromSnapshot()` (relationship wiring and auto-refresh).
 //!
 //! Upstream: zenstruck/foundry src/Object/Hydrator.php
 
+use std::slice;
+
 use php_value::{Key, Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::collection_object::ArrayCollectionObject;
+use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rust_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
+use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::php_reflection::ReflectionProperty;
+use symfony_string::inflector::{EnglishInflector, Inflector as _};
 
 use super::property_locator;
 use crate::lazy_value::ForceValue;
@@ -156,6 +162,68 @@ pub fn force_set(object: &Object, property: &str, value: &Value) -> Result<(), T
     accessible_property(object, property)?.set_value(object.as_ref(), value)
 }
 
+/// `Hydrator::add($object, $property, $value, $key)`: adds `value` to
+/// the collection or array of the property (an inverse side), unless it
+/// holds it already.
+///
+/// # Errors
+///
+/// An `InvalidArgumentException` when the class has no such property,
+/// and what the collection throws.
+pub fn add(object: &Object, property: &str, value: &Value, key: Option<Key>) -> Result<(), Thrown> {
+    let reflection_property = accessible_property(object, property)?;
+
+    // an inverse collection the constructor leaves uninitialized starts empty
+    let inverse_value = if reflection_property.is_initialized(object.as_ref()) {
+        reflection_property.get_value(object.as_ref())?
+    } else {
+        Value::Array(PhpArray::new())
+    };
+
+    let is_collection = matches!(&inverse_value, Value::Object(o) if o.instance_of(COLLECTION));
+    let should_add = match &inverse_value {
+        _ if is_collection => !run_now(collection::contains(&inverse_value, value))?,
+        Value::Array(array) => !array.iter().any(|(_, element)| element.identical(value)),
+        // `\Traversable` objects other than collections are not ported
+        _ => false,
+    };
+
+    if !should_add {
+        return Ok(());
+    }
+
+    let inverse_value = if is_collection {
+        match key {
+            None => collection::add(&inverse_value, value.clone())?,
+            Some(key) => run_now(collection::set(&inverse_value, key, value.clone()))?,
+        }
+        inverse_value
+    } else {
+        let Value::Array(mut array) = inverse_value else {
+            return Ok(());
+        };
+        match key {
+            None => {
+                array.push(value.clone()).map_err(|_| {
+                    Thrown::new(
+                        "Error",
+                        "Cannot add element to the array as the next element is already occupied",
+                        0,
+                    )
+                })?;
+            }
+            Some(key) => {
+                array.insert(key, value.clone());
+            }
+        }
+        Value::Array(array)
+    };
+
+    // `forceSet(..., catchErrors: true)`
+    let _ = force_set(object, property, &inverse_value);
+    Ok(())
+}
+
 /// `Hydrator::get($object, $property)`.
 ///
 /// # Errors
@@ -194,6 +262,11 @@ fn is_doctrine_collection(class: &str, property: &str) -> bool {
 ///
 /// What the setter throws, or PHP's error for the write.
 pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, Thrown> {
+    if let Some((adder, remover)) = adder_and_remover(object.class(), property) {
+        write_collection(object, property, &value, &adder, &remover)?;
+        return Ok(true);
+    }
+
     let setter = format!("set{}", camelize(property));
     if find_method(object.class(), &setter).is_some() {
         invoke(object, &setter, Call::with(&[value]))?;
@@ -210,6 +283,82 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
         }
         _ => Ok(false),
     }
+}
+
+/// `ReflectionExtractor::findAdderAndRemover()`: the `add` and `remove`
+/// methods of a singular form of the camelized property, when the class
+/// has both.
+fn adder_and_remover(class: &str, property: &str) -> Option<(String, String)> {
+    let singulars = EnglishInflector::new()
+        .singularize(camelize(property).as_bytes())
+        .ok()?;
+    singulars.iter().find_map(|singular| {
+        let singular = String::from_utf8_lossy(singular);
+        let adder = format!("add{singular}");
+        let remover = format!("remove{singular}");
+        (find_method(class, &adder).is_some() && find_method(class, &remover).is_some())
+            .then_some((adder, remover))
+    })
+}
+
+/// The elements of an array or a `Traversable` value
+/// (`iterator_to_array()`); `None` for another value.
+fn elements(value: &Value) -> Result<Option<PhpArray>, Thrown> {
+    match value {
+        Value::Array(array) => Ok(Some(array.clone())),
+        Value::Object(object) if object.instance_of(COLLECTION) => {
+            run_now(collection::to_array(value)).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `PropertyAccessor::writeCollection()`: removes the elements of the
+/// current value (the getter's) that `collection` lacks, then adds those
+/// of `collection` that the current value lacks.
+fn write_collection(
+    object: &Object,
+    property: &str,
+    collection: &Value,
+    adder: &str,
+    remover: &str,
+) -> Result<(), Thrown> {
+    let Some(new_items) = elements(collection)? else {
+        return Err(Thrown::new(
+            "InvalidArgumentException",
+            format!(
+                "Cannot set attribute \"{property}\" for object \"{}\" (not public and no setter).",
+                object.class()
+            ),
+            0,
+        ));
+    };
+    let getter = format!("get{}", camelize(property));
+    let previous = if find_method(object.class(), &getter).is_some() {
+        elements(&invoke(object, &getter, Call::default())?)?
+    } else {
+        None
+    };
+    let contains =
+        |items: &PhpArray, item: &Value| items.values().any(|known| known.identical(item));
+
+    let previous = previous.filter(|previous| !previous.is_empty());
+    if let Some(previous) = &previous {
+        for item in previous.values() {
+            if !contains(&new_items, item) {
+                invoke(object, remover, Call::with(slice::from_ref(item)))?;
+            }
+        }
+    }
+    for item in new_items.values() {
+        if previous
+            .as_ref()
+            .is_none_or(|previous| !contains(previous, item))
+        {
+            invoke(object, adder, Call::with(slice::from_ref(item)))?;
+        }
+    }
+    Ok(())
 }
 
 /// `PropertyAccessor`'s `camelize()`: `first_name` → `FirstName`.

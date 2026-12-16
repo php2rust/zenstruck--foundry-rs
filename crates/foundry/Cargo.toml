@@ -20,6 +20,8 @@ php-value = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }
 symfony-finder = { workspace = true }
+# PropertyAccessor's adders and removers (EnglishInflector::singularize()).
+symfony-string = { workspace = true }
 symfony-http-kernel = { workspace = true }
 symfony-deprecation-contracts = { workspace = true }
 symfony-doctrine-bridge = { workspace = true }
