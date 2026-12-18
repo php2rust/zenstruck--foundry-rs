@@ -148,18 +148,9 @@ impl Attributes {
     }
 }
 
-/// `get_debug_type($value)` for the scalar types and objects.
+/// `get_debug_type($value)`.
 pub(crate) fn debug_type(value: &Value) -> String {
-    match value {
-        Value::Null => "null".to_owned(),
-        Value::Bool(_) => "bool".to_owned(),
-        Value::Int(_) => "int".to_owned(),
-        Value::Float(_) => "float".to_owned(),
-        Value::String(_) => "string".to_owned(),
-        Value::Array(_) => "array".to_owned(),
-        Value::Object(object) => object.class().to_owned(),
-        Value::Resource(_) => "resource".to_owned(),
-    }
+    value.debug_type()
 }
 
 /// The body of a method of a factory subclass: what it returns for the
@@ -347,7 +338,7 @@ pub struct Factory {
     /// `PersistentObjectFactory::$afterPersist`.
     pub(crate) after_persist: Hooks<AfterPersist>,
     /// `PersistentObjectFactory::$isRootFactory`.
-    pub(crate) is_root_factory: bool,
+    pub(crate) is_root: bool,
     /// `PersistentObjectFactory::$doctrineEventsScope`.
     pub(crate) doctrine_events_scope: Option<Arc<DoctrineEventsScope>>,
     /// `PersistentObjectFactory::$disabledDoctrineEventClasses`: `None`
@@ -366,7 +357,7 @@ impl fmt::Debug for Factory {
             .field("kind", &self.definition.kind())
             .field("attributes", &self.attributes)
             .field("persist", &self.persist)
-            .field("is_root_factory", &self.is_root_factory)
+            .field("is_root", &self.is_root)
             .finish_non_exhaustive()
     }
 }
@@ -393,7 +384,7 @@ impl Factory {
             reused_objects: Vec::new(),
             persist: PersistMode::Persist,
             after_persist: BTreeMap::new(),
-            is_root_factory: true,
+            is_root: true,
             doctrine_events_scope: None,
             disabled_doctrine_event_classes: None,
             inverse_relationship_callbacks: Arc::default(),
