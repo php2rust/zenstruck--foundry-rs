@@ -2,7 +2,7 @@
 //!
 //! Upstream: none
 
-pub mod factory_collection;
+pub mod doctrine_events_scope;
 pub mod functions;
 pub mod persist_mode;
 pub mod persistence_manager;
