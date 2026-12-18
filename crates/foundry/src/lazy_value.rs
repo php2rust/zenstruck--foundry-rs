@@ -21,6 +21,7 @@ use crate::poison::ignore_poison;
 pub type LazyFactory = Arc<dyn Fn() -> Result<Value, Thrown> + Send + Sync>;
 
 /// `Zenstruck\Foundry\LazyValue`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's flags")]
 pub struct LazyValue {
     factory: LazyFactory,
     memoize: bool,
