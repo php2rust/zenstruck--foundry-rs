@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -113,8 +113,33 @@ fn add(
     registry.add_class(metadata);
 }
 
+/// `public static function _class(): string { return $target; }` of the
+/// in-memory repository `class`.
+fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str) {
+    let Some(metadata) = registry.class(class) else {
+        return;
+    };
+    let mut metadata = (*metadata).clone();
+    for method in &mut metadata.methods {
+        if method.name == "_class" {
+            method.returns = Some(Value::from(target));
+        }
+    }
+    registry.add_class(metadata);
+}
+
 /// Adds the constructors of the fixture services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
+    in_memory_repository(
+        registry,
+        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryAddressRepository",
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address",
+    );
+    in_memory_repository(
+        registry,
+        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryContactRepository",
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact",
+    );
     add(registry, CASCADE_LISTENER, |_| {
         let listener: Arc<dyn EventListener> =
             Arc::new(ChangeCascadePersistOnLoadClassMetadataListener::default());
