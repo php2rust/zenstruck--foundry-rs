@@ -13,7 +13,9 @@ use php_value::{Value, php_array};
 
 use crate::fixture::classes::{CATEGORY, GENERIC_ENTITY, OBJECT1};
 use crate::fixture::factories::{CategoryFactory, ContactFactory, EmptyConstructorFactory};
-use crate::fixture::{Booted, attributes, call, create_one, factories, new, object, s, text};
+use crate::fixture::{
+    Booted, attributes, call, create_one, factories, new, object, prop, s, text,
+};
 
 /// `tearDown()`: neutralizes the custom configuration of a test.
 struct TearDown;
@@ -49,8 +51,8 @@ const ANONYMOUS: &str = "class@anonymous\0tests/Unit/FactoryTest.php:64$0";
 
 #[test]
 fn can_use_arrays_for_attribute_values() {
-    let _test = set_up();
     static ONCE: Once = Once::new();
+    let _test = set_up();
     ONCE.call_once(|| {
         register_class(
             ClassInfo::anonymous(ANONYMOUS)
@@ -65,7 +67,7 @@ fn can_use_arrays_for_attribute_values() {
 
     assert_eq!(
         Value::Array(php_array!["foo" => "bar"]),
-        crate::fixture::prop(&created, "value")
+        prop(&created, "value")
     );
 }
 

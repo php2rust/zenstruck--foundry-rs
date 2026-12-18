@@ -1,6 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Unit/Persistence/PersistenceManagerTransactionalTest.php
 
 use std::sync::{Arc, Mutex};
+use std::thread::panicking;
 
 use foundry::persistence::persistence_manager::PersistenceManager;
 use foundry::persistence::persistence_strategy::PersistenceStrategy;
@@ -20,7 +21,7 @@ struct Strategy {
 
 impl Drop for Strategy {
     fn drop(&mut self) {
-        if !std::thread::panicking() {
+        if !panicking() {
             assert_eq!(1, *self.calls.lock().unwrap(), "transactional() once");
         }
     }

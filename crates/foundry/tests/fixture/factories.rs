@@ -21,7 +21,7 @@ pub struct ArrayFactory {
 }
 
 impl FactoryDefinition for ArrayFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\ArrayFactory"
     }
 
@@ -29,7 +29,7 @@ impl FactoryDefinition for ArrayFactory {
         FactoryKind::Array
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         ""
     }
 
@@ -54,7 +54,7 @@ pub struct Object1Factory {
 }
 
 impl FactoryDefinition for Object1Factory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Object1Factory"
     }
 
@@ -62,7 +62,7 @@ impl FactoryDefinition for Object1Factory {
         FactoryKind::Object
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         OBJECT1
     }
 
@@ -78,7 +78,7 @@ impl FactoryDefinition for Object1Factory {
 pub struct Object2Factory;
 
 impl FactoryDefinition for Object2Factory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Object2Factory"
     }
 
@@ -86,7 +86,7 @@ impl FactoryDefinition for Object2Factory {
         FactoryKind::Object
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         OBJECT2
     }
 
@@ -102,7 +102,7 @@ impl FactoryDefinition for Object2Factory {
 pub struct SimpleObjectFactory;
 
 impl FactoryDefinition for SimpleObjectFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\SimpleObjectFactory"
     }
 
@@ -110,7 +110,7 @@ impl FactoryDefinition for SimpleObjectFactory {
         FactoryKind::Object
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         SIMPLE_OBJECT
     }
 
@@ -143,7 +143,7 @@ impl FactoryDefinition for SimpleObjectFactory {
 pub struct GenericEntityFactory;
 
 impl FactoryDefinition for GenericEntityFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\GenericEntityFactory"
     }
 
@@ -151,7 +151,7 @@ impl FactoryDefinition for GenericEntityFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         GENERIC_ENTITY
     }
 
@@ -165,7 +165,7 @@ impl FactoryDefinition for GenericEntityFactory {
 pub struct EmptyConstructorFactory;
 
 impl FactoryDefinition for EmptyConstructorFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\EmptyConstructorFactory"
     }
 
@@ -173,7 +173,7 @@ impl FactoryDefinition for EmptyConstructorFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         GENERIC_ENTITY
     }
 
@@ -187,7 +187,7 @@ impl FactoryDefinition for EmptyConstructorFactory {
 pub struct AddressFactory;
 
 impl FactoryDefinition for AddressFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\Address\\AddressFactory"
     }
 
@@ -195,7 +195,7 @@ impl FactoryDefinition for AddressFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         ADDRESS
     }
 
@@ -209,7 +209,7 @@ impl FactoryDefinition for AddressFactory {
 pub struct CategoryFactory;
 
 impl FactoryDefinition for CategoryFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\Category\\CategoryFactory"
     }
 
@@ -217,7 +217,7 @@ impl FactoryDefinition for CategoryFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         CATEGORY
     }
 
@@ -231,7 +231,7 @@ impl FactoryDefinition for CategoryFactory {
 pub struct ContactFactory;
 
 impl FactoryDefinition for ContactFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\Contact\\ContactFactory"
     }
 
@@ -239,7 +239,7 @@ impl FactoryDefinition for ContactFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         CONTACT
     }
 
@@ -257,7 +257,7 @@ impl FactoryDefinition for ContactFactory {
 pub struct EntityForDoctrineEventsFactory;
 
 impl FactoryDefinition for EntityForDoctrineEventsFactory {
-    fn factory_class(&self) -> &str {
+    fn factory_class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\EntityForDoctrineEventsFactory"
     }
 
@@ -265,7 +265,7 @@ impl FactoryDefinition for EntityForDoctrineEventsFactory {
         FactoryKind::PersistentObject
     }
 
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         ENTITY_FOR_DOCTRINE_EVENTS
     }
 

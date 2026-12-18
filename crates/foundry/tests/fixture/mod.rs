@@ -8,6 +8,7 @@
 pub mod classes;
 pub mod factories;
 
+use std::fmt::Debug;
 use std::sync::{Arc, Once};
 
 use foundry::configuration::Configuration;
@@ -92,14 +93,13 @@ pub fn s(string: &str) -> Value {
 pub fn text(value: &Value) -> String {
     value
         .to_php_string()
-        .map(|string| string.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_else(String::new, |string| string.to_string_lossy().into_owned())
 }
 
 /// `$this->expectException($class)` and `expectExceptionMessage($message)`
 /// (a substring).
 #[track_caller]
-pub fn assert_throws<T: std::fmt::Debug>(result: Result<T, Thrown>, class: &str, message: &str) {
+pub fn assert_throws<T: Debug>(result: Result<T, Thrown>, class: &str, message: &str) {
     let e = result.expect_err("an exception");
     assert_eq!(e.class, class, "{}", e.message.to_string_lossy());
     assert!(

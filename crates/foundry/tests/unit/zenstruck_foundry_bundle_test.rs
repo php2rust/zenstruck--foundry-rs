@@ -11,6 +11,7 @@
     reason = "the container's class registry is shared as an Arc"
 )]
 
+use std::env::temp_dir;
 use std::sync::{Arc, LazyLock};
 
 use foundry::ZenstruckFoundryBundle;
@@ -19,7 +20,7 @@ use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
-use symfony_config::FileLocator;
+use symfony_config::{Error as ConfigError, FileLocator};
 use symfony_config::composer::set_installed_versions;
 use symfony_config::definition::builder::TreeBuilder;
 use symfony_config::definition::exception::Class;
@@ -29,7 +30,9 @@ use symfony_config::definition::{
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::kernel::BundleInterface;
 use symfony_dependency_injection::recorded_classes::registry;
-use symfony_dependency_injection::{ContainerBuilder, Definition, InvalidBehavior, Reference, Result};
+use symfony_dependency_injection::{
+    ContainerBuilder, Definition, InvalidBehavior, Reference, Result as DiResult,
+};
 
 use crate::fixture::classes::EXTENDED_GENERATOR;
 
@@ -70,7 +73,7 @@ fn set_up() -> ContainerBuilder {
     }
     let mut container = ContainerBuilder::new();
     container.set_class_registry(CLASSES.clone());
-    let temp = std::env::temp_dir().to_string_lossy().into_owned();
+    let temp = temp_dir().to_string_lossy().into_owned();
     for (name, value) in [
         ("kernel.bundles", Value::Array(PhpArray::new())),
         ("kernel.bundles_metadata", Value::Array(PhpArray::new())),
@@ -92,7 +95,7 @@ fn set_up() -> ContainerBuilder {
 }
 
 /// `$this->bundle->loadExtension(self::buildConfiguration($config), ...)`.
-fn load_extension(config: &[PhpArray], container: &mut ContainerBuilder) -> Result<()> {
+fn load_extension(config: &[PhpArray], container: &mut ContainerBuilder) -> DiResult<()> {
     ZenstruckFoundryBundle::bundle()
         .get_container_extension()?
         .expect("the bundle's extension")
@@ -100,7 +103,7 @@ fn load_extension(config: &[PhpArray], container: &mut ContainerBuilder) -> Resu
 }
 
 /// `buildConfiguration($config)`.
-fn build_configuration(config: &[PhpArray]) -> std::result::Result<PhpArray, symfony_config::Error> {
+fn build_configuration(config: &[PhpArray]) -> Result<PhpArray, ConfigError> {
     let tree_builder = TreeBuilder::new("zenstruck_foundry")?;
     let definition_loader =
         DefinitionFileLoader::new(tree_builder.clone(), Arc::new(FileLocator::default()), None);

@@ -33,11 +33,13 @@ impl DisableDoctrineEvents for Stub {
         entity_class: &str,
         disabled_classes: &[String],
     ) -> Result<Restorer, Thrown> {
-        let mut state = self.0.lock().unwrap();
-        let index = state.disable_calls.len();
-        state
-            .disable_calls
-            .push((entity_class.to_owned(), disabled_classes.to_vec()));
+        let index = {
+            let mut state = self.0.lock().unwrap();
+            state
+                .disable_calls
+                .push((entity_class.to_owned(), disabled_classes.to_vec()));
+            state.disable_calls.len() - 1
+        };
         let shared = Arc::clone(&self.0);
         Ok(Box::new(move || shared.lock().unwrap().restorations.push(index)))
     }
@@ -52,15 +54,17 @@ impl DisableDoctrineEvents for FailingOnce {
         entity_class: &str,
         disabled_classes: &[String],
     ) -> Result<Restorer, Thrown> {
-        let mut state = self.0.lock().unwrap();
-        state.attempts += 1;
-        if state.attempts == 1 {
-            return Err(Thrown::new("RuntimeException", "registration failed", 0));
-        }
+        {
+            let mut state = self.0.lock().unwrap();
+            state.attempts += 1;
+            if state.attempts == 1 {
+                return Err(Thrown::new("RuntimeException", "registration failed", 0));
+            }
 
-        state
-            .disable_calls
-            .push((entity_class.to_owned(), disabled_classes.to_vec()));
+            state
+                .disable_calls
+                .push((entity_class.to_owned(), disabled_classes.to_vec()));
+        }
         Ok(Box::new(|| {}))
     }
 }

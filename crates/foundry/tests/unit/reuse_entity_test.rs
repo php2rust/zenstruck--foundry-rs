@@ -2,6 +2,8 @@
 
 use foundry::factory::{Attributes, Factory};
 use foundry::functions::{factory, object as create_object};
+use php2rust_doctrine_orm::collection_object::get_values;
+use php2rust_doctrine_orm::run_now::run_now;
 use php_value::object::StdClass;
 use php_value::{Object, Value, php_array};
 
@@ -238,10 +240,7 @@ fn it_propagates_reused_objects_to_collection() {
         ]))
         .unwrap();
 
-    let contacts = php2rust_doctrine_orm::run_now::run_now(
-        php2rust_doctrine_orm::collection_object::get_values(&call(&category, "getContacts", &[])),
-    )
-    .unwrap();
+    let contacts = run_now(get_values(&call(&category, "getContacts", &[]))).unwrap();
     assert_eq!(2, contacts.len());
     for contact in objects(&contacts) {
         same(&address, &call(&contact, "getAddress", &[]));

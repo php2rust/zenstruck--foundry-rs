@@ -159,9 +159,13 @@ fn collection_holder(line: u32, ty: &'static str) -> Object {
 
 /// The assertions of the collection tests.
 fn assert_collection(object: &Object, value: &Value) {
-    let foo = prop(object, "foo");
-    assert!(foo.as_object().is_some_and(|foo| foo.instance_of(ARRAY_COLLECTION)));
-    assert_eq!(value, &Value::Array(run_now(to_array(&foo)).unwrap()));
+    let collection = prop(object, "foo");
+    assert!(
+        collection
+            .as_object()
+            .is_some_and(|collection| collection.instance_of(ARRAY_COLLECTION))
+    );
+    assert_eq!(value, &Value::Array(run_now(to_array(&collection)).unwrap()));
 }
 
 #[test]

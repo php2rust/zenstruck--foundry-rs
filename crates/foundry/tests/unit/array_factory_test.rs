@@ -10,7 +10,7 @@ use php_value::{PhpArray, Value, php_array};
 use crate::fixture::factories::ArrayFactory;
 use crate::fixture::{factories, new_with};
 
-fn array(value: Value) -> PhpArray {
+fn array(value: &Value) -> PhpArray {
     value.as_array().cloned().expect("an array")
 }
 
@@ -98,6 +98,6 @@ fn can_create_sequence() {
     .unwrap();
 
     assert_eq!(2, sequence.len());
-    assert_eq!(Some(&Value::from("bar")), array(sequence[0].clone()).get(&"foo".into()));
-    assert_eq!(Some(&Value::from("baz")), array(sequence[1].clone()).get(&"foo".into()));
+    assert_eq!(Some(&Value::from("bar")), array(&sequence[0]).get(&"foo".into()));
+    assert_eq!(Some(&Value::from("baz")), array(&sequence[1]).get(&"foo".into()));
 }

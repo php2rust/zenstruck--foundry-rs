@@ -34,8 +34,6 @@ pub const CONTACT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact";
 pub const ADDRESS: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Category`.
 pub const CATEGORY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Category";
-/// `Zenstruck\Foundry\Tests\Fixture\Entity\Tag`.
-pub const TAG: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Tag";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\EntityForDoctrineEvents`.
 pub const ENTITY_FOR_DOCTRINE_EVENTS: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityForDoctrineEvents";

@@ -40,7 +40,7 @@ fn with_param(factory: &Factory, value: Value) -> Value {
         .value()
 }
 
-fn int(value: Option<&Value>) -> i64 {
+const fn int(value: Option<&Value>) -> i64 {
     match value {
         Some(Value::Int(int)) => *int,
         _ => 0,
@@ -91,6 +91,7 @@ impl FactoryDefinition for SomeFactory {
     }
 }
 
+#[expect(clippy::unnecessary_wraps, reason = "applyStateMethod()'s optional argument")]
 fn attributes(
     attributes: impl Fn(i64) -> Result<PhpArray, Thrown> + Send + Sync + 'static,
 ) -> Option<StateAttributes> {
