@@ -41,8 +41,10 @@ use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
 use symfony_config::{Error as ConfigError, composer};
 use symfony_dependency_injection::class_metadata::ClassRegistry;
-use symfony_dependency_injection::exception::Result;
-use symfony_dependency_injection::kernel::{AbstractKernel, BundleClasses, BundleInterface};
+use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
+use symfony_dependency_injection::kernel::{
+    AbstractKernel, BundleClasses, BundleInterface, KernelInterface as _,
+};
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{SharedContainer, lock};
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
@@ -297,7 +299,7 @@ impl TestKernel {
             ];
             container.extension("doctrine", doctrine_config, false)?;
 
-            let c = lock(builder);
+            let mut c = lock(builder);
             c.register(CASCADE_LISTENER, Some(CASCADE_LISTENER))?
                 .set_autowired(true)
                 .set_autoconfigured(true);
@@ -413,7 +415,12 @@ impl MicroKernelSubclass for TestKernel {
         let environment = kernel.get_environment();
         if environment != "test" {
             let file = format!("{}/tests/Fixture/config/{environment}.yaml", project_dir());
-            loader.load(&Value::from(file), None)?;
+            loader.load(&Value::from(file), None).map_err(|e| {
+                Error::new(
+                    ErrorKind::Other(e.class().name().to_owned()),
+                    String::from_utf8_lossy(e.get_message()).into_owned(),
+                )
+            })?;
         }
 
         for class in FIXTURE_SERVICES {
