@@ -296,6 +296,16 @@ impl RepositoryDecorator {
         )
     }
 
+    /// `getIterator()`: the objects of the inner repository when it is
+    /// iterable (an ORM `EntityRepository` is not), else `findAll()`.
+    ///
+    /// # Errors
+    ///
+    /// What the repository throws.
+    pub fn get_iterator(&self) -> Result<Vec<Object>, Thrown> {
+        self.find_all()
+    }
+
     /// `inner()`: the repository of the class, from the configuration of
     /// the current test.
     ///
