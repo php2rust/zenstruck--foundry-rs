@@ -23,7 +23,8 @@
 // - "classes": every class PHP declared once the containers were
 //   compiled and the fixture classes loaded (lib/declared_classes.php);
 // - "orm_classes": the fixture classes (tests/Fixture/Entity, Model and
-//   the plain objects) in the format of php2rust-doctrine-orm's model
+//   the plain objects, and the Doctrine listeners the entities name) in
+//   the format of php2rust-doctrine-orm's model
 //   recorder (lib/orm_classes.php);
 // - "legacy_proxy": FoundryTestKernel::canUseLegacyProxy(), the condition
 //   of the proxy tests.
@@ -173,7 +174,7 @@ namespace {
     // The fixture classes the ORM maps and Foundry makes.
     $fixtures = [];
     $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(PROJECT.'/tests/Fixture/Entity', \FilesystemIterator::SKIP_DOTS));
-    foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php')] as $file) {
+    foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
         $file = (string) $file;
         $class = 'Zenstruck\\Foundry\\Tests\\'.str_replace('/', '\\', substr($file, strlen(PROJECT.'/tests/'), -4));
         if (str_ends_with($class, 'Kernel') || str_contains($class, '\\Repository\\')) {
