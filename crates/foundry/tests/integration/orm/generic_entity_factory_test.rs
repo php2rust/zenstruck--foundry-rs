@@ -7,10 +7,14 @@
 
 use std::sync::Arc;
 
-use foundry::factory::FactoryDefinition;
+use foundry::factory::{AfterPersist, Attributes, Factory, FactoryDefinition};
+use foundry::persistence::functions::{disable_persisting, enable_persisting};
+use php_value::{Object, PhpArray, Value, php_array};
+use rstest::rstest;
 
 use crate::fixture::classes::GENERIC_ENTITY;
-use crate::fixture::factories::GenericEntityFactory;
+use crate::fixture::factories::{EmptyConstructorFactory, GenericEntityFactory};
+use crate::fixture::{call, s};
 use crate::integration::persistence::generic_factory_test_case::{self as case, GenericFactoryTestCase};
 
 /// `GenericEntityFactoryTest` (`use RequiresORM;`: `DATABASE_URL` is set).
@@ -219,4 +223,61 @@ fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many() {
 #[test]
 fn can_use_priorities_in_hooks() {
     case::can_use_priorities_in_hooks::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn it_should_not_create_proxy_for_not_persistable_objects() {
+    case::it_should_not_create_proxy_for_not_persistable_objects::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn can_use_factory_with_empty_constructor() {
+    let _test = case::test::<GenericEntityFactoryTest>();
+    let factory = || -> Arc<dyn FactoryDefinition> { Arc::new(EmptyConstructorFactory) };
+
+    case::ok(case::ok(Factory::assert(&factory())).count(0, &PhpArray::new()));
+    case::ok(Factory::create_one(factory(), Attributes::default()));
+    case::ok(case::ok(Factory::assert(&factory())).count(1, &PhpArray::new()));
+}
+
+#[test]
+fn can_use_factory_with_empty_constructor_without_persistence() {
+    let _test = case::test::<GenericEntityFactoryTest>();
+    let factory = || -> Arc<dyn FactoryDefinition> { Arc::new(EmptyConstructorFactory) };
+
+    case::ok(case::ok(Factory::assert(&factory())).count(0, &PhpArray::new()));
+    case::ok(disable_persisting());
+    case::ok(Factory::create_one(factory(), Attributes::default()));
+    case::ok(enable_persisting());
+    case::ok(case::ok(Factory::assert(&factory())).count(0, &PhpArray::new()));
+}
+
+/// `afterPersistDecideFlushProvider()`: what the callback returns after
+/// `$object->setProp1('bar')` (`None`: no return).
+fn decide_flush(returned: fn(&Object) -> Value) -> AfterPersist {
+    Arc::new(move |object: &Object, _: &PhpArray, _: &Factory| {
+        call(object, "setProp1", &[s("bar")]);
+        Ok(returned(object))
+    })
+}
+
+#[rstest]
+#[case::no_return_will_flush(|_| Value::Null, "bar")]
+#[case::return_true_will_flush(|_| Value::Bool(true), "bar")]
+#[case::return_something_else_than_false_will_flush(|object| Value::Object(object.clone()), "bar")]
+#[case::return_false_will_not_flush(|_| Value::Bool(false), "foo")]
+fn after_persist_callback_can_decide_if_flush_is_performed_afterwards(
+    #[case] returned: fn(&Object) -> Value,
+    #[case] expected: &str,
+) {
+    let _test = case::test::<GenericEntityFactoryTest>();
+    let factory: Arc<dyn FactoryDefinition> = Arc::new(GenericEntityFactory);
+
+    case::ok(
+        case::ok(Factory::new(Arc::clone(&factory), Attributes::default()))
+            .after_persist(decide_flush(returned), 0)
+            .create(Attributes::Array(php_array!["prop1" => "foo"])),
+    );
+
+    case::ok(case::ok(Factory::assert(&factory)).exists(&Value::from(php_array!["prop1" => expected])));
 }

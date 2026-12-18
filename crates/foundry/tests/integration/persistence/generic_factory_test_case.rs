@@ -19,6 +19,7 @@ use foundry::persistence::functions::{
 };
 use foundry::factory_collection::Sequence;
 use foundry::object::instantiator::Instantiator;
+use php2rust_doctrine_persistence::php_reflection;
 use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 
@@ -823,4 +824,16 @@ pub fn can_use_priorities_in_hooks<C: GenericFactoryTestCase>() {
     assert_eq!("1234567", prop1(&object));
     let object = ok(refresh(&object));
     assert_eq!("1234567", prop1(&object));
+}
+
+/// `it_should_not_create_proxy_for_not_persistable_objects()`.
+pub fn it_should_not_create_proxy_for_not_persistable_objects<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+
+    create::<C>(php_array![
+        "date" => DateTimeImmutable::now(date_default_timezone_get()).object(),
+    ]);
+
+    // `ProxyGenerator::proxyClassNameFor(\DateTimeImmutable::class)`
+    assert!(!php_reflection::class_exists("DateTimeImmutableProxy"));
 }
