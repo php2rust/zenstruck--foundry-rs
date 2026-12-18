@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: doctrine/orm src/Tools/AttachEntityListenersListener.php zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php doctrine/orm src/Tools/AttachEntityListenersListener.php zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -15,7 +15,9 @@ use doctrine_bundle::services::orm::ListenerObject;
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
+use php2rust_doctrine_orm::event::{
+    LifecycleEventArgs, LoadClassMetadataEventArgs, PreUpdateEventArgs,
+};
 use php2rust_doctrine_orm::id::register_custom_generator;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
@@ -102,6 +104,66 @@ impl EventListener for ChangeCascadePersistOnLoadClassMetadataListener {
 
     fn class(&self) -> &str {
         CASCADE_LISTENER
+    }
+}
+
+/// `...\\Fixture\\DoctrineEvents\\DoctrineEventsSubscriber`.
+const DOCTRINE_EVENTS_SUBSCRIBER: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\DoctrineEventsSubscriber";
+
+/// The entities `DoctrineEventsSubscriber::prePersist()` renames.
+const ENTITIES_FOR_DOCTRINE_EVENTS: [&str; 3] = [
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityForDoctrineEvents",
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\ParentEntityForDoctrineEvents",
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\ChildEntityForDoctrineEvents",
+];
+
+/// `$object->name`.
+fn name(object: &Object) -> String {
+    crate::fixture::text(&crate::fixture::prop(object, "name"))
+}
+
+/// `#[AsDoctrineListener(event: Events::prePersist)]` and
+/// `#[AsDoctrineListener(event: Events::preUpdate)]`
+/// `DoctrineEventsSubscriber`: appends to the name of the entities
+/// for Doctrine events.
+struct DoctrineEventsSubscriber;
+
+impl EventListener for DoctrineEventsSubscriber {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        let event_args = event_args as &dyn Any;
+        match event_name {
+            "prePersist" => {
+                if let Some(event_args) = event_args.downcast_ref::<LifecycleEventArgs>() {
+                    let object = event_args.get_object();
+                    if ENTITIES_FOR_DOCTRINE_EVENTS
+                        .iter()
+                        .any(|class| object.instance_of(class))
+                    {
+                        let name = format!("{} (from Doctrine event)", name(object));
+                        crate::fixture::entity(object).set("name", Value::from(name));
+                    }
+                }
+                Ok(())
+            }
+            "preUpdate" => {
+                if let Some(event_args) = event_args.downcast_ref::<PreUpdateEventArgs>() {
+                    let object = event_args.get_object();
+                    if object.instance_of(ENTITIES_FOR_DOCTRINE_EVENTS[0]) {
+                        let name = format!("{} (from Doctrine preUpdate event)", name(object));
+                        event_args
+                            .set_new_value("name", Value::from(name))
+                            .map_err(|e| Box::new(e) as ListenerError)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(undefined_method(DOCTRINE_EVENTS_SUBSCRIBER, event_name)),
+        }
+    }
+
+    fn class(&self) -> &str {
+        DOCTRINE_EVENTS_SUBSCRIBER
     }
 }
 
@@ -219,6 +281,10 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
 
 /// Adds the constructors of the fixture services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
+    add(registry, DOCTRINE_EVENTS_SUBSCRIBER, |_| {
+        let listener: Arc<dyn EventListener> = Arc::new(DoctrineEventsSubscriber);
+        Ok(ListenerObject::value(DOCTRINE_EVENTS_SUBSCRIBER, &[], listener))
+    });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {
         let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(
             AttachEntityListenersListener::new(),
