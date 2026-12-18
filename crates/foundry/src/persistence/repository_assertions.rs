@@ -1,7 +1,9 @@
-//! Port of `RepositoryAssertions`: zenstruck/assert's assertions on the
-//! objects of a repository, failing with `Zenstruck\Assert\AssertionFailed`
-//! and the message PHP gives (`{entity}`, `{expected}` and `{actual}`
-//! replaced, as recorded from zenstruck/assert).
+//! Port of `RepositoryAssertions`: assertions on the objects of a
+//! repository.
+//!
+//! They fail with `Zenstruck\Assert\AssertionFailed` and the message PHP
+//! gives (`{entity}`, `{expected}` and `{actual}` replaced, as recorded
+//! from zenstruck/assert).
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -184,6 +186,10 @@ impl RepositoryAssertions {
     }
 
     /// `AssertionFailed` with `message`, unless `passes`.
+    #[expect(
+        clippy::literal_string_with_formatting_args,
+        reason = "zenstruck/assert's placeholders, not format arguments"
+    )]
     fn check(
         &self,
         passes: bool,

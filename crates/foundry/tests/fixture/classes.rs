@@ -22,8 +22,6 @@ pub const OBJECT1: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Object1";
 pub const OBJECT2: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Object2";
 /// `Zenstruck\Foundry\Tests\Fixture\SimpleObject`.
 pub const SIMPLE_OBJECT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\SimpleObject";
-/// `Zenstruck\Foundry\Tests\Fixture\Model\Base`.
-pub const BASE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Model\\Base";
 /// `Zenstruck\Foundry\Tests\Fixture\Model\GenericModel`.
 pub const GENERIC_MODEL: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Model\\GenericModel";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\GenericEntity`.
@@ -40,8 +38,6 @@ pub const ENTITY_FOR_DOCTRINE_EVENTS: &str =
 /// `...\RelationshipOnInterface\Entity`.
 pub const INTERFACE_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\Entity";
-/// `...\RelationshipOnInterface\EntityInterface`.
-pub const ENTITY_INTERFACE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\EntityInterface";
 /// `...\RelationshipOnInterface\OtherEntity`.
 pub const OTHER_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\OtherEntity";
@@ -50,8 +46,6 @@ pub const ENTITY_WITH_UID: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\E
 /// `Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator`.
 pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\ExtendedGenerator";
 
-/// `Doctrine\Common\Collections\Collection`.
-const COLLECTION: &str = "Doctrine\\Common\\Collections\\Collection";
 
 /// Declares every fixture class: the recorded classes (their
 /// properties, methods and mapping attributes, `kernel::DATA`), then their

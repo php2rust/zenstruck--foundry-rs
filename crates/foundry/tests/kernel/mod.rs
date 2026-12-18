@@ -242,12 +242,6 @@ fn use_php84_lazy_objects() -> bool {
     !matches!(env_var("USE_PHP_84_LAZY_OBJECTS").as_str(), "" | "0")
 }
 
-/// `FoundryTestKernel::canUseLegacyProxy()`: whether symfony/var-exporter
-/// has `LazyProxyTrait` (recorded).
-pub fn can_use_legacy_proxy() -> bool {
-    DATA["legacy_proxy"].as_bool().unwrap_or_default()
-}
-
 /// `final class TestKernel extends FoundryTestKernel`.
 pub struct TestKernel {
     classes: Arc<ClassRegistry>,
@@ -526,11 +520,6 @@ impl KernelTestCaseHooks for Hooks {
     ) -> Option<Result<BootedKernel>> {
         (class == KERNEL_CLASS).then(|| kernel(environment, debug, Arc::clone(&self.globals)))
     }
-}
-
-/// The `KernelTestCase` of the test class `class`.
-pub fn kernel_test_case(class: &'static str) -> KernelTestCase<Hooks> {
-    kernel_test_case_with(class, globals())
 }
 
 /// The `KernelTestCase` of the test class `class`, with `globals`.

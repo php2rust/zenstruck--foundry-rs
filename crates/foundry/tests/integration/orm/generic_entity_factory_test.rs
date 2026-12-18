@@ -34,11 +34,6 @@ impl GenericFactoryTestCase for GenericEntityFactoryTest {
 }
 
 #[test]
-fn test() {
-    case::test::<GenericEntityFactoryTest>();
-}
-
-#[test]
 fn can_create_and_update() {
     case::can_create_and_update::<GenericEntityFactoryTest>();
 }

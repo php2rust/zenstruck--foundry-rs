@@ -50,11 +50,6 @@ pub struct ChangeCascadePersistOnLoadClassMetadataListener {
 }
 
 impl ChangeCascadePersistOnLoadClassMetadataListener {
-    /// `withMetadata($metadata)`.
-    pub fn with_metadata(&self, metadata: Vec<DoctrineCascadeRelationshipMetadata>) {
-        *self.metadata.lock().unwrap_or_else(PoisonError::into_inner) = metadata;
-    }
-
     /// `loadClassMetadata($eventArgs)`.
     fn load_class_metadata(&self, event_args: &LoadClassMetadataEventArgs) {
         let class_metadata = event_args.get_class_metadata();

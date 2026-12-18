@@ -15,7 +15,7 @@ use foundry::test::factories::{boot_foundry, shutdown_foundry};
 use foundry::test::reset_database::{
     reset_database_before_each_test, reset_database_before_first_test,
 };
-use php_value::{PhpArray, Thrown, Value};
+use php_value::{Thrown, Value};
 use symfony_dependency_injection::container_interface::InvalidBehavior;
 use symfony_dependency_injection::exception::Error as DiError;
 use symfony_dotenv::Globals;
@@ -95,16 +95,6 @@ impl KernelTest {
         }
     }
 
-    /// `self::getContainer()->get($id)`.
-    pub fn service(&self, id: &str) -> Value {
-        let container = self.case.get_container().expect("getContainer()");
-        let container = TestContainer::from_value(&container).expect("test.service_container");
-        container
-            .get(id, InvalidBehavior::Exception)
-            .unwrap_or_else(|e| panic!("get({id}): {e}"))
-            .unwrap_or_default()
-    }
-
     /// `self::ensureKernelShutdown()`.
     pub fn ensure_kernel_shutdown(&self) {
         self.case
@@ -112,10 +102,6 @@ impl KernelTest {
             .expect("ensureKernelShutdown()");
     }
 
-    /// `self::bootKernel($options)`.
-    pub fn boot_kernel(&self, options: &PhpArray) {
-        self.case.boot_kernel(options).expect("bootKernel()");
-    }
 }
 
 impl Drop for KernelTest {
