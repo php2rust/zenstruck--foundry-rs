@@ -1,0 +1,3 @@
+# Copied from zenstruck/foundry tests/Fixture/config/faker_seed_env_var.yaml (MIT, (c) Kevin Bond).
+parameters:
+    env(FOUNDRY_FAKER_SEED): 4321

@@ -1,0 +1,9 @@
+# Copied from zenstruck/foundry tests/Fixture/config/stories_as_fixtures.yaml (MIT, (c) Kevin Bond).
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Zenstruck\Foundry\Tests\Fixture\Stories\Fixtures\FixtureStory: ~
+    Zenstruck\Foundry\Tests\Fixture\Stories\Fixtures\FixtureInGroupStory: ~
+    Zenstruck\Foundry\Tests\Fixture\Stories\Fixtures\FixtureUsingAnotherFixtureStory: ~

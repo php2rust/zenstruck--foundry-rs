@@ -44,6 +44,8 @@ symfony-framework-bundle = { workspace = true }
 symfony-console-dependency-injection = { workspace = true }
 symfony-dotenv = { workspace = true }
 symfony-yaml = { workspace = true }
+symfony-routing = { workspace = true }
+php2rust-doctrine-event-manager = { workspace = true }
 
 [lints]
 workspace = true

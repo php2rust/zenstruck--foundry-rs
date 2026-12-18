@@ -1,0 +1,4 @@
+# Copied from zenstruck/foundry tests/Fixture/config/faker_seed_legacy_config.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    faker:
+        seed: 4321

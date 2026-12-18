@@ -1,0 +1,4 @@
+# Copied from zenstruck/foundry tests/Fixture/config/disable_flush_once.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    persistence:
+        flush_once: false

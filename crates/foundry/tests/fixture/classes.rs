@@ -1,7 +1,8 @@
-//! The classes of the fixtures, declared as PHP declares them: their
-//! properties in persistence's class registry, the parameters of their
-//! constructors and static methods in the instantiator's registry, and
-//! the bodies of their methods in the ORM's.
+//! The classes of the fixtures: declared from their recording (their
+//! properties and mapping attributes in persistence's and the ORM's
+//! registries), with the parameters of their constructors and static
+//! methods in the instantiator's registry and the bodies of their
+//! methods in the ORM's.
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php
 
@@ -14,9 +15,6 @@ use php2rust_doctrine_orm::object::{
     Call, EntityObject, construct, invoke, method, register_method,
 };
 use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::php_reflection::{
-    ClassInfo, MethodInfo, PropertyInfo, register_class,
-};
 
 use super::{entity, prop, s, text};
 
@@ -55,8 +53,11 @@ pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Extend
 /// `Doctrine\Common\Collections\Collection`.
 const COLLECTION: &str = "Doctrine\\Common\\Collections\\Collection";
 
-/// Declares every fixture class.
+/// Declares every fixture class: the recorded classes (their
+/// properties, methods and mapping attributes, `kernel::DATA`), then their
+/// constructors' parameters and method bodies.
 pub fn register() {
+    crate::kernel::declare_orm_classes();
     register_object1();
     register_object2();
     register_simple_object();
@@ -66,15 +67,6 @@ pub fn register() {
     register_category();
     register_relationship_on_interface();
     register_entity_for_doctrine_events();
-}
-
-/// `class $name`: its instances are entity objects, also when created
-/// without the constructor.
-fn entity_class(name: &'static str) -> ClassInfo {
-    ClassInfo::class(name).new_instance(Arc::new(move || {
-        EntityObject::object(name)
-            .ok_or_else(|| Thrown::new("Error", format!("Class \"{name}\" not found"), 0))
-    }))
 }
 
 /// `$this->$name = $value`.
@@ -128,22 +120,6 @@ fn argument(arguments: &[Value], index: usize, default: &str) -> Value {
 }
 
 fn register_object1() {
-    register_class(
-        entity_class(OBJECT1)
-            .property(PropertyInfo::typed("prop1", "string", false).private())
-            .property(PropertyInfo::typed("prop2", "string", false).private())
-            .property(
-                PropertyInfo::typed("prop3", "string", true)
-                    .private()
-                    .default_value(Value::Null),
-            )
-            .method(MethodInfo::new("__construct").required_parameters(1))
-            .method(
-                MethodInfo::new("factory")
-                    .static_method()
-                    .required_parameters(1),
-            ),
-    );
     constructor(
         OBJECT1,
         vec![
@@ -209,11 +185,6 @@ fn register_object1() {
 }
 
 fn register_object2() {
-    register_class(
-        entity_class(OBJECT2)
-            .property(PropertyInfo::typed("object", OBJECT1, false))
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         OBJECT2,
         vec![Parameter::required("object")],
@@ -229,12 +200,6 @@ fn register_object2() {
 }
 
 fn register_simple_object() {
-    register_class(
-        entity_class(SIMPLE_OBJECT)
-            .property(PropertyInfo::typed("prop1", "string", false))
-            .property(PropertyInfo::typed("prop2", "string", true))
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         SIMPLE_OBJECT,
         vec![
@@ -254,35 +219,6 @@ fn register_simple_object() {
 }
 
 fn register_models() {
-    register_class(
-        entity_class(BASE)
-            .property(PropertyInfo::typed("id", "int", true).default_value(Value::Null)),
-    );
-    register_class(
-        entity_class(GENERIC_MODEL)
-            .property(PropertyInfo::typed("id", "int", true).default_value(Value::Null))
-            .property(
-                PropertyInfo::typed("dateMutable", "DateTime", true).default_value(Value::Null),
-            )
-            .property(PropertyInfo::typed("bool", "bool", true).default_value(Value::Null))
-            .property(PropertyInfo::typed("float", "float", true).default_value(Value::Null))
-            .property(
-                PropertyInfo::typed("prop1", "string", true)
-                    .private()
-                    .default_value(Value::Null),
-            )
-            .property(
-                PropertyInfo::typed("propInteger", "int", false)
-                    .private()
-                    .default_value(Value::Int(0)),
-            )
-            .property(
-                PropertyInfo::typed("date", "DateTimeImmutable", true)
-                    .private()
-                    .default_value(Value::Null),
-            )
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         GENERIC_MODEL,
         vec![Parameter::required("prop1")],
@@ -302,7 +238,6 @@ fn register_models() {
     getter(GENERIC_MODEL, "getDate", "date");
     setter(GENERIC_MODEL, "setDate", "date", false);
 
-    register_class(entity_class(GENERIC_ENTITY).extends(GENERIC_MODEL));
 }
 
 /// `new ArrayCollection()`.
@@ -311,25 +246,6 @@ fn array_collection() -> Value {
 }
 
 fn register_contact() {
-    register_class(
-        entity_class(CONTACT)
-            .extends(BASE)
-            .property(
-                PropertyInfo::typed("category", CATEGORY, true)
-                    .protected()
-                    .default_value(Value::Null),
-            )
-            .property(
-                PropertyInfo::typed("secondaryCategory", CATEGORY, true)
-                    .protected()
-                    .default_value(Value::Null),
-            )
-            .property(PropertyInfo::typed("tags", COLLECTION, false).protected())
-            .property(PropertyInfo::typed("secondaryTags", COLLECTION, false).protected())
-            .property(PropertyInfo::typed("address", ADDRESS, false).protected())
-            .property(PropertyInfo::typed("name", "string", false).private())
-            .method(MethodInfo::new("__construct").required_parameters(2)),
-    );
     constructor(
         CONTACT,
         vec![Parameter::required("name"), Parameter::required("address")],
@@ -358,17 +274,6 @@ fn register_contact() {
 }
 
 fn register_address() {
-    register_class(
-        entity_class(ADDRESS)
-            .extends(BASE)
-            .property(
-                PropertyInfo::typed("contact", CONTACT, true)
-                    .protected()
-                    .default_value(Value::Null),
-            )
-            .property(PropertyInfo::typed("city", "string", false).private())
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         ADDRESS,
         vec![Parameter::required("city")],
@@ -419,14 +324,6 @@ fn remover(class: &str, name: &str, property: &'static str) {
 }
 
 fn register_category() {
-    register_class(
-        entity_class(CATEGORY)
-            .extends(BASE)
-            .property(PropertyInfo::typed("contacts", COLLECTION, false).protected())
-            .property(PropertyInfo::typed("secondaryContacts", COLLECTION, false).protected())
-            .property(PropertyInfo::typed("name", "string", false).private())
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         CATEGORY,
         vec![Parameter::required("name")],
@@ -453,18 +350,6 @@ fn register_category() {
 }
 
 fn register_relationship_on_interface() {
-    register_class(ClassInfo::interface(ENTITY_INTERFACE));
-    register_class(
-        entity_class(INTERFACE_ENTITY)
-            .extends(BASE)
-            .implements(ENTITY_INTERFACE),
-    );
-    register_class(
-        entity_class(OTHER_ENTITY)
-            .extends(BASE)
-            .property(PropertyInfo::typed("entity", ENTITY_INTERFACE, false))
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         OTHER_ENTITY,
         vec![Parameter::required("entity")],
@@ -480,12 +365,6 @@ fn register_relationship_on_interface() {
 }
 
 fn register_entity_for_doctrine_events() {
-    register_class(
-        entity_class(ENTITY_FOR_DOCTRINE_EVENTS)
-            .extends(BASE)
-            .property(PropertyInfo::typed("name", "string", false))
-            .method(MethodInfo::new("__construct").required_parameters(1)),
-    );
     constructor(
         ENTITY_FOR_DOCTRINE_EVENTS,
         vec![Parameter::required("name")],
