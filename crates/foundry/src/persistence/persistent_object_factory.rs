@@ -210,10 +210,10 @@ impl Factory {
             Err(e) if is_unavailable(&e) => None,
             Err(e) => return Err(e),
         };
-        match object {
-            Some(object) => Ok(Value::Object(object)),
-            None => Self::create_one(definition, Attributes::Array(criteria)),
-        }
+        object.map_or_else(
+            || Self::create_one(definition, Attributes::Array(criteria)),
+            |object| Ok(Value::Object(object)),
+        )
     }
 
     /// `PersistentObjectFactory::randomOrCreate($criteria)`.
