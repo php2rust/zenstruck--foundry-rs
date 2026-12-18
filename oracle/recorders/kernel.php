@@ -178,7 +178,7 @@ namespace {
     foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
         $file = (string) $file;
         $class = 'Zenstruck\\Foundry\\Tests\\'.str_replace('/', '\\', substr($file, strlen(PROJECT.'/tests/'), -4));
-        if (str_ends_with($class, 'Kernel') || str_contains($class, '\\Repository\\')) {
+        if (str_ends_with($class, 'Kernel')) {
             continue;
         }
         if (class_exists($class) || interface_exists($class) || enum_exists($class)) {
