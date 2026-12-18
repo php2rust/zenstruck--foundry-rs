@@ -17,6 +17,9 @@ use foundry::persistence::functions::{
     delete, disable_persisting, enable_persisting, flush_after, persist, persistent_factory,
     refresh, repository, save,
 };
+use foundry::factory_collection::Sequence;
+use foundry::object::instantiator::Instantiator;
+use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 
 use crate::fixture::{call, prop, s, text};
@@ -152,7 +155,9 @@ pub fn can_refresh<C: GenericFactoryTestCase>() {
 
     test.ensure_kernel_shutdown();
 
+    // `refresh(object &$object)` assigns the managed object to `$object`
     let refreshed = ok(refresh(&object));
+    let object = refreshed.clone();
 
     assert!(php_value::value::same_object(&refreshed, &object));
     assert_eq!("external", prop1(&object));
@@ -649,4 +654,173 @@ pub fn cannot_access_repository_method_when_persist_disabled<C: GenericFactoryTe
     }
 
     assert_eq!(3, count_errors);
+}
+
+/// `can_persist_object_with_sequence()`.
+pub fn can_persist_object_with_sequence<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+
+    ok(ok(factory::<C>().sequence(Sequence::array(php_array![
+        php_array!["prop1" => "foo"],
+        php_array!["prop1" => "bar"],
+    ])))
+    .create(Attributes::default()));
+
+    ok(ok(Factory::assert(&C::factory())).count(2, &PhpArray::new()));
+    ok(ok(Factory::assert(&C::factory())).exists(&Value::from(php_array!["prop1" => "foo"])));
+    ok(ok(Factory::assert(&C::factory())).exists(&Value::from(php_array!["prop1" => "bar"])));
+}
+
+/// `assert_persist_is_re_enabled_automatically()` (`#[Depends]` on
+/// `cannot_access_repository_method_when_persist_disabled()`, which
+/// disables persisting in its own test).
+pub fn assert_persist_is_re_enabled_automatically<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+
+    let configuration = ok(Configuration::instance());
+    assert!(configuration.is_persistence_available());
+    assert!(ok(configuration.persistence()).is_enabled());
+
+    ok(persist(C::MODEL_CLASS, Attributes::Array(php_array!["prop1" => "value"])));
+
+    ok(ok(Factory::assert(&C::factory())).count(1, &PhpArray::new()));
+}
+
+/// `$date->format(\DateTimeInterface::ATOM)`.
+fn atom(date: &Value) -> Option<String> {
+    date.as_object()?
+        .downcast_ref::<DateTimeImmutable>()
+        .map(|date| date.format("Y-m-d\\TH:i:sP"))
+}
+
+/// `assert_it_ca_create_object_with_dates()`.
+pub fn assert_it_ca_create_object_with_dates<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+
+    let date = DateTimeImmutable::now(date_default_timezone_get()).object();
+    let object = create::<C>(php_array!["date" => date.clone()]);
+
+    assert_eq!(atom(&date), atom(&call(&object, "getDate", &[])));
+}
+
+/// `can_use_after_persist_with_attributes()`.
+pub fn can_use_after_persist_with_attributes<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+    let value = "value set with after persist";
+
+    let object = ok(factory::<C>()
+        .instantiate_with(Instantiator::with_constructor().allow_extra(&["extra"]))
+        .after_persist(
+            Arc::new(|object: &Object, attributes: &PhpArray, _: &Factory| {
+                let extra = attributes.get("extra").cloned().unwrap_or_default();
+                call(object, "setProp1", &[extra]);
+                let integer = php_value::ops::to_int(&call(object, "getPropInteger", &[]));
+                call(object, "setPropInteger", &[Value::from(integer + 1)]);
+                Ok(Value::Null)
+            }),
+            0,
+        )
+        .create_object(Attributes::Array(php_array!["extra" => value])));
+
+    assert_eq!(value, prop1(&object));
+    // ensure after persist is only called once
+    assert_eq!(Value::from(1), call(&object, "getPropInteger", &[]));
+}
+
+/// `$o->setProp1((string) $o->id)`.
+fn set_prop1_to_id() -> foundry::factory::AfterPersist {
+    Arc::new(|o: &Object, _: &PhpArray, _: &Factory| {
+        let id = text(&prop(o, "id"));
+        call(o, "setProp1", &[Value::from(id)]);
+        Ok(Value::Null)
+    })
+}
+
+/// `it_actually_calls_post_persist_hook_after_persist_when_in_flush_after()`.
+pub fn it_actually_calls_post_persist_hook_after_persist_when_in_flush_after<
+    C: GenericFactoryTestCase,
+>() {
+    let _test = test::<C>();
+
+    let object = ok(flush_after(|| {
+        factory::<C>()
+            .after_persist(set_prop1_to_id(), 0)
+            .create_object(Attributes::default())
+    }));
+
+    assert_eq!(text(&prop(&object, "id")), prop1(&object));
+}
+
+/// `it_actually_calls_post_persist_hook_after_persist_when_in_create_many()`.
+pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
+    C: GenericFactoryTestCase,
+>() {
+    let _test = test::<C>();
+
+    let objects = objects(ok(ok(factory::<C>()
+        .after_persist(set_prop1_to_id(), 0)
+        .many(2))
+    .create(Attributes::default())));
+
+    assert_eq!(2, objects.len());
+    for object in &objects {
+        assert_eq!(text(&prop(object, "id")), prop1(object));
+    }
+}
+
+/// A `beforeInstantiate()` hook that appends `suffix` to `prop1`.
+fn append_to_prop1_attribute(suffix: &'static str) -> foundry::factory::BeforeInstantiate {
+    Arc::new(move |mut attributes: PhpArray, _: &str, _: &Factory| {
+        let prop1 = attributes.get("prop1").map(text).unwrap_or_default();
+        attributes.insert("prop1", Value::from(format!("{prop1}{suffix}")));
+        Ok(attributes)
+    })
+}
+
+/// `$object->setProp1("{$object->getProp1()}$suffix")`.
+fn append_to_prop1(object: &Object, suffix: &str) {
+    let prop1 = prop1(object);
+    call(object, "setProp1", &[Value::from(format!("{prop1}{suffix}"))]);
+}
+
+/// `can_use_priorities_in_hooks()`.
+pub fn can_use_priorities_in_hooks<C: GenericFactoryTestCase>() {
+    let _test = test::<C>();
+
+    let object = ok(factory::<C>()
+        .before_instantiate(append_to_prop1_attribute("3"), 0)
+        .before_instantiate(append_to_prop1_attribute("2"), 1)
+        .after_instantiate(
+            Arc::new(|object: &Object, _: &PhpArray, _: &Factory| {
+                append_to_prop1(object, "5");
+                Ok(())
+            }),
+            0,
+        )
+        .after_instantiate(
+            Arc::new(|object: &Object, _: &PhpArray, _: &Factory| {
+                append_to_prop1(object, "4");
+                Ok(())
+            }),
+            1,
+        )
+        .after_persist(
+            Arc::new(|object: &Object, _: &PhpArray, _: &Factory| {
+                append_to_prop1(object, "7");
+                Ok(Value::Null)
+            }),
+            0,
+        )
+        .after_persist(
+            Arc::new(|object: &Object, _: &PhpArray, _: &Factory| {
+                append_to_prop1(object, "6");
+                Ok(Value::Null)
+            }),
+            1,
+        )
+        .create_object(Attributes::Array(php_array!["prop1" => "1"])));
+
+    assert_eq!("1234567", prop1(&object));
+    let object = ok(refresh(&object));
+    assert_eq!("1234567", prop1(&object));
 }

@@ -185,3 +185,38 @@ fn can_disable_and_enable_persisting_globally() {
 fn cannot_access_repository_method_when_persist_disabled() {
     case::cannot_access_repository_method_when_persist_disabled::<GenericEntityFactoryTest>();
 }
+
+#[test]
+fn can_persist_object_with_sequence() {
+    case::can_persist_object_with_sequence::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn assert_persist_is_re_enabled_automatically() {
+    case::assert_persist_is_re_enabled_automatically::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn assert_it_ca_create_object_with_dates() {
+    case::assert_it_ca_create_object_with_dates::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn can_use_after_persist_with_attributes() {
+    case::can_use_after_persist_with_attributes::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn it_actually_calls_post_persist_hook_after_persist_when_in_flush_after() {
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_flush_after::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many() {
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_create_many::<GenericEntityFactoryTest>();
+}
+
+#[test]
+fn can_use_priorities_in_hooks() {
+    case::can_use_priorities_in_hooks::<GenericEntityFactoryTest>();
+}
