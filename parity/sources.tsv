@@ -50,6 +50,8 @@ crates/foundry/src/persistence/relationship.rs	zenstruck/foundry	src/Persistence
 crates/foundry/src/persistence/relationship.rs	zenstruck/foundry	src/Persistence/Relationship/OneToOneRelationship.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/src/persistence/relationship.rs	zenstruck/foundry	src/Persistence/Relationship/OneToManyRelationship.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/src/persistence/relationship.rs	zenstruck/foundry	src/Persistence/Relationship/ManyToOneRelationship.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/persistence/repository_assertions.rs	zenstruck/foundry	src/Persistence/RepositoryAssertions.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/src/persistence/repository_decorator.rs	zenstruck/foundry	src/Persistence/RepositoryDecorator.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/src/persistence/reset_database/reset_database_manager.rs	zenstruck/foundry	src/Persistence/ResetDatabase/ResetDatabaseManager.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/src/persistence/reset_database/resetter.rs	zenstruck/foundry	src/Persistence/ResetDatabase/BeforeFirstTestResetter.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/src/persistence/reset_database/resetter.rs	zenstruck/foundry	src/Persistence/ResetDatabase/BeforeEachTestResetter.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
@@ -73,6 +75,7 @@ crates/foundry/tests/fixture/classes.rs	zenstruck/foundry	tests/Fixture/Entity/E
 crates/foundry/tests/fixture/classes.rs	zenstruck/foundry	tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/classes.rs	zenstruck/foundry	tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/classes.rs	zenstruck/foundry	tests/Fixture/ExtendedGenerator.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/fixture/classes.rs	zenstruck/foundry	tests/Fixture/Entity/EntityWithUid.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factories/ArrayFactory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factories/Object1Factory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factories/Object2Factory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
@@ -84,6 +87,20 @@ crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factor
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factories/Entity/Category/CategoryFactory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/Factories/Entity/Contact/ContactFactory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/fixture/factories.rs	zenstruck/foundry	tests/Fixture/DoctrineEvents/EntityForDoctrineEventsFactory.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/generic_entity_factory_test.rs	zenstruck/foundry	tests/Integration/ORM/GenericEntityFactoryTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/generic_entity_repository_decorator_test.rs	zenstruck/foundry	tests/Integration/ORM/GenericEntityRepositoryDecoratorTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/generic_entity_repository_decorator_test.rs	zenstruck/foundry	tests/Integration/Persistence/GenericRepositoryDecoratorTestCase.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/persistence_manager_test.rs	zenstruck/foundry	tests/Integration/ORM/PersistenceManagerTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/persistence_manager_test.rs	zenstruck/foundry	tests/Integration/Persistence/PersistenceManagerTestCase.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/orm/refresh_dirty_check_test.rs	zenstruck/foundry	tests/Integration/ORM/RefreshDirtyCheckTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/integration/persistence/generic_factory_test_case.rs	zenstruck/foundry	tests/Integration/Persistence/GenericFactoryTestCase.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/mod.rs	zenstruck/foundry	tests/Fixture/FoundryTestKernel.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/mod.rs	zenstruck/foundry	tests/Fixture/TestKernel.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/services.rs	zenstruck/foundry	tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/services.rs	zenstruck/foundry	tests/Fixture/InMemory/InMemoryAddressRepository.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/services.rs	zenstruck/foundry	tests/Fixture/InMemory/InMemoryContactRepository.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/services.rs	zenstruck/foundry	tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
+crates/foundry/tests/kernel/services.rs	zenstruck/foundry	tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/unit/array_factory_test.rs	zenstruck/foundry	tests/Unit/ArrayFactoryTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/unit/factory_collection_test.rs	zenstruck/foundry	tests/Unit/FactoryCollectionTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf
 crates/foundry/tests/unit/factory_test.rs	zenstruck/foundry	tests/Unit/FactoryTest.php	47fb82606cffb570f8b4fdb201cb307f238b9bbf

@@ -2825,6 +2825,7 @@ dependencies = [
  "php2rust-fakerphp-faker",
  "php2rust-symfony-deprecation-contracts",
  "php2rust-value",
+ "rand",
  "rstest",
  "serde_json",
  "symfony-config",
