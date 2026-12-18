@@ -521,8 +521,11 @@ pub enum InstantiatorCallable {
     /// An `Instantiator`.
     Instantiator(Instantiator),
     /// Another callable: `($parameters, $class)`.
-    Callable(Arc<dyn Fn(&PhpArray, &str) -> Result<Object, Thrown> + Send + Sync>),
+    Callable(InstantiateFn),
 }
+
+/// A callable instantiator: `($parameters, $class)`.
+pub type InstantiateFn = Arc<dyn Fn(&PhpArray, &str) -> Result<Object, Thrown> + Send + Sync>;
 
 impl fmt::Debug for InstantiatorCallable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
