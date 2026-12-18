@@ -2819,6 +2819,7 @@ version = "0.1.0"
 dependencies = [
  "php2rust-doctrine-bundle",
  "php2rust-doctrine-dbal",
+ "php2rust-doctrine-event-manager",
  "php2rust-doctrine-orm",
  "php2rust-doctrine-persistence",
  "php2rust-fakerphp-faker",
@@ -2834,7 +2835,9 @@ dependencies = [
  "symfony-finder",
  "symfony-framework-bundle",
  "symfony-http-kernel",
+ "symfony-routing",
  "symfony-string",
+ "symfony-uid",
  "symfony-yaml",
 ]
 
