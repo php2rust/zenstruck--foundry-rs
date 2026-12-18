@@ -4,9 +4,8 @@
 //! The strategies are a tagged iterator in the container: they are read
 //! at each use, as PHP iterates them ([`Strategies`]).
 //!
-//! Not ported: proxies and auto-refresh (`autorefresh()`, `refresh()`),
-//! `transactional()`, `flushAfter()`, `delete()`, `truncate()`,
-//! `repositoryFor()`, the metadata helpers and `disableDoctrineEvents()`.
+//! Not ported: proxies and auto-refresh (`autorefresh()`), `flushAfter()`,
+//! `truncate()`, `repositoryFor()` and the metadata helpers.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
 
@@ -22,6 +21,7 @@ use php_value::value::same_object;
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_persistence::ObjectManager;
 
+use super::doctrine_events_scope::{DisableDoctrineEvents, Restorer};
 use super::persistence_strategy::PersistenceStrategy;
 use super::relationship::RelationshipMetadata;
 use super::reset_database::reset_database_manager::ResetDatabaseManager;
@@ -159,6 +159,43 @@ impl PersistenceManager {
                 .persist(&object)?;
         }
         Ok(())
+    }
+
+    /// `transactional($callback)`: runs the callback once, inside the
+    /// transaction of every strategy (the last strategy's outermost).
+    ///
+    /// # Errors
+    ///
+    /// What the callback or a strategy throws.
+    pub fn transactional(
+        &self,
+        callback: &mut dyn FnMut() -> Result<Value, Thrown>,
+    ) -> Result<Value, Thrown> {
+        let strategies = (self.strategies)()?;
+        nest_transactions(&strategies, callback)
+    }
+
+    /// `disableDoctrineEvents($entityClass, $disabledClasses)`.
+    ///
+    /// # Errors
+    ///
+    /// A `LogicException` inside `flush_after()`, `NoPersistenceStrategy`,
+    /// or what the strategy throws.
+    pub fn disable_doctrine_events(
+        &self,
+        entity_class: &str,
+        disabled_classes: &[String],
+    ) -> Result<Restorer, Thrown> {
+        if !self.state().flush {
+            return Err(Thrown::new(
+                "LogicException",
+                "withoutDoctrineEvents() cannot be used inside flush_after().",
+                0,
+            ));
+        }
+
+        self.strategy_for(entity_class)?
+            .disable_doctrine_events(entity_class, disabled_classes)
     }
 
     /// `discardScheduled()`.
@@ -384,6 +421,28 @@ impl PersistenceManager {
             }
         }
         Err(no_persistence_strategy(class))
+    }
+}
+
+impl DisableDoctrineEvents for PersistenceManager {
+    fn disable_doctrine_events(
+        &self,
+        entity_class: &str,
+        disabled_classes: &[String],
+    ) -> Result<Restorer, Thrown> {
+        Self::disable_doctrine_events(self, entity_class, disabled_classes)
+    }
+}
+
+/// `$callback = static fn() => $strategy->transactional($callback)` for
+/// each strategy, then `$callback()`.
+fn nest_transactions(
+    strategies: &[Arc<dyn PersistenceStrategy>],
+    callback: &mut dyn FnMut() -> Result<Value, Thrown>,
+) -> Result<Value, Thrown> {
+    match strategies.split_last() {
+        None => callback(),
+        Some((last, rest)) => last.transactional(&mut || nest_transactions(rest, callback)),
     }
 }
 
