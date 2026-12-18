@@ -37,9 +37,7 @@ pub trait GenericFactoryTestCase {
     fn factory() -> Arc<dyn FactoryDefinition>;
 
     /// `modelClass()`.
-    fn model_class() -> &'static str {
-        Self::factory().class()
-    }
+    const MODEL_CLASS: &'static str;
 }
 
 /// The running test (`use Factories, ResetDatabase;`).
@@ -223,19 +221,19 @@ pub fn can_delete_a_detached_object<C: GenericFactoryTestCase>() {
 pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    ok(repository(C::model_class())
+    ok(repository(C::MODEL_CLASS)
         .assert()
         .empty(&PhpArray::new()));
 
     let object = ok(persist(
-        C::model_class(),
+        C::MODEL_CLASS,
         Attributes::Array(php_array!["prop1" => "value"]),
     ));
 
     assert!(!prop(&object, "id").is_null());
     assert_eq!("value", prop1(&object));
 
-    ok(repository(C::model_class())
+    ok(repository(C::MODEL_CLASS)
         .assert()
         .count(1, &PhpArray::new()));
 }
@@ -622,8 +620,8 @@ pub fn can_disable_and_enable_persisting_globally<C: GenericFactoryTestCase>() {
 
     ok(Factory::create_one(C::factory(), Attributes::default()));
     ok(factory::<C>().create(Attributes::default()));
-    ok(ok(persistent_factory(C::model_class(), Attributes::default())).create(foo()));
-    ok(persist(C::model_class(), foo()));
+    ok(ok(persistent_factory(C::MODEL_CLASS, Attributes::default())).create(foo()));
+    ok(persist(C::MODEL_CLASS, foo()));
 
     ok(enable_persisting());
 

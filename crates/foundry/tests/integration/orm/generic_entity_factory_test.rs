@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use foundry::factory::FactoryDefinition;
 
+use crate::fixture::classes::GENERIC_ENTITY;
 use crate::fixture::factories::GenericEntityFactory;
 use crate::integration::persistence::generic_factory_test_case::{self as case, GenericFactoryTestCase};
 
@@ -17,6 +18,8 @@ struct GenericEntityFactoryTest;
 
 impl GenericFactoryTestCase for GenericEntityFactoryTest {
     const CLASS: &'static str = "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\GenericEntityFactoryTest";
+
+    const MODEL_CLASS: &'static str = GENERIC_ENTITY;
 
     fn factory() -> Arc<dyn FactoryDefinition> {
         Arc::new(GenericEntityFactory)
