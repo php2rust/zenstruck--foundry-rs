@@ -38,6 +38,12 @@ serde_json = { workspace = true }
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 # Composer versions, for the recorded installs.
 symfony-config = { workspace = true }
+# Foundry's test kernel (tests/test_kernel.rs).
+doctrine-bundle = { workspace = true }
+symfony-framework-bundle = { workspace = true }
+symfony-console-dependency-injection = { workspace = true }
+symfony-dotenv = { workspace = true }
+symfony-yaml = { workspace = true }
 
 [lints]
 workspace = true
