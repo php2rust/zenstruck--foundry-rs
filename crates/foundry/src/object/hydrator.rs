@@ -10,8 +10,12 @@
 //! setter (`set` and the camelized name), or writes the public property.
 //! Not ported: `__set()` and `__call()`.
 //!
-//! Not ported either: `addAll()`, `hydrateFromOtherObject()` and
-//! `hydrateFromSnapshot()` (relationship wiring and auto-refresh).
+//! `hydrateFromSnapshot()` writes the properties of a snapshot (an
+//! `(array)` cast, with PHP's mangled names) back, as
+//! symfony/polyfill-deepclone's `deepclone_hydrate()` does.
+//!
+//! Not ported either: `addAll()` and `hydrateFromOtherObject()`
+//! (relationship wiring and auto-refresh).
 //!
 //! Upstream: zenstruck/foundry src/Object/Hydrator.php
 
@@ -247,11 +251,39 @@ fn accessible_property(object: &Object, name: &str) -> Result<ReflectionProperty
     })
 }
 
-/// `isDoctrineCollection($object, $property)`.
+/// `isDoctrineCollection($object, $property)`: a named type, or a union
+/// or intersection type (`A|B`, `A&B`) of which a member is, the
+/// `Collection` interface.
 fn is_doctrine_collection(class: &str, property: &str) -> bool {
     property_locator::find(class, property)
-        .and_then(|property| property.get_type().map(|ty| ty.get_name() == COLLECTION))
+        .and_then(|property| {
+            property
+                .get_type()
+                .map(|ty| ty.get_name().split(['|', '&']).any(|name| name == COLLECTION))
+        })
         .unwrap_or(false)
+}
+
+/// `Hydrator::hydrateFromSnapshot($object, $snapshot)`: writes each
+/// property of the snapshot back. A key is a property name as `(array)`
+/// gives it: `"\0Class\0name"` for a private property of `Class`,
+/// `"\0*\0name"` for a protected one, `"name"` for a public one.
+///
+/// # Errors
+///
+/// An `InvalidArgumentException` when the object has no such property,
+/// or PHP's error for the write.
+pub fn hydrate_from_snapshot(object: &Object, snapshot: &PhpArray) -> Result<(), Thrown> {
+    for (key, value) in snapshot.iter() {
+        let key = key_name(key);
+        let property = match key.strip_prefix('\0').and_then(|key| key.split_once('\0')) {
+            Some(("*", name)) => accessible_property(object, name)?,
+            Some((scope, name)) => ReflectionProperty::new(scope, name)?,
+            None => accessible_property(object, &key)?,
+        };
+        property.set_value(object.as_ref(), value.clone())?;
+    }
+    Ok(())
 }
 
 /// `PropertyAccessor::setValue($object, $property, $value)` for an
