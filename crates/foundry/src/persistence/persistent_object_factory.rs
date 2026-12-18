@@ -194,7 +194,7 @@ impl Factory {
     #[must_use]
     pub fn not_root_factory(&self) -> Self {
         let mut clone = self.clone();
-        clone.is_root_factory = false;
+        clone.is_root = false;
         clone
     }
 
@@ -232,7 +232,7 @@ impl Factory {
             return Ok(object);
         }
 
-        if configuration.flush_once && !self.is_root_factory {
+        if configuration.flush_once && !self.is_root {
             return Ok(object);
         }
 
@@ -450,7 +450,7 @@ fn schedule_for_insert(
 
     // the root factory's hook is the single point where the whole object graph
     // is guaranteed instantiated and wired: persist everything now
-    if factory_used.is_root_factory && factory_used.persist_mode()? == PersistMode::Persist {
+    if factory_used.is_root && factory_used.persist_mode()? == PersistMode::Persist {
         persistence_manager.persist_scheduled()?;
     }
 
