@@ -47,7 +47,6 @@ pub const ENTITY_WITH_UID: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\E
 /// `Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator`.
 pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\ExtendedGenerator";
 
-
 /// Declares every fixture class: the recorded classes (their
 /// properties, methods and mapping attributes, `kernel::DATA`), then their
 /// constructors' parameters and method bodies.

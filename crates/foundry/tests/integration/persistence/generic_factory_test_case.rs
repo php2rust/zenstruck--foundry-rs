@@ -252,9 +252,9 @@ pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
 pub fn create_many<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    let models = objects(&ok(ok(factory::<C>().many(3)).create(Attributes::callable(
-        |i| Ok(php_array!["prop1" => format!("value{i}")]),
-    ))));
+    let models = objects(&ok(ok(factory::<C>().many(3)).create(
+        Attributes::callable(|i| Ok(php_array!["prop1" => format!("value{i}")])),
+    )));
 
     ok(ok(Factory::repository(&C::factory()))
         .assert()
@@ -840,10 +840,7 @@ pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
 /// A `beforeInstantiate()` hook that appends `suffix` to `prop1`.
 fn append_to_prop1_attribute(suffix: &'static str) -> BeforeInstantiate {
     Arc::new(move |mut attributes: PhpArray, _: &str, _: &Factory| {
-        let prop1 = attributes
-            .get(&Key::from("prop1"))
-            .map(text)
-            .unwrap_or_default();
+        let prop1 = attributes.get(&Key::from("prop1")).map_or_default(text);
         attributes.insert("prop1", Value::from(format!("{prop1}{suffix}")));
         Ok(attributes)
     })

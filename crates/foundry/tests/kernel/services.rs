@@ -64,12 +64,7 @@ impl ChangeCascadePersistOnLoadClassMetadataListener {
         let class_metadata = event_args.get_class_metadata();
         let name = class_metadata.read().name.clone();
 
-        for metadatum in self
-            .metadata
-            .lock()
-            .unwrap_or_else(ignore_poison)
-            .iter()
-        {
+        for metadatum in self.metadata.lock().unwrap_or_else(ignore_poison).iter() {
             if name == metadatum.class {
                 let mut class_metadata = class_metadata.write();
                 if let Some(mapping) = class_metadata

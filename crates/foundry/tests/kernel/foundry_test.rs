@@ -22,9 +22,8 @@ use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
 
-use crate::fixture;
-
 use super::{Hooks, globals, kernel_test_case_with, one_at_a_time};
+use crate::fixture;
 
 /// `Zenstruck\Foundry\Configuration`'s service.
 const CONFIGURATION: &str = ".zenstruck_foundry.configuration";
@@ -103,7 +102,6 @@ impl KernelTest {
             .ensure_kernel_shutdown()
             .expect("ensureKernelShutdown()");
     }
-
 }
 
 impl Drop for KernelTest {
