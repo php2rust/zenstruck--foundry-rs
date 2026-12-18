@@ -146,8 +146,10 @@ const CONFIGS: [(&str, &str); 13] = [
     ),
 ];
 
-/// The project directory: an empty file for each class PHP loaded from
-/// the package, and the configuration files.
+/// The project directory and the vendor directory: an empty file for each
+/// class PHP loaded (the mapping driver finds the entities by their files,
+/// `FrameworkBundle` globs the validator's constraints), and the
+/// configuration files.
 fn write_project() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
@@ -155,9 +157,6 @@ fn write_project() {
             let Some(file) = class["file"].as_str() else {
                 continue;
             };
-            if !file.starts_with("ROOT/project/") {
-                continue;
-            }
             let path = file.replace("ROOT", &ROOT);
             let path = Path::new(&path);
             fs::create_dir_all(path.parent().expect("directory")).expect("directory");
