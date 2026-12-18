@@ -4,7 +4,7 @@
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
 //! Not ported: the factory registry (factories are not container
-//! services here), stories, the in-memory repositories, the persisted
+//! services here), the in-memory repositories, the persisted
 //! objects tracker (auto-refresh) and data providers; Foundry's events
 //! (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) are not
 //! dispatched.
@@ -23,17 +23,20 @@ use std::sync::Arc;
 use faker::Generator;
 use php_value::{Thrown, Value};
 
-use crate::exception::{foundry_not_booted, persistence_not_available};
+use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not_available};
 use crate::faker_adapter::FakerAdapter;
-use crate::object::instantiator::Instantiator;
+use crate::object::instantiator::InstantiatorCallable;
 use crate::persistence::persistence_manager::PersistenceManager;
+use crate::story::StoryRegistry;
 
 /// `Zenstruck\Foundry\Configuration`.
 pub struct Configuration {
     /// `$fakerAdapter`.
     pub faker_adapter: Arc<FakerAdapter>,
     /// `$instantiator`.
-    pub instantiator: Instantiator,
+    pub instantiator: InstantiatorCallable,
+    /// `$stories`.
+    pub stories: StoryRegistry,
     persistence: Option<Arc<PersistenceManager>>,
     /// `$flushOnce`.
     pub flush_once: bool,
@@ -69,9 +72,10 @@ impl Configuration {
     /// `new Configuration($factories, $fakerAdapter, $instantiator,
     /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
     #[must_use]
-    pub const fn new(
+    pub fn new(
         faker_adapter: Arc<FakerAdapter>,
-        instantiator: Instantiator,
+        instantiator: InstantiatorCallable,
+        stories: StoryRegistry,
         persistence: Option<Arc<PersistenceManager>>,
         flush_once: bool,
         event_dispatcher: Option<Value>,
@@ -79,6 +83,7 @@ impl Configuration {
         Self {
             faker_adapter,
             instantiator,
+            stories,
             persistence,
             flush_once,
             event_dispatcher,
@@ -116,6 +121,20 @@ impl Configuration {
         self.persistence
             .as_ref()
             .is_some_and(|persistence| persistence.is_enabled())
+    }
+
+    /// `assertPersistenceEnabled()`.
+    ///
+    /// # Errors
+    ///
+    /// `PersistenceDisabled` when persistence is not enabled.
+    pub fn assert_persistence_enabled(&self) -> Result<(), Thrown> {
+        if !self.is_persistence_enabled() {
+            return Err(persistence_disabled(
+                "Cannot get repository when persist is disabled (if in a unit test, you probably should not try to get the repository).",
+            ));
+        }
+        Ok(())
     }
 
     /// `hasEventDispatcher()`.
@@ -166,6 +185,7 @@ impl Configuration {
 
     /// `Configuration::shutdown()`.
     pub fn shutdown() {
+        StoryRegistry::reset();
         FakerAdapter::reset();
         INSTANCE.with_borrow_mut(|instance| *instance = None);
     }

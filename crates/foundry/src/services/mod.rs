@@ -33,6 +33,7 @@ use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
+use crate::story::StoryRegistry;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
@@ -260,7 +261,8 @@ fn register_configuration(registry: &mut ClassRegistry) {
         };
         let configuration = Configuration::new(
             faker_adapter,
-            (*instantiator).clone(),
+            (*instantiator).clone().into(),
+            StoryRegistry::new(true),
             persistence,
             flush_once,
             event_dispatcher,
