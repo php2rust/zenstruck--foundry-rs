@@ -9,7 +9,8 @@
 )]
 
 use std::any::Any;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::result::Result as StdResult;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use doctrine_bundle::services::orm::ListenerObject;
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -26,9 +27,17 @@ use symfony_doctrine_bridge::id_generator::{UlidGenerator, ulid_generator};
 use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
+use crate::fixture::{entity, prop, text};
+
+/// A poisoned lock as the panic left it (PHP has no poisoning).
+#[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]
+fn ignore_poison<T>(poisoned: PoisonError<MutexGuard<'_, T>>) -> MutexGuard<'_, T> {
+    poisoned.into_inner()
+}
 
 /// `DoctrineCascadeRelationshipMetadata`: whether a relationship cascades
 /// the persist operation (and removes orphans).
+#[expect(clippy::struct_excessive_bools, reason = "upstream's properties")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctrineCascadeRelationshipMetadata {
     /// `$class`.
@@ -58,7 +67,7 @@ impl ChangeCascadePersistOnLoadClassMetadataListener {
         for metadatum in self
             .metadata
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+            .unwrap_or_else(ignore_poison)
             .iter()
         {
             if name == metadatum.class {
@@ -115,7 +124,7 @@ const ENTITIES_FOR_DOCTRINE_EVENTS: [&str; 3] = [
 
 /// `$object->name`.
 fn name(object: &Object) -> String {
-    crate::fixture::text(&crate::fixture::prop(object, "name"))
+    text(&prop(object, "name"))
 }
 
 /// `#[AsDoctrineListener(event: Events::prePersist)]` and
@@ -136,7 +145,7 @@ impl EventListener for DoctrineEventsSubscriber {
                         .any(|class| object.instance_of(class))
                     {
                         let name = format!("{} (from Doctrine event)", name(object));
-                        crate::fixture::entity(object).set("name", Value::from(name));
+                        entity(object).set("name", Value::from(name));
                     }
                 }
                 Ok(())
@@ -217,10 +226,10 @@ impl EventListener for AttachEntityListeners {
 fn add_entity_listener(
     listener: &dyn EventListener,
     arguments: &[Value],
-) -> std::result::Result<Value, Thrown> {
+) -> StdResult<Value, Thrown> {
     let text = |i: usize| match arguments.get(i) {
         Some(Value::Null) | None => None,
-        Some(value) => Some(crate::fixture::text(value)),
+        Some(value) => Some(text(value)),
     };
     let add = AddEntityListener {
         entity_class: text(0).unwrap_or_default(),
@@ -234,12 +243,12 @@ fn add_entity_listener(
     Ok(Value::Null)
 }
 
-/// `UlidGenerator::generateId()` (no `ulid.factory`: FrameworkBundle
+/// `UlidGenerator::generateId()` (no `ulid.factory`: `FrameworkBundle`
 /// sets none for the kernel's `uid` configuration).
 fn generate_ulid(
     em: &dyn EntityManagerInterface,
     _entity: Option<&Object>,
-) -> std::result::Result<Value, Thrown> {
+) -> StdResult<Value, Thrown> {
     UlidGenerator::new(None)
         .generate_id(em, &Value::Null)
         .map(|ulid| UidValue::value(Uid::Ulid(ulid)))

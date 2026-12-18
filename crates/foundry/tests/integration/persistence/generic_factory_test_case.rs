@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use foundry::configuration::Configuration;
-use foundry::factory::{Attributes, Factory, FactoryDefinition};
+use foundry::factory::{AfterPersist, Attributes, BeforeInstantiate, Factory, FactoryDefinition};
 use foundry::factory_collection::Sequence;
 use foundry::object::instantiator::Instantiator;
 use foundry::persistence::functions::{
@@ -20,10 +20,12 @@ use foundry::persistence::functions::{
     refresh, repository, save,
 };
 use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
+use php_value::ops::to_int;
+use php_value::value::same_object;
 use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_persistence::php_reflection;
 
-use crate::fixture::{call, prop, s, text};
+use crate::fixture::{call, object as to_object, objects, prop, s, text};
 use crate::kernel::foundry_test::{KernelTest, Traits, fail};
 
 /// `NotEnoughObjects`.
@@ -75,11 +77,6 @@ fn thrown_class<T>(result: Result<T, Thrown>) -> String {
         Ok(_) => panic!("Exception not thrown"),
         Err(e) => e.class,
     }
-}
-
-/// The objects of values.
-fn objects(values: Vec<Value>) -> Vec<Object> {
-    crate::fixture::objects(&values)
 }
 
 /// `can_create_and_update()`.
@@ -165,11 +162,12 @@ pub fn can_refresh<C: GenericFactoryTestCase>() {
     let refreshed = ok(refresh(&object));
     let object = refreshed.clone();
 
-    assert!(php_value::value::same_object(&refreshed, &object));
+    assert!(same_object(&refreshed, &object));
     assert_eq!("external", prop1(&object));
     ok(repository()
         .assert()
         .exists(&Value::from(php_array!["prop1" => "external"])));
+    drop(test);
 }
 
 /// `cannot_refresh_if_there_are_unsaved_changes()`.
@@ -254,7 +252,7 @@ pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
 pub fn create_many<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    let models = objects(ok(ok(factory::<C>().many(3)).create(Attributes::callable(
+    let models = objects(&ok(ok(factory::<C>().many(3)).create(Attributes::callable(
         |i| Ok(php_array!["prop1" => format!("value{i}")]),
     ))));
 
@@ -330,14 +328,14 @@ pub fn find_or_create<C: GenericFactoryTestCase>() {
         C::factory(),
         php_array!["prop1" => "a"],
     ));
-    assert_eq!("a", prop1(&crate::fixture::object(&found)));
+    assert_eq!("a", prop1(&to_object(&found)));
     count(1);
 
     let created = ok(Factory::find_or_create(
         C::factory(),
         php_array!["prop1" => "b"],
     ));
-    assert_eq!("b", prop1(&crate::fixture::object(&created)));
+    assert_eq!("b", prop1(&to_object(&created)));
     count(2);
 }
 
@@ -381,7 +379,7 @@ pub fn random_or_create<C: GenericFactoryTestCase>() {
             .count(expected, &PhpArray::new()));
     };
     let random_or_create = |criteria| {
-        prop1(&crate::fixture::object(&ok(Factory::random_or_create(
+        prop1(&to_object(&ok(Factory::random_or_create(
             C::factory(),
             criteria,
         ))))
@@ -399,7 +397,7 @@ pub fn random_or_create<C: GenericFactoryTestCase>() {
 
 /// `randomRangeOrCreate(2, 3, $criteria)`, checked to hold 2 or 3 objects.
 fn random_range_or_create_2_3<C: GenericFactoryTestCase>(criteria: PhpArray) -> Vec<Object> {
-    let range = objects(ok(Factory::random_range_or_create(
+    let range = objects(&ok(Factory::random_range_or_create(
         C::factory(),
         2,
         3,
@@ -617,7 +615,7 @@ pub fn repository_assertions<C: GenericFactoryTestCase>() {
     ok(assert.exists(&Value::from(a)));
     ok(assert.not_exists(&Value::from(php_array!["prop1" => "c"])));
 
-    ok(assert.exists(&prop(&crate::fixture::object(&object), "id")));
+    ok(assert.exists(&prop(&to_object(&object), "id")));
     ok(assert.not_exists(&Value::from(999)));
 }
 
@@ -638,6 +636,7 @@ pub fn repository_is_lazy<C: GenericFactoryTestCase>() {
     ok(repository
         .assert()
         .exists(&Value::from(php_array!["prop1" => "new value"])));
+    drop(test);
 }
 
 /// `flush_after()`.
@@ -657,7 +656,7 @@ pub fn flush_after_<C: GenericFactoryTestCase>() {
         let object = Factory::create_one(C::factory(), Attributes::default())?;
 
         // ensure auto-refresh does not break when in flush_after
-        call(&crate::fixture::object(&object), "getProp1", &[]);
+        call(&to_object(&object), "getProp1", &[]);
 
         empty()?;
 
@@ -668,16 +667,16 @@ pub fn flush_after_<C: GenericFactoryTestCase>() {
     ok(ok(Factory::repository(&C::factory()))
         .assert()
         .count(1, &PhpArray::new()));
-    assert!(php_value::value::same_object(
-        &crate::fixture::object(&created.unwrap_or_default()),
-        &crate::fixture::object(&returned)
+    assert!(same_object(
+        &to_object(&created.unwrap_or_default()),
+        &to_object(&returned)
     ));
 }
 
 /// `can_disable_and_enable_persisting_globally()`.
 pub fn can_disable_and_enable_persisting_globally<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
-    let foo = || Attributes::Array(php_array!["prop1" => "foo"]);
+    let prop1_foo = || Attributes::Array(php_array!["prop1" => "foo"]);
 
     ok(ok(Factory::repository(&C::factory()))
         .assert()
@@ -687,8 +686,8 @@ pub fn can_disable_and_enable_persisting_globally<C: GenericFactoryTestCase>() {
 
     ok(Factory::create_one(C::factory(), Attributes::default()));
     ok(factory::<C>().create(Attributes::default()));
-    ok(ok(persistent_factory(C::MODEL_CLASS, Attributes::default())).create(foo()));
-    ok(persist(C::MODEL_CLASS, foo()));
+    ok(ok(persistent_factory(C::MODEL_CLASS, Attributes::default())).create(prop1_foo()));
+    ok(persist(C::MODEL_CLASS, prop1_foo()));
 
     ok(enable_persisting());
 
@@ -784,7 +783,7 @@ pub fn can_use_after_persist_with_attributes<C: GenericFactoryTestCase>() {
                     .cloned()
                     .unwrap_or_default();
                 call(object, "setProp1", &[extra]);
-                let integer = php_value::ops::to_int(&call(object, "getPropInteger", &[]));
+                let integer = to_int(&call(object, "getPropInteger", &[]));
                 call(object, "setPropInteger", &[Value::from(integer + 1)]);
                 Ok(Value::Null)
             }),
@@ -798,7 +797,7 @@ pub fn can_use_after_persist_with_attributes<C: GenericFactoryTestCase>() {
 }
 
 /// `$o->setProp1((string) $o->id)`.
-fn set_prop1_to_id() -> foundry::factory::AfterPersist {
+fn set_prop1_to_id() -> AfterPersist {
     Arc::new(|o: &Object, _: &PhpArray, _: &Factory| {
         let id = text(&prop(o, "id"));
         call(o, "setProp1", &[Value::from(id)]);
@@ -827,7 +826,7 @@ pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
 >() {
     let _test = test::<C>();
 
-    let objects = objects(ok(ok(factory::<C>()
+    let objects = objects(&ok(ok(factory::<C>()
         .after_persist(set_prop1_to_id(), 0)
         .many(2))
     .create(Attributes::default())));
@@ -839,7 +838,7 @@ pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
 }
 
 /// A `beforeInstantiate()` hook that appends `suffix` to `prop1`.
-fn append_to_prop1_attribute(suffix: &'static str) -> foundry::factory::BeforeInstantiate {
+fn append_to_prop1_attribute(suffix: &'static str) -> BeforeInstantiate {
     Arc::new(move |mut attributes: PhpArray, _: &str, _: &Factory| {
         let prop1 = attributes
             .get(&Key::from("prop1"))

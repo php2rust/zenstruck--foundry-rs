@@ -15,6 +15,7 @@ use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
 
 use super::{entity, prop, s, text};
+use crate::kernel;
 
 /// `Zenstruck\Foundry\Tests\Fixture\Object1`.
 pub const OBJECT1: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Object1";
@@ -51,7 +52,7 @@ pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Extend
 /// properties, methods and mapping attributes, `kernel::DATA`), then their
 /// constructors' parameters and method bodies.
 pub fn register() {
-    crate::kernel::declare_orm_classes();
+    kernel::declare_orm_classes();
     register_object1();
     register_object2();
     register_simple_object();

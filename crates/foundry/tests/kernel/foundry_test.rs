@@ -22,6 +22,8 @@ use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
 
+use crate::fixture;
+
 use super::{Hooks, globals, kernel_test_case_with, one_at_a_time};
 
 /// `Zenstruck\Foundry\Configuration`'s service.
@@ -82,7 +84,7 @@ impl KernelTest {
     pub fn with_globals(class: &'static str, traits: Traits, globals: Arc<Mutex<Globals>>) -> Self {
         let guard = one_at_a_time();
         super::declare_orm_classes();
-        crate::fixture::register();
+        fixture::register();
         if traits == Traits::FactoriesAndResetDatabase {
             reset_database(class, &globals);
         }
