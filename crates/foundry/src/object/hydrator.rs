@@ -265,7 +265,9 @@ fn is_doctrine_collection(class: &str, property: &str) -> bool {
 }
 
 /// `Hydrator::hydrateFromSnapshot($object, $snapshot)`: writes each
-/// property of the snapshot back. A key is a property name as `(array)`
+/// property of the snapshot back.
+///
+/// A key is a property name as `(array)`
 /// gives it: `"\0Class\0name"` for a private property of `Class`,
 /// `"\0*\0name"` for a protected one, `"name"` for a public one.
 ///
@@ -276,7 +278,8 @@ fn is_doctrine_collection(class: &str, property: &str) -> bool {
 pub fn hydrate_from_snapshot(object: &Object, snapshot: &PhpArray) -> Result<(), Thrown> {
     for (key, value) in snapshot.iter() {
         let key = key_name(key);
-        let property = match key.strip_prefix('\0').and_then(|key| key.split_once('\0')) {
+        // a property name has no NUL: the last one ends the scope (an anonymous class's name has one)
+        let property = match key.strip_prefix('\0').and_then(|key| key.rsplit_once('\0')) {
             Some(("*", name)) => accessible_property(object, name)?,
             Some((scope, name)) => ReflectionProperty::new(scope, name)?,
             None => accessible_property(object, &key)?,
