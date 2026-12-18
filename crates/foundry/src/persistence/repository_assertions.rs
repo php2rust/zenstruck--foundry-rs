@@ -81,7 +81,12 @@ impl RepositoryAssertions {
         self.count_with(expected, criteria, message::COUNT)
     }
 
-    fn count_with(&self, expected: i64, criteria: &PhpArray, message: &str) -> Result<&Self, Thrown> {
+    fn count_with(
+        &self,
+        expected: i64,
+        criteria: &PhpArray,
+        message: &str,
+    ) -> Result<&Self, Thrown> {
         let actual = self.actual(criteria)?;
         self.check(actual == expected, message, expected, actual)
     }
@@ -93,7 +98,12 @@ impl RepositoryAssertions {
     /// `AssertionFailed`, or what the repository throws.
     pub fn count_greater_than(&self, expected: i64, criteria: &PhpArray) -> Result<&Self, Thrown> {
         let actual = self.actual(criteria)?;
-        self.check(actual > expected, message::COUNT_GREATER_THAN, expected, actual)
+        self.check(
+            actual > expected,
+            message::COUNT_GREATER_THAN,
+            expected,
+            actual,
+        )
     }
 
     /// `countGreaterThanOrEqual($expected, $criteria)`.
@@ -122,7 +132,12 @@ impl RepositoryAssertions {
     /// `AssertionFailed`, or what the repository throws.
     pub fn count_less_than(&self, expected: i64, criteria: &PhpArray) -> Result<&Self, Thrown> {
         let actual = self.actual(criteria)?;
-        self.check(actual < expected, message::COUNT_LESS_THAN, expected, actual)
+        self.check(
+            actual < expected,
+            message::COUNT_LESS_THAN,
+            expected,
+            actual,
+        )
     }
 
     /// `countLessThanOrEqual($expected, $criteria)`.
@@ -169,7 +184,13 @@ impl RepositoryAssertions {
     }
 
     /// `AssertionFailed` with `message`, unless `passes`.
-    fn check(&self, passes: bool, message: &str, expected: i64, actual: i64) -> Result<&Self, Thrown> {
+    fn check(
+        &self,
+        passes: bool,
+        message: &str,
+        expected: i64,
+        actual: i64,
+    ) -> Result<&Self, Thrown> {
         if passes {
             return Ok(self);
         }

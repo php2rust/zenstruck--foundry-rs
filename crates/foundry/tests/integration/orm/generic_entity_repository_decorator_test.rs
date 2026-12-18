@@ -31,7 +31,10 @@ fn test() -> KernelTest {
 
 /// `$this->factory()`.
 fn factory() -> Factory {
-    ok(Factory::new(Arc::new(GenericEntityFactory), Attributes::default()))
+    ok(Factory::new(
+        Arc::new(GenericEntityFactory),
+        Attributes::default(),
+    ))
 }
 
 /// `$this->factory()->many($count)->create()`.

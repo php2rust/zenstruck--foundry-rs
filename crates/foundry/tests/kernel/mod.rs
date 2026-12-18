@@ -34,8 +34,8 @@ use std::result::Result as StdResult;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Once, PoisonError};
 use std::{env, fs, process};
 
-use doctrine_bundle::DoctrineBundle;
 use ::foundry::ZenstruckFoundryBundle;
+use doctrine_bundle::DoctrineBundle;
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
@@ -255,7 +255,11 @@ pub struct TestKernel {
 
 impl TestKernel {
     /// `FoundryTestKernel::configureContainer()`.
-    fn configure_foundry_test_kernel(&self, container: &ContainerConfigurator, builder: &SharedContainer) -> Result<()> {
+    fn configure_foundry_test_kernel(
+        &self,
+        container: &ContainerConfigurator,
+        builder: &SharedContainer,
+    ) -> Result<()> {
         let _ = self;
         // symfony/framework-bundle 8.1: neither the 6.4 nor the 7.3/7.4
         // branch applies.

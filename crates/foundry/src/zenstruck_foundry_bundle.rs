@@ -460,9 +460,13 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
         let classes = c.class_registry();
         c.register_attribute_for_autoconfiguration_with_reflector(
             AS_FOUNDRY_HOOK,
-            Arc::new(move |definition: &Definition, attribute: &AttributeMetadata, reflector: &Reflector| {
-                as_foundry_hook(definition, attribute, reflector, &classes)
-            }),
+            Arc::new(
+                move |definition: &Definition,
+                      attribute: &AttributeMetadata,
+                      reflector: &Reflector| {
+                    as_foundry_hook(definition, attribute, reflector, &classes)
+                },
+            ),
             AttributeConfiguratorReflector::Typed(vec!["ReflectionMethod".to_owned()]),
         );
         drop(c);
@@ -793,9 +797,11 @@ fn configure_fixtures_story(container: &mut ContainerBuilder) {
     let classes = container.class_registry();
     container.register_attribute_for_autoconfiguration_with_reflector(
         AS_FIXTURE,
-        Arc::new(move |definition: &Definition, attribute: &AttributeMetadata, reflector: &Reflector| {
-            as_fixture(definition, attribute, reflector, &classes)
-        }),
+        Arc::new(
+            move |definition: &Definition, attribute: &AttributeMetadata, reflector: &Reflector| {
+                as_fixture(definition, attribute, reflector, &classes)
+            },
+        ),
         AttributeConfiguratorReflector::Typed(vec!["ReflectionClass".to_owned()]),
     );
 }

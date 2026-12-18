@@ -209,7 +209,10 @@ impl PersistenceManager {
     /// # Errors
     ///
     /// What the callback, a strategy or Doctrine throws.
-    pub fn flush_after<T>(&self, callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T, Thrown> {
+    pub fn flush_after<T>(
+        &self,
+        callback: impl FnOnce() -> Result<T, Thrown>,
+    ) -> Result<T, Thrown> {
         self.state().flush = false;
 
         // as PHP: a callback that throws leaves flushing disabled

@@ -15,13 +15,16 @@ use rstest::rstest;
 use crate::fixture::classes::GENERIC_ENTITY;
 use crate::fixture::factories::{EmptyConstructorFactory, GenericEntityFactory};
 use crate::fixture::{call, s};
-use crate::integration::persistence::generic_factory_test_case::{self as case, GenericFactoryTestCase};
+use crate::integration::persistence::generic_factory_test_case::{
+    self as case, GenericFactoryTestCase,
+};
 
 /// `GenericEntityFactoryTest` (`use RequiresORM;`: `DATABASE_URL` is set).
 struct GenericEntityFactoryTest;
 
 impl GenericFactoryTestCase for GenericEntityFactoryTest {
-    const CLASS: &'static str = "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\GenericEntityFactoryTest";
+    const CLASS: &'static str =
+        "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\GenericEntityFactoryTest";
 
     const MODEL_CLASS: &'static str = GENERIC_ENTITY;
 
@@ -212,12 +215,16 @@ fn can_use_after_persist_with_attributes() {
 
 #[test]
 fn it_actually_calls_post_persist_hook_after_persist_when_in_flush_after() {
-    case::it_actually_calls_post_persist_hook_after_persist_when_in_flush_after::<GenericEntityFactoryTest>();
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_flush_after::<
+        GenericEntityFactoryTest,
+    >();
 }
 
 #[test]
 fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many() {
-    case::it_actually_calls_post_persist_hook_after_persist_when_in_create_many::<GenericEntityFactoryTest>();
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_create_many::<
+        GenericEntityFactoryTest,
+    >();
 }
 
 #[test]
@@ -299,5 +306,7 @@ fn after_persist_callback_can_decide_if_flush_is_performed_afterwards(
             .create(Attributes::Array(php_array!["prop1" => "foo"])),
     );
 
-    case::ok(case::ok(Factory::assert(&factory)).exists(&Value::from(php_array!["prop1" => expected])));
+    case::ok(
+        case::ok(Factory::assert(&factory)).exists(&Value::from(php_array!["prop1" => expected])),
+    );
 }

@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php doctrine/orm src/Tools/AttachEntityListenersListener.php zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -193,7 +193,8 @@ impl EventListener for AttachEntityListeners {
             "loadClassMetadata" => {
                 if let Some(event_args) = event_args.downcast_ref::<LoadClassMetadataEventArgs>() {
                     let hook = self.0.hook();
-                    hook(event_args.get_class_metadata()).map_err(|e| Box::new(e) as ListenerError)?;
+                    hook(event_args.get_class_metadata())
+                        .map_err(|e| Box::new(e) as ListenerError)?;
                 }
                 Ok(())
             }
@@ -218,7 +219,10 @@ impl EventListener for AttachEntityListeners {
 }
 
 /// `$listener->addEntityListener($entityClass, $listenerClass, $eventName, $listenerCallback)`.
-fn add_entity_listener(listener: &dyn EventListener, arguments: &[Value]) -> std::result::Result<Value, Thrown> {
+fn add_entity_listener(
+    listener: &dyn EventListener,
+    arguments: &[Value],
+) -> std::result::Result<Value, Thrown> {
     let text = |i: usize| match arguments.get(i) {
         Some(Value::Null) | None => None,
         Some(value) => Some(crate::fixture::text(value)),
@@ -283,7 +287,11 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
 pub fn register_classes(registry: &mut ClassRegistry) {
     add(registry, DOCTRINE_EVENTS_SUBSCRIBER, |_| {
         let listener: Arc<dyn EventListener> = Arc::new(DoctrineEventsSubscriber);
-        Ok(ListenerObject::value(DOCTRINE_EVENTS_SUBSCRIBER, &[], listener))
+        Ok(ListenerObject::value(
+            DOCTRINE_EVENTS_SUBSCRIBER,
+            &[],
+            listener,
+        ))
     });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {
         let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(

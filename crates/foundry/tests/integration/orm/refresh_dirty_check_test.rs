@@ -33,7 +33,11 @@ fn modifications_before_and_after_a_dirty_refresh_are_all_flushed() {
     match refresh(&object) {
         Ok(_) => panic!("refresh() should have refused: there are unsaved changes"),
         // `catch (RefreshObjectFailed)`
-        Err(e) => assert!(REFRESH_OBJECT_FAILED.contains(&e.class.as_str()), "{}", e.class),
+        Err(e) => assert!(
+            REFRESH_OBJECT_FAILED.contains(&e.class.as_str()),
+            "{}",
+            e.class
+        ),
     }
 
     entity(&object).set("bool", Value::Bool(true));
@@ -45,8 +49,10 @@ fn modifications_before_and_after_a_dirty_refresh_are_all_flushed() {
         ok(om.flush());
     }
 
-    ok(ok(Factory::assert(factory.definition())).exists(&Value::from(php_array![
-        "prop1" => "changed",
-        "bool" => true,
-    ])));
+    ok(
+        ok(Factory::assert(factory.definition())).exists(&Value::from(php_array![
+            "prop1" => "changed",
+            "bool" => true,
+        ])),
+    );
 }

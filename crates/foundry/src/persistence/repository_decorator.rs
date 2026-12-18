@@ -199,7 +199,9 @@ impl RepositoryDecorator {
     ///
     /// What the persistence manager throws.
     pub fn truncate(&self) -> Result<(), Thrown> {
-        Configuration::instance()?.persistence()?.truncate(&self.class)
+        Configuration::instance()?
+            .persistence()?
+            .truncate(&self.class)
     }
 
     /// `random($criteria)`.
@@ -326,9 +328,9 @@ fn normalize(criteria: &PhpArray) -> Result<PhpArray, Thrown> {
     let mut normalized = PhpArray::new();
     for (key, value) in criteria.iter() {
         let value = match Factory::of(value) {
-            Some(factory) if factory.kind() == FactoryKind::PersistentObject => factory
-                .without_persisting()
-                .create(Attributes::default())?,
+            Some(factory) if factory.kind() == FactoryKind::PersistentObject => {
+                factory.without_persisting().create(Attributes::default())?
+            }
             Some(factory) => factory.create(Attributes::default())?,
             None => value.clone(),
         };

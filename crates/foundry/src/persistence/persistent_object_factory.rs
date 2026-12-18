@@ -66,7 +66,9 @@ impl Factory {
     /// # Errors
     ///
     /// `FoundryNotBooted`, `PersistenceNotAvailable` or `PersistenceDisabled`.
-    pub fn repository(definition: &Arc<dyn FactoryDefinition>) -> Result<RepositoryDecorator, Thrown> {
+    pub fn repository(
+        definition: &Arc<dyn FactoryDefinition>,
+    ) -> Result<RepositoryDecorator, Thrown> {
         Configuration::instance()?.assert_persistence_enabled()?;
         Ok(RepositoryDecorator::new(definition.class()))
     }
@@ -86,7 +88,10 @@ impl Factory {
     ///
     /// What [`Self::repository()`] throws; a `RuntimeException` when no
     /// object is found.
-    pub fn find(definition: &Arc<dyn FactoryDefinition>, criteria_or_id: &Value) -> Result<Object, Thrown> {
+    pub fn find(
+        definition: &Arc<dyn FactoryDefinition>,
+        criteria_or_id: &Value,
+    ) -> Result<Object, Thrown> {
         Self::repository(definition)?.find_or_fail(criteria_or_id)
     }
 
@@ -95,7 +100,10 @@ impl Factory {
     /// # Errors
     ///
     /// What [`Self::repository()`] or the repository throws.
-    pub fn find_by(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<Vec<Object>, Thrown> {
+    pub fn find_by(
+        definition: &Arc<dyn FactoryDefinition>,
+        criteria: &PhpArray,
+    ) -> Result<Vec<Object>, Thrown> {
         Self::repository(definition)?.find_by(criteria, None, None, None)
     }
 
@@ -124,7 +132,10 @@ impl Factory {
     /// # Errors
     ///
     /// What [`Self::repository()`] throws; `NotEnoughObjects`.
-    pub fn random(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<Object, Thrown> {
+    pub fn random(
+        definition: &Arc<dyn FactoryDefinition>,
+        criteria: &PhpArray,
+    ) -> Result<Object, Thrown> {
         Self::repository(definition)?.random(criteria)
     }
 
@@ -160,7 +171,10 @@ impl Factory {
     /// # Errors
     ///
     /// What [`Self::repository()`] or the repository throws.
-    pub fn count(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<usize, Thrown> {
+    pub fn count(
+        definition: &Arc<dyn FactoryDefinition>,
+        criteria: &PhpArray,
+    ) -> Result<usize, Thrown> {
         Self::repository(definition)?.count(criteria)
     }
 

@@ -13,15 +13,15 @@ use std::sync::Arc;
 
 use foundry::configuration::Configuration;
 use foundry::factory::{Attributes, Factory, FactoryDefinition};
+use foundry::factory_collection::Sequence;
+use foundry::object::instantiator::Instantiator;
 use foundry::persistence::functions::{
     delete, disable_persisting, enable_persisting, flush_after, persist, persistent_factory,
     refresh, repository, save,
 };
-use foundry::factory_collection::Sequence;
-use foundry::object::instantiator::Instantiator;
-use php2rust_doctrine_persistence::php_reflection;
 use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
 use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
+use php2rust_doctrine_persistence::php_reflection;
 
 use crate::fixture::{call, prop, s, text};
 use crate::kernel::foundry_test::{KernelTest, Traits, fail};
@@ -99,15 +99,20 @@ pub fn can_create_and_update<C: GenericFactoryTestCase>() {
     ok(assert.exists(&Value::from(php_array!["prop1" => "default1"])));
     ok(assert.not_exists(&Value::from(php_array!["prop1" => "invalid"])));
 
-    assert_eq!(prop(&object, "id"), prop(&ok(Factory::first(&C::factory(), "id")), "id"));
-    assert_eq!(prop(&object, "id"), prop(&ok(Factory::last(&C::factory(), "id")), "id"));
+    assert_eq!(
+        prop(&object, "id"),
+        prop(&ok(Factory::first(&C::factory(), "id")), "id")
+    );
+    assert_eq!(
+        prop(&object, "id"),
+        prop(&ok(Factory::last(&C::factory(), "id")), "id")
+    );
 
     call(&object, "setProp1", &[s("new value")]);
     ok(save(&object));
 
     assert_eq!("new value", prop1(&object));
-    ok(ok(Factory::assert(&C::factory()))
-        .exists(&Value::from(php_array!["prop1" => "new value"])));
+    ok(ok(Factory::assert(&C::factory())).exists(&Value::from(php_array!["prop1" => "new value"])));
 }
 
 /// `can_disable_auto_persist()`.
@@ -212,7 +217,10 @@ pub fn can_delete_a_detached_object<C: GenericFactoryTestCase>() {
     let object = create::<C>(PhpArray::new());
 
     // `$this->objectManager()->clear()`
-    for om in ok(ok(Configuration::instance()).persistence().and_then(|p| p.object_managers())) {
+    for om in ok(ok(Configuration::instance())
+        .persistence()
+        .and_then(|p| p.object_managers()))
+    {
         ok(om.clear());
     }
 
@@ -227,9 +235,7 @@ pub fn can_delete_a_detached_object<C: GenericFactoryTestCase>() {
 pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    ok(repository(C::MODEL_CLASS)
-        .assert()
-        .empty(&PhpArray::new()));
+    ok(repository(C::MODEL_CLASS).assert().empty(&PhpArray::new()));
 
     let object = ok(persist(
         C::MODEL_CLASS,
@@ -272,7 +278,10 @@ pub fn find<C: GenericFactoryTestCase>() {
     assert_eq!(
         id,
         prop(
-            &ok(Factory::find(&C::factory(), &Value::from(php_array!["prop1" => "foo"]))),
+            &ok(Factory::find(
+                &C::factory(),
+                &Value::from(php_array!["prop1" => "foo"])
+            )),
             "id"
         )
     );
@@ -296,8 +305,14 @@ pub fn find_by<C: GenericFactoryTestCase>() {
     create::<C>(php_array!["prop1" => "b"]);
     create::<C>(php_array!["prop1" => "b"]);
 
-    assert_eq!(1, ok(Factory::find_by(&C::factory(), &php_array!["prop1" => "a"])).len());
-    assert_eq!(2, ok(Factory::find_by(&C::factory(), &php_array!["prop1" => "b"])).len());
+    assert_eq!(
+        1,
+        ok(Factory::find_by(&C::factory(), &php_array!["prop1" => "a"])).len()
+    );
+    assert_eq!(
+        2,
+        ok(Factory::find_by(&C::factory(), &php_array!["prop1" => "b"])).len()
+    );
 }
 
 /// `find_or_create()`.
@@ -311,11 +326,17 @@ pub fn find_or_create<C: GenericFactoryTestCase>() {
 
     create::<C>(php_array!["prop1" => "a"]);
 
-    let found = ok(Factory::find_or_create(C::factory(), php_array!["prop1" => "a"]));
+    let found = ok(Factory::find_or_create(
+        C::factory(),
+        php_array!["prop1" => "a"],
+    ));
     assert_eq!("a", prop1(&crate::fixture::object(&found)));
     count(1);
 
-    let created = ok(Factory::find_or_create(C::factory(), php_array!["prop1" => "b"]));
+    let created = ok(Factory::find_or_create(
+        C::factory(),
+        php_array!["prop1" => "b"],
+    ));
     assert_eq!("b", prop1(&crate::fixture::object(&created)));
     count(2);
 }
@@ -328,10 +349,16 @@ pub fn random<C: GenericFactoryTestCase>() {
     create::<C>(php_array!["prop1" => "b"]);
     create::<C>(php_array!["prop1" => "c"]);
 
-    assert!(["a", "b", "c"].contains(&prop1(&ok(Factory::random(&C::factory(), &PhpArray::new()))).as_str()));
+    assert!(
+        ["a", "b", "c"]
+            .contains(&prop1(&ok(Factory::random(&C::factory(), &PhpArray::new()))).as_str())
+    );
     assert_eq!(
         "b",
-        prop1(&ok(Factory::random(&C::factory(), &php_array!["prop1" => "b"])))
+        prop1(&ok(Factory::random(
+            &C::factory(),
+            &php_array!["prop1" => "b"]
+        )))
     );
 }
 
@@ -372,7 +399,12 @@ pub fn random_or_create<C: GenericFactoryTestCase>() {
 
 /// `randomRangeOrCreate(2, 3, $criteria)`, checked to hold 2 or 3 objects.
 fn random_range_or_create_2_3<C: GenericFactoryTestCase>(criteria: PhpArray) -> Vec<Object> {
-    let range = objects(ok(Factory::random_range_or_create(C::factory(), 2, 3, criteria)));
+    let range = objects(ok(Factory::random_range_or_create(
+        C::factory(),
+        2,
+        3,
+        criteria,
+    )));
     assert!(range.len() >= 2);
     assert!(range.len() <= 3);
     range
@@ -399,8 +431,7 @@ pub fn random_range_or_create_not_enough_object<C: GenericFactoryTestCase>() {
 
     random_range_or_create_2_3::<C>(PhpArray::new());
 
-    ok(ok(Factory::assert(&C::factory()))
-        .exists(&Value::from(php_array!["prop1" => "default1"])));
+    ok(ok(Factory::assert(&C::factory())).exists(&Value::from(php_array!["prop1" => "default1"])));
 }
 
 /// `random_range_or_create_not_enough_object_with_criteria()`.
@@ -440,7 +471,11 @@ pub fn random_set<C: GenericFactoryTestCase>() {
     assert!(["a", "b"].contains(&prop1(&set[0]).as_str()));
     assert!(["a", "b"].contains(&prop1(&set[1]).as_str()));
 
-    let set = ok(Factory::random_set(&C::factory(), 2, &php_array!["prop1" => "b"]));
+    let set = ok(Factory::random_set(
+        &C::factory(),
+        2,
+        &php_array!["prop1" => "b"],
+    ));
     assert_eq!(2, set.len());
     assert_eq!("b", prop1(&set[0]));
     assert_eq!("b", prop1(&set[1]));
@@ -473,7 +508,12 @@ pub fn random_range<C: GenericFactoryTestCase>() {
         assert!(["a", "b"].contains(&prop1(object).as_str()));
     }
 
-    let range = ok(Factory::random_range(&C::factory(), 0, 3, &php_array!["prop1" => "b"]));
+    let range = ok(Factory::random_range(
+        &C::factory(),
+        0,
+        3,
+        &php_array!["prop1" => "b"],
+    ));
     for object in &range {
         assert_eq!("b", prop1(object));
     }
@@ -495,12 +535,24 @@ pub fn random_range_requires_at_least_the_max_available<C: GenericFactoryTestCas
 pub fn factory_count<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    ok(Factory::create_one(C::factory(), Attributes::Array(php_array!["prop1" => "a"])));
-    ok(Factory::create_one(C::factory(), Attributes::Array(php_array!["prop1" => "b"])));
-    ok(Factory::create_one(C::factory(), Attributes::Array(php_array!["prop1" => "b"])));
+    ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(php_array!["prop1" => "a"]),
+    ));
+    ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(php_array!["prop1" => "b"]),
+    ));
+    ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(php_array!["prop1" => "b"]),
+    ));
 
     assert_eq!(3, ok(Factory::count(&C::factory(), &PhpArray::new())));
-    assert_eq!(2, ok(Factory::count(&C::factory(), &php_array!["prop1" => "b"])));
+    assert_eq!(
+        2,
+        ok(Factory::count(&C::factory(), &php_array!["prop1" => "b"]))
+    );
 }
 
 /// `truncate()`.
@@ -537,9 +589,18 @@ pub fn repository_assertions<C: GenericFactoryTestCase>() {
     ok(assert.empty(&none));
     ok(assert.empty(&a));
 
-    let object = ok(Factory::create_one(C::factory(), Attributes::Array(a.clone())));
-    ok(Factory::create_one(C::factory(), Attributes::Array(b.clone())));
-    ok(Factory::create_one(C::factory(), Attributes::Array(b.clone())));
+    let object = ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(a.clone()),
+    ));
+    ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(b.clone()),
+    ));
+    ok(Factory::create_one(
+        C::factory(),
+        Attributes::Array(b.clone()),
+    ));
 
     ok(assert.not_empty(&none));
     ok(assert.not_empty(&a));
@@ -650,7 +711,9 @@ pub fn cannot_access_repository_method_when_persist_disabled<C: GenericFactoryTe
     if Factory::repository(&C::factory()).is_err_and(|e| e.class == PERSISTENCE_DISABLED) {
         count_errors += 1;
     }
-    if Factory::find_by(&C::factory(), &PhpArray::new()).is_err_and(|e| e.class == PERSISTENCE_DISABLED) {
+    if Factory::find_by(&C::factory(), &PhpArray::new())
+        .is_err_and(|e| e.class == PERSISTENCE_DISABLED)
+    {
         count_errors += 1;
     }
 
@@ -682,7 +745,10 @@ pub fn assert_persist_is_re_enabled_automatically<C: GenericFactoryTestCase>() {
     assert!(configuration.is_persistence_available());
     assert!(ok(configuration.persistence()).is_enabled());
 
-    ok(persist(C::MODEL_CLASS, Attributes::Array(php_array!["prop1" => "value"])));
+    ok(persist(
+        C::MODEL_CLASS,
+        Attributes::Array(php_array!["prop1" => "value"]),
+    ));
 
     ok(ok(Factory::assert(&C::factory())).count(1, &PhpArray::new()));
 }
@@ -713,7 +779,10 @@ pub fn can_use_after_persist_with_attributes<C: GenericFactoryTestCase>() {
         .instantiate_with(Instantiator::with_constructor().allow_extra(&["extra"]))
         .after_persist(
             Arc::new(|object: &Object, attributes: &PhpArray, _: &Factory| {
-                let extra = attributes.get(&Key::from("extra")).cloned().unwrap_or_default();
+                let extra = attributes
+                    .get(&Key::from("extra"))
+                    .cloned()
+                    .unwrap_or_default();
                 call(object, "setProp1", &[extra]);
                 let integer = php_value::ops::to_int(&call(object, "getPropInteger", &[]));
                 call(object, "setPropInteger", &[Value::from(integer + 1)]);
@@ -772,7 +841,10 @@ pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
 /// A `beforeInstantiate()` hook that appends `suffix` to `prop1`.
 fn append_to_prop1_attribute(suffix: &'static str) -> foundry::factory::BeforeInstantiate {
     Arc::new(move |mut attributes: PhpArray, _: &str, _: &Factory| {
-        let prop1 = attributes.get(&Key::from("prop1")).map(text).unwrap_or_default();
+        let prop1 = attributes
+            .get(&Key::from("prop1"))
+            .map(text)
+            .unwrap_or_default();
         attributes.insert("prop1", Value::from(format!("{prop1}{suffix}")));
         Ok(attributes)
     })
@@ -781,7 +853,11 @@ fn append_to_prop1_attribute(suffix: &'static str) -> foundry::factory::BeforeIn
 /// `$object->setProp1("{$object->getProp1()}$suffix")`.
 fn append_to_prop1(object: &Object, suffix: &str) {
     let prop1 = prop1(object);
-    call(object, "setProp1", &[Value::from(format!("{prop1}{suffix}"))]);
+    call(
+        object,
+        "setProp1",
+        &[Value::from(format!("{prop1}{suffix}"))],
+    );
 }
 
 /// `can_use_priorities_in_hooks()`.

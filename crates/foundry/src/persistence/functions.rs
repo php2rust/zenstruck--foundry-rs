@@ -14,9 +14,9 @@ use std::sync::Arc;
 
 use php_value::{Object, Thrown};
 
+use super::repository_decorator::RepositoryDecorator;
 use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;
-use super::repository_decorator::RepositoryDecorator;
 use crate::factory::{Attributes, Factory, FactoryKind};
 
 /// `persistent_factory($class, $attributes)`.
@@ -79,7 +79,9 @@ pub fn save(object: &Object) -> Result<Object, Thrown> {
 ///
 /// What the callback, the persistence manager or Doctrine throws.
 pub fn flush_after<T>(callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T, Thrown> {
-    Configuration::instance()?.persistence()?.flush_after(callback)
+    Configuration::instance()?
+        .persistence()?
+        .flush_after(callback)
 }
 
 /// `repository($class)`.
@@ -94,7 +96,9 @@ pub fn repository(class: &str) -> RepositoryDecorator {
 ///
 /// `FoundryNotBooted` or `PersistenceNotAvailable`.
 pub fn disable_persisting() -> Result<(), Thrown> {
-    Configuration::instance()?.persistence()?.disable_persisting();
+    Configuration::instance()?
+        .persistence()?
+        .disable_persisting();
     Ok(())
 }
 
@@ -104,6 +108,8 @@ pub fn disable_persisting() -> Result<(), Thrown> {
 ///
 /// `FoundryNotBooted` or `PersistenceNotAvailable`.
 pub fn enable_persisting() -> Result<(), Thrown> {
-    Configuration::instance()?.persistence()?.enable_persisting();
+    Configuration::instance()?
+        .persistence()?
+        .enable_persisting();
     Ok(())
 }

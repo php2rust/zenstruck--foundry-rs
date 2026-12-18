@@ -8,13 +8,11 @@
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
+use php2rust_doctrine_orm::object::{Call, construct, invoke, method, register_method};
+use php2rust_doctrine_orm::run_now::run_now;
 use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
-use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
-use php2rust_doctrine_orm::object::{
-    Call, construct, invoke, method, register_method,
-};
-use php2rust_doctrine_orm::run_now::run_now;
 
 use super::{entity, prop, s, text};
 
@@ -240,7 +238,6 @@ fn register_models() {
     setter(GENERIC_MODEL, "setPropInteger", "propInteger", false);
     getter(GENERIC_MODEL, "getDate", "date");
     setter(GENERIC_MODEL, "setDate", "date", false);
-
 }
 
 /// `new ArrayCollection()`.
