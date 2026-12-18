@@ -134,10 +134,12 @@ impl DoctrineEventsScope {
         drop(state);
         let restorer = persistence_manager.disable_doctrine_events(entity_class, &disabled)?;
 
-        let mut state = self.state();
-        state.restorers.push(restorer);
-        // marked only after success, so a failed registration can be retried
-        state.registered.push(key);
+        {
+            let mut state = self.state();
+            state.restorers.push(restorer);
+            // marked only after success, so a failed registration can be retried
+            state.registered.push(key);
+        }
         Ok(())
     }
 
