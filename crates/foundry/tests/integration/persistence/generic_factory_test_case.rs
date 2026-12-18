@@ -21,7 +21,7 @@ use foundry::factory_collection::Sequence;
 use foundry::object::instantiator::Instantiator;
 use php2rust_doctrine_persistence::php_reflection;
 use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
-use php_value::{Object, PhpArray, Thrown, Value, php_array};
+use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
 
 use crate::fixture::{call, prop, s, text};
 use crate::kernel::foundry_test::{KernelTest, Traits, fail};
@@ -713,7 +713,7 @@ pub fn can_use_after_persist_with_attributes<C: GenericFactoryTestCase>() {
         .instantiate_with(Instantiator::with_constructor().allow_extra(&["extra"]))
         .after_persist(
             Arc::new(|object: &Object, attributes: &PhpArray, _: &Factory| {
-                let extra = attributes.get("extra").cloned().unwrap_or_default();
+                let extra = attributes.get(&Key::from("extra")).cloned().unwrap_or_default();
                 call(object, "setProp1", &[extra]);
                 let integer = php_value::ops::to_int(&call(object, "getPropInteger", &[]));
                 call(object, "setPropInteger", &[Value::from(integer + 1)]);
@@ -772,7 +772,7 @@ pub fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many<
 /// A `beforeInstantiate()` hook that appends `suffix` to `prop1`.
 fn append_to_prop1_attribute(suffix: &'static str) -> foundry::factory::BeforeInstantiate {
     Arc::new(move |mut attributes: PhpArray, _: &str, _: &Factory| {
-        let prop1 = attributes.get("prop1").map(text).unwrap_or_default();
+        let prop1 = attributes.get(&Key::from("prop1")).map(text).unwrap_or_default();
         attributes.insert("prop1", Value::from(format!("{prop1}{suffix}")));
         Ok(attributes)
     })

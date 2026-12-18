@@ -4,10 +4,12 @@
 //! methods in the instantiator's registry and the bodies of their
 //! methods in the ORM's.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php
+//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
+use symfony_uid::Uuid;
+use symfony_uid::value::{Uid, UidValue};
 use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rust_doctrine_orm::object::{
     Call, construct, invoke, method, register_method,
@@ -45,6 +47,8 @@ pub const ENTITY_INTERFACE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\
 /// `...\RelationshipOnInterface\OtherEntity`.
 pub const OTHER_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\OtherEntity";
+/// `...\Entity\EntityWithUid`.
+pub const ENTITY_WITH_UID: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityWithUid";
 /// `Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator`.
 pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\ExtendedGenerator";
 
@@ -65,6 +69,7 @@ pub fn register() {
     register_category();
     register_relationship_on_interface();
     register_entity_for_doctrine_events();
+    register_entity_with_uid();
 }
 
 /// `$this->$name = $value`.
@@ -371,4 +376,13 @@ fn register_entity_for_doctrine_events() {
             Ok(())
         },
     );
+}
+
+/// `EntityWithUid`: `$this->id = Uuid::v7();`.
+fn register_entity_with_uid() {
+    constructor(ENTITY_WITH_UID, Vec::new(), |this, _| {
+        let id = Uuid::v7().map_err(|e| Thrown::new(e.class().name(), e.message(), 0))?;
+        set(this, "id", UidValue::value(Uid::Uuid(id)));
+        Ok(())
+    });
 }

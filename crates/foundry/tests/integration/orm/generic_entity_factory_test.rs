@@ -261,11 +261,31 @@ fn decide_flush(returned: fn(&Object) -> Value) -> AfterPersist {
     })
 }
 
+/// No return.
+fn no_return(_: &Object) -> Value {
+    Value::Null
+}
+
+/// `return true;`.
+fn return_true(_: &Object) -> Value {
+    Value::Bool(true)
+}
+
+/// `return $object;`.
+fn return_object(object: &Object) -> Value {
+    Value::Object(object.clone())
+}
+
+/// `return false;`.
+fn return_false(_: &Object) -> Value {
+    Value::Bool(false)
+}
+
 #[rstest]
-#[case::no_return_will_flush(|_| Value::Null, "bar")]
-#[case::return_true_will_flush(|_| Value::Bool(true), "bar")]
-#[case::return_something_else_than_false_will_flush(|object| Value::Object(object.clone()), "bar")]
-#[case::return_false_will_not_flush(|_| Value::Bool(false), "foo")]
+#[case::no_return_will_flush(no_return, "bar")]
+#[case::return_true_will_flush(return_true, "bar")]
+#[case::return_something_else_than_false_will_flush(return_object, "bar")]
+#[case::return_false_will_not_flush(return_false, "foo")]
 fn after_persist_callback_can_decide_if_flush_is_performed_afterwards(
     #[case] returned: fn(&Object) -> Value,
     #[case] expected: &str,

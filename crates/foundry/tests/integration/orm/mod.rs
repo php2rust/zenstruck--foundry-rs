@@ -3,3 +3,4 @@
 //! Upstream: none
 
 mod generic_entity_factory_test;
+mod persistence_manager_test;
