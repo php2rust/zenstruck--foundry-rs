@@ -29,6 +29,7 @@ use std::sync::Arc;
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_orm::exception::from_dbal;
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::ManagerRegistry;
@@ -239,6 +240,16 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         let metadata = em.get_class_metadata(object.class())?;
         let is_embedded_class = metadata.read().is_embedded_class;
         Ok(is_embedded_class)
+    }
+
+    /// `truncate($class)` (`AbstractORMPersistenceStrategy`).
+    fn truncate(&self, class: &str) -> Result<(), Thrown> {
+        run_now(
+            self.entity_manager_for(class)?
+                .create_query(&format!("DELETE {class} e"))
+                .execute(None, None),
+        )?;
+        Ok(())
     }
 
     fn is_scheduled_for_insert(&self, object: &Object) -> Result<bool, Thrown> {

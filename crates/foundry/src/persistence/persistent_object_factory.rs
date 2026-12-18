@@ -3,11 +3,8 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: the repository helpers (`find()`, `random()`,
-//! `repository()`, ...: `findOrCreate()` and `randomOrCreate()` create
-//! when persistence is not available or disabled, and fail otherwise),
-//! auto-refresh, data providers, Foundry's events, and the wiring of the
-//! inverse side of a `OneToOne` or a `OneToMany` (a factory that needs it
+//! Not ported: the in-memory repositories, auto-refresh, data providers,
+//! Foundry's events, and the wiring of the inverse side of a `OneToOne` or a `OneToMany` (a factory that needs it
 //! fails with a `LogicException`).
 //!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
@@ -24,11 +21,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use php_value::object::EnumCase;
 use php_value::{Key, Object, PhpArray, Thrown, Value};
+use rand::Rng;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
 use super::relationship::RelationshipMetadata;
+use super::repository_assertions::RepositoryAssertions;
+use super::repository_decorator::RepositoryDecorator;
 use crate::configuration::Configuration;
 use crate::exception::{logic, not_ported};
 use crate::factory::{
@@ -52,46 +52,212 @@ const PERSISTENCE_NOT_AVAILABLE: &str = "Zenstruck\\Foundry\\Exception\\Persiste
 /// `PersistenceDisabled`.
 const PERSISTENCE_DISABLED: &str = "Zenstruck\\Foundry\\Exception\\PersistenceDisabled";
 
+/// `NotEnoughObjects`.
+const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\NotEnoughObjects";
+
+/// `PersistenceNotAvailable|PersistenceDisabled`.
+fn is_unavailable(e: &Thrown) -> bool {
+    e.class == PERSISTENCE_NOT_AVAILABLE || e.class == PERSISTENCE_DISABLED
+}
+
 impl Factory {
+    /// `PersistentObjectFactory::repository()`.
+    ///
+    /// # Errors
+    ///
+    /// `FoundryNotBooted`, `PersistenceNotAvailable` or `PersistenceDisabled`.
+    pub fn repository(definition: &Arc<dyn FactoryDefinition>) -> Result<RepositoryDecorator, Thrown> {
+        Configuration::instance()?.assert_persistence_enabled()?;
+        Ok(RepositoryDecorator::new(definition.class()))
+    }
+
+    /// `PersistentObjectFactory::assert()`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] throws.
+    pub fn assert(definition: &Arc<dyn FactoryDefinition>) -> Result<RepositoryAssertions, Thrown> {
+        Ok(Self::repository(definition)?.assert())
+    }
+
+    /// `PersistentObjectFactory::find($criteriaOrId)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] throws; a `RuntimeException` when no
+    /// object is found.
+    pub fn find(definition: &Arc<dyn FactoryDefinition>, criteria_or_id: &Value) -> Result<Object, Thrown> {
+        Self::repository(definition)?.find_or_fail(criteria_or_id)
+    }
+
+    /// `PersistentObjectFactory::findBy($criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or the repository throws.
+    pub fn find_by(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<Vec<Object>, Thrown> {
+        Self::repository(definition)?.find_by(criteria, None, None, None)
+    }
+
+    /// `PersistentObjectFactory::first($sortBy)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] throws; a `RuntimeException` when no
+    /// object is persisted.
+    pub fn first(definition: &Arc<dyn FactoryDefinition>, sort_by: &str) -> Result<Object, Thrown> {
+        Self::repository(definition)?.first_or_fail(sort_by)
+    }
+
+    /// `PersistentObjectFactory::last($sortBy)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] throws; a `RuntimeException` when no
+    /// object is persisted.
+    pub fn last(definition: &Arc<dyn FactoryDefinition>, sort_by: &str) -> Result<Object, Thrown> {
+        Self::repository(definition)?.last_or_fail(sort_by)
+    }
+
+    /// `PersistentObjectFactory::random($criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] throws; `NotEnoughObjects`.
+    pub fn random(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<Object, Thrown> {
+        Self::repository(definition)?.random(criteria)
+    }
+
+    /// `PersistentObjectFactory::randomSet($count, $criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or `randomSet()` throws.
+    pub fn random_set(
+        definition: &Arc<dyn FactoryDefinition>,
+        count: i64,
+        criteria: &PhpArray,
+    ) -> Result<Vec<Object>, Thrown> {
+        Self::repository(definition)?.random_set(count, criteria)
+    }
+
+    /// `PersistentObjectFactory::randomRange($min, $max, $criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or `randomRange()` throws.
+    pub fn random_range(
+        definition: &Arc<dyn FactoryDefinition>,
+        min: i64,
+        max: i64,
+        criteria: &PhpArray,
+    ) -> Result<Vec<Object>, Thrown> {
+        Self::repository(definition)?.random_range(min, max, criteria)
+    }
+
+    /// `PersistentObjectFactory::count($criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or the repository throws.
+    pub fn count(definition: &Arc<dyn FactoryDefinition>, criteria: &PhpArray) -> Result<usize, Thrown> {
+        Self::repository(definition)?.count(criteria)
+    }
+
+    /// `PersistentObjectFactory::truncate()`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or the persistence manager throws.
+    pub fn truncate(definition: &Arc<dyn FactoryDefinition>) -> Result<(), Thrown> {
+        Self::repository(definition)?.truncate()
+    }
+
+    /// `PersistentObjectFactory::all()`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::repository()`] or the repository throws.
+    pub fn all(definition: &Arc<dyn FactoryDefinition>) -> Result<Vec<Object>, Thrown> {
+        Self::repository(definition)?.find_all()
+    }
+
     /// `PersistentObjectFactory::findOrCreate($criteria)`.
     ///
     /// # Errors
     ///
-    /// What the creation throws; a `LogicException` when persistence is
-    /// enabled (the repository is not ported).
+    /// What the repository or the creation throws.
     pub fn find_or_create(
         definition: Arc<dyn FactoryDefinition>,
         criteria: PhpArray,
     ) -> Result<Value, Thrown> {
-        let e = Self::repository_error();
-        if e.class == PERSISTENCE_NOT_AVAILABLE || e.class == PERSISTENCE_DISABLED {
-            return Self::create_one(definition, Attributes::Array(criteria));
+        let object = match Self::repository(&definition) {
+            Ok(repository) => repository.find_one_by(&criteria)?,
+            Err(e) if is_unavailable(&e) => None,
+            Err(e) => return Err(e),
+        };
+        match object {
+            Some(object) => Ok(Value::Object(object)),
+            None => Self::create_one(definition, Attributes::Array(criteria)),
         }
-        Err(e)
     }
 
     /// `PersistentObjectFactory::randomOrCreate($criteria)`.
     ///
     /// # Errors
     ///
-    /// What the creation throws; a `LogicException` when persistence is
-    /// enabled (the repository is not ported).
+    /// What the repository or the creation throws.
     pub fn random_or_create(
         definition: Arc<dyn FactoryDefinition>,
         criteria: PhpArray,
     ) -> Result<Value, Thrown> {
-        Self::find_or_create(definition, criteria)
+        match Self::repository(&definition).and_then(|repository| repository.random(&criteria)) {
+            Ok(object) => Ok(Value::Object(object)),
+            Err(e) if is_unavailable(&e) || e.class == NOT_ENOUGH_OBJECTS => {
+                Self::create_one(definition, Attributes::Array(criteria))
+            }
+            Err(e) => Err(e),
+        }
     }
 
-    /// What `PersistentObjectFactory::repository()` throws before it makes
-    /// the repository, which is not ported.
-    fn repository_error() -> Thrown {
-        match Configuration::instance()
-            .and_then(|configuration| configuration.assert_persistence_enabled())
+    /// `PersistentObjectFactory::randomRangeOrCreate($min, $max, $criteria)`.
+    ///
+    /// # Errors
+    ///
+    /// What the repository or the creation throws.
+    pub fn random_range_or_create(
+        definition: Arc<dyn FactoryDefinition>,
+        min: i64,
+        max: i64,
+        criteria: PhpArray,
+    ) -> Result<Vec<Value>, Thrown> {
+        let target_count = if min < max {
+            rand::thread_rng().gen_range(min..=max)
+        } else {
+            min
+        };
+
+        let found_objects = match Self::repository(&definition)
+            .and_then(|repository| repository.random_range(min, target_count, &criteria))
         {
-            Err(e) => e,
-            Ok(()) => not_ported("PersistentObjectFactory::repository()"),
-        }
+            Ok(objects) => return Ok(objects.into_iter().map(Value::Object).collect()),
+            Err(e) if e.class == NOT_ENOUGH_OBJECTS => {
+                Self::repository(&definition)?.find_by(&criteria, None, None, None)?
+            }
+            Err(e) if is_unavailable(&e) => Vec::new(),
+            Err(e) => return Err(e),
+        };
+
+        let to_create = usize::try_from(target_count)
+            .unwrap_or(0)
+            .saturating_sub(found_objects.len());
+        let new_objects = Self::create_many(definition, to_create, Attributes::Array(criteria))?;
+
+        Ok(found_objects
+            .into_iter()
+            .map(Value::Object)
+            .chain(new_objects)
+            .collect())
     }
 
     /// `PersistentObjectFactory::create($attributes)`.

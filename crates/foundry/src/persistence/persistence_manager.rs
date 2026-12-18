@@ -4,8 +4,8 @@
 //! The strategies are a tagged iterator in the container: they are read
 //! at each use, as PHP iterates them ([`Strategies`]).
 //!
-//! Not ported: proxies and auto-refresh (`autorefresh()`), `flushAfter()`,
-//! `truncate()`, `repositoryFor()` and the metadata helpers.
+//! Not ported: proxies and auto-refresh (`autorefresh()`) and the
+//! metadata helpers.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
 
@@ -19,7 +19,7 @@ use std::{fmt, mem};
 
 use php_value::value::same_object;
 use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_persistence::ObjectManager;
+use php2rust_doctrine_persistence::{ObjectManager, ObjectRepository};
 
 use super::doctrine_events_scope::{DisableDoctrineEvents, Restorer};
 use super::persistence_strategy::PersistenceStrategy;
@@ -201,6 +201,60 @@ impl PersistenceManager {
     /// `discardScheduled()`.
     pub fn discard_scheduled(&self) {
         self.state().pending_for_insert.clear();
+    }
+
+    /// `flushAfter($callback)`: runs the callback without flushing, then
+    /// persists and flushes what it scheduled.
+    ///
+    /// # Errors
+    ///
+    /// What the callback, a strategy or Doctrine throws.
+    pub fn flush_after<T>(&self, callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T, Thrown> {
+        self.state().flush = false;
+
+        // as PHP: a callback that throws leaves flushing disabled
+        let result = callback()?;
+
+        self.state().flush = true;
+
+        self.persist_scheduled()?;
+        self.flush_all_strategies()?;
+
+        if self.call_post_persist_callbacks()? {
+            self.flush_all_strategies()?;
+        }
+
+        Ok(result)
+    }
+
+    /// `flushAllStrategies()`.
+    fn flush_all_strategies(&self) -> Result<(), Thrown> {
+        for strategy in (self.strategies)()? {
+            for om in strategy.object_managers()? {
+                self.flush(&om)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `repositoryFor($class)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn repository_for(&self, class: &str) -> Result<Arc<dyn ObjectRepository>, Thrown> {
+        self.strategy_for(class)?
+            .object_manager_for(class)?
+            .get_repository(class)
+    }
+
+    /// `truncate($class)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn truncate(&self, class: &str) -> Result<(), Thrown> {
+        self.strategy_for(class)?.truncate(class)
     }
 
     /// `flush($om)`.
