@@ -11,7 +11,7 @@
 # (COMPOSER_PREFER_SOURCE=1 installs from Git where dist archives are not
 # reachable; CA_BUNDLE names a CA file for a proxy).
 #
-# Targets: extension
+# Targets: extension, faker, kernel
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -33,7 +33,7 @@ install() {
 
 oracle() { # recorder
     $docker run --rm -v "$root:/work:ro" -v "$root/upstream/oracle-vendor:/oracle:ro" \
-        -w /work php:8.4.27-cli-bookworm php -d display_errors=stderr "$@"
+        -w /work php:8.4.27-cli-bookworm php -d display_errors=stderr -d memory_limit=2G "$@"
 }
 
 record() { # target output
@@ -49,6 +49,7 @@ target=${1:?usage: scripts/record.sh TARGET}
 install
 case "$target" in
     extension) record extension extension.json ;;
+    kernel) record kernel kernel.json ;;
     faker) data=crates/faker/tests/data record faker faker.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

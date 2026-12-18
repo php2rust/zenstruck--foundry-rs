@@ -117,8 +117,8 @@ src/Persistence/Relationship/ManyToOneRelationship.php	ManyToOneRelationship	14	
 src/Persistence/Relationship/OneToManyRelationship.php	OneToManyRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
 src/Persistence/Relationship/OneToOneRelationship.php	OneToOneRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
 src/Persistence/Relationship/RelationshipMetadata.php	RelationshipMetadata	5	ported	crates/foundry/src/persistence/relationship.rs
-src/Persistence/RepositoryAssertions.php	RepositoryAssertions	72	pending	
-src/Persistence/RepositoryDecorator.php	RepositoryDecorator	161	pending	
+src/Persistence/RepositoryAssertions.php	RepositoryAssertions	72	ported	crates/foundry/src/persistence/repository_assertions.rs
+src/Persistence/RepositoryDecorator.php	RepositoryDecorator	161	ported	crates/foundry/src/persistence/repository_decorator.rs
 src/Persistence/ResetDatabase/BeforeEachTestResetter.php	BeforeEachTestResetter	7	ported	crates/foundry/src/persistence/reset_database/resetter.rs
 src/Persistence/ResetDatabase/BeforeFirstTestResetter.php	BeforeFirstTestResetter	7	ported	crates/foundry/src/persistence/reset_database/resetter.rs
 src/Persistence/ResetDatabase/ResetDatabaseManager.php	ResetDatabaseManager	64	ported	crates/foundry/src/persistence/reset_database/reset_database_manager.rs

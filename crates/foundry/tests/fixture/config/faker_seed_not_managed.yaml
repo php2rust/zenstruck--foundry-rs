@@ -1,0 +1,4 @@
+# Copied from zenstruck/foundry tests/Fixture/config/faker_seed_not_managed.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    faker:
+        manage_seed: false

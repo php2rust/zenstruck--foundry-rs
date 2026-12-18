@@ -14,4 +14,6 @@
 mod dump;
 mod extension_recorded;
 mod fixture;
+mod integration;
+mod kernel;
 mod unit;

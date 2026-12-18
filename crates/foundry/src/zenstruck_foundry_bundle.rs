@@ -457,9 +457,16 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
         )?;
 
         let mut c = lock(container);
+        let classes = c.class_registry();
         c.register_attribute_for_autoconfiguration_with_reflector(
             AS_FOUNDRY_HOOK,
-            Arc::new(as_foundry_hook),
+            Arc::new(
+                move |definition: &Definition,
+                      attribute: &AttributeMetadata,
+                      reflector: &Reflector| {
+                    as_foundry_hook(definition, attribute, reflector, &classes)
+                },
+            ),
             AttributeConfiguratorReflector::Typed(vec!["ReflectionMethod".to_owned()]),
         );
         drop(c);
@@ -787,11 +794,22 @@ fn configure_in_memory(
 
 /// `configureFixturesStory($container)`.
 fn configure_fixtures_story(container: &mut ContainerBuilder) {
+    let classes = container.class_registry();
     container.register_attribute_for_autoconfiguration_with_reflector(
         AS_FIXTURE,
-        Arc::new(as_fixture),
+        Arc::new(
+            move |definition: &Definition, attribute: &AttributeMetadata, reflector: &Reflector| {
+                as_fixture(definition, attribute, reflector, &classes)
+            },
+        ),
         AttributeConfiguratorReflector::Typed(vec!["ReflectionClass".to_owned()]),
     );
+}
+
+/// The classes `is_a()` sees: those of the service being made, else the
+/// container's (`classes`, when the extension loaded).
+fn class_registry(classes: &Arc<ClassRegistry>) -> Option<Arc<ClassRegistry>> {
+    current_class_registry().or_else(|| Some(Arc::clone(classes)))
 }
 
 /// The `#[AsFixture]` configurator.
@@ -799,11 +817,12 @@ fn as_fixture(
     definition: &Definition,
     attribute: &AttributeMetadata,
     reflector: &Reflector,
+    classes: &Arc<ClassRegistry>,
 ) -> Result<()> {
     let Reflector::Class(class) = reflector else {
         return Ok(());
     };
-    let registry: Option<Arc<ClassRegistry>> = current_class_registry();
+    let registry: Option<Arc<ClassRegistry>> = class_registry(classes);
     let is_story = registry.is_some_and(|r| class.name != STORY && r.is_a(&class.name, STORY));
     if !is_story {
         return Err(Error::logic(format!(
@@ -827,11 +846,12 @@ fn as_foundry_hook(
     definition: &Definition,
     attribute: &AttributeMetadata,
     reflector: &Reflector,
+    classes: &Arc<ClassRegistry>,
 ) -> Result<()> {
     let Reflector::Method { class, method } = reflector else {
         return Ok(());
     };
-    let registry = current_class_registry();
+    let registry = class_registry(classes);
     let parameter_type = (method.parameters.len() == 1)
         .then(|| method.parameters[0].type_.clone())
         .flatten()

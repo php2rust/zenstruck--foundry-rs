@@ -9,4 +9,6 @@ pub mod persistence_manager;
 pub mod persistence_strategy;
 pub mod persistent_object_factory;
 pub mod relationship;
+pub mod repository_assertions;
+pub mod repository_decorator;
 pub mod reset_database;

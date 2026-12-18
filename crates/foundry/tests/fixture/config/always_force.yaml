@@ -1,0 +1,4 @@
+# Copied from zenstruck/foundry tests/Fixture/config/always_force.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    instantiator:
+        always_force_properties: true # always "force set" properties

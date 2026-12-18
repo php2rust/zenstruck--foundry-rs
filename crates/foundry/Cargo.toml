@@ -29,6 +29,8 @@ php2rust-doctrine-orm = { workspace = true }
 php2rust-doctrine-persistence = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 faker = { workspace = true }
+# PHP's random_int(), shuffle() and mt_rand() of the repository helpers.
+rand = { workspace = true }
 
 [dev-dependencies]
 php-value = { workspace = true, features = ["vectors"] }
@@ -38,6 +40,15 @@ serde_json = { workspace = true }
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 # Composer versions, for the recorded installs.
 symfony-config = { workspace = true }
+# Foundry's test kernel (tests/test_kernel.rs).
+doctrine-bundle = { workspace = true }
+symfony-framework-bundle = { workspace = true }
+symfony-console-dependency-injection = { workspace = true }
+symfony-dotenv = { workspace = true }
+symfony-yaml = { workspace = true }
+symfony-routing = { workspace = true }
+symfony-uid = { workspace = true }
+php2rust-doctrine-event-manager = { workspace = true }
 
 [lints]
 workspace = true

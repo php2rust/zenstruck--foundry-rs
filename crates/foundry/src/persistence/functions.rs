@@ -1,5 +1,7 @@
 //! Port of the functions of `Zenstruck\Foundry\Persistence`:
-//! `persistent_factory()`, `persist()`, `refresh()` and `delete()`.
+//! `persistent_factory()`, `persist()`, `refresh()`, `delete()`, `save()`,
+//! `flush_after()`, `repository()`, `disable_persisting()` and
+//! `enable_persisting()`.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/functions.php
 
@@ -12,6 +14,7 @@ use std::sync::Arc;
 
 use php_value::{Object, Thrown};
 
+use super::repository_decorator::RepositoryDecorator;
 use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory, FactoryKind};
@@ -58,4 +61,55 @@ pub fn refresh(object: &Object) -> Result<Object, Thrown> {
 /// `NoPersistenceStrategy`, or what Doctrine throws.
 pub fn delete(object: &Object) -> Result<Object, Thrown> {
     Configuration::instance()?.persistence()?.delete(object)
+}
+
+/// `save($object)`.
+///
+/// # Errors
+///
+/// `NoPersistenceStrategy`, or what Doctrine throws.
+pub fn save(object: &Object) -> Result<Object, Thrown> {
+    Configuration::instance()?.persistence()?.save(object)?;
+    Ok(object.clone())
+}
+
+/// `flush_after($callback)`.
+///
+/// # Errors
+///
+/// What the callback, the persistence manager or Doctrine throws.
+pub fn flush_after<T>(callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T, Thrown> {
+    Configuration::instance()?
+        .persistence()?
+        .flush_after(callback)
+}
+
+/// `repository($class)`.
+#[must_use]
+pub fn repository(class: &str) -> RepositoryDecorator {
+    RepositoryDecorator::new(class)
+}
+
+/// `disable_persisting()`.
+///
+/// # Errors
+///
+/// `FoundryNotBooted` or `PersistenceNotAvailable`.
+pub fn disable_persisting() -> Result<(), Thrown> {
+    Configuration::instance()?
+        .persistence()?
+        .disable_persisting();
+    Ok(())
+}
+
+/// `enable_persisting()`.
+///
+/// # Errors
+///
+/// `FoundryNotBooted` or `PersistenceNotAvailable`.
+pub fn enable_persisting() -> Result<(), Thrown> {
+    Configuration::instance()?
+        .persistence()?
+        .enable_persisting();
+    Ok(())
 }

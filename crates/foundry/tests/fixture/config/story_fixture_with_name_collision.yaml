@@ -1,0 +1,8 @@
+# Copied from zenstruck/foundry tests/Fixture/config/story_fixture_with_name_collision.yaml (MIT, (c) Kevin Bond).
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Zenstruck\Foundry\Tests\Fixture\Stories\Fixtures\FixtureStory: ~
+    Zenstruck\Foundry\Tests\Fixture\Stories\Fixtures\FixtureStoryWithNameCollision: ~

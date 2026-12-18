@@ -137,6 +137,15 @@ pub trait PersistenceStrategy: Send + Sync {
         callback: &mut dyn FnMut() -> Result<Value, Thrown>,
     ) -> Result<Value, Thrown>;
 
+    /// `truncate($class)`: deletes every object of the class.
+    ///
+    /// # Errors
+    ///
+    /// What the object manager throws.
+    fn truncate(&self, _class: &str) -> Result<(), Thrown> {
+        Err(not_ported("truncate()"))
+    }
+
     /// `isScheduledForInsert($object)`.
     ///
     /// # Errors

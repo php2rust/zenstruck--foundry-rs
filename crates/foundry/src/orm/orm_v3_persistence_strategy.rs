@@ -241,6 +241,16 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         Ok(is_embedded_class)
     }
 
+    /// `truncate($class)` (`AbstractORMPersistenceStrategy`).
+    fn truncate(&self, class: &str) -> Result<(), Thrown> {
+        run_now(
+            self.entity_manager_for(class)?
+                .create_query(&format!("DELETE {class} e"))
+                .execute(None, None),
+        )?;
+        Ok(())
+    }
+
     fn is_scheduled_for_insert(&self, object: &Object) -> Result<bool, Thrown> {
         Ok(self
             .entity_manager_for(object.class())?

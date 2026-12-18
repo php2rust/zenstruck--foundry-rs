@@ -1,0 +1,3 @@
+# Copied from zenstruck/foundry tests/Fixture/config/enable_auto_refresh_with_lazy_objects.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    enable_auto_refresh_with_lazy_objects: true

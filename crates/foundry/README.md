@@ -41,6 +41,8 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `FakerAdapter` seeds (managed, forced from the configuration or the environment, per test), `UnitTestConfig`, `StoryRegistry` without the bundle | `src/FakerAdapter.php`, `src/Test/UnitTestConfig.php`, `src/StoryRegistry.php` | `FakerAdapterTest`, `ServiceStoryTest` |
 | `PersistentObjectFactory` without persistence (`findOrCreate()`, `randomOrCreate()`, `withoutDoctrineEvents()`), `DoctrineEventsScope`, `PersistenceManager::transactional()`, `AbstractORMPersistenceStrategy::transactional()` | `src/Persistence/PersistentObjectFactory.php`, `src/Persistence/DoctrineEventsScope.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | `PersistentObjectFactoryTest`, `WithoutDoctrineEventsUnitTest`, `DoctrineEventsScopeTest`, `PersistenceManagerTransactionalTest`, `OrmTransactionalTest` |
 | The bundle's configuration defaults and `loadExtension()` services (faker, instantiator, reset modes) | `src/ZenstruckFoundryBundle.php` | `ZenstruckFoundryBundleTest` |
+| `RepositoryDecorator` (`find()` by id or criteria, `findOrFail()`, `findAll()`, `findBy()` with factories in the criteria, `findOneBy()`, `first()`, `last()`, `count()`, `truncate()`, `random()`, `randomSet()`, `randomRange()`, iteration), `RepositoryAssertions` (zenstruck/assert's messages, recorded), `PersistentObjectFactory`'s repository helpers (`repository()`, `assert()`, `find()`, `findBy()`, `first()`, `last()`, `random()`, `randomSet()`, `randomRange()`, `count()`, `truncate()`, `all()`, `findOrCreate()`, `randomOrCreate()`, `randomRangeOrCreate()`), `PersistenceManager::flushAfter()`, `repositoryFor()` and `truncate()`, the ORM strategy's `truncate()`, the `save()`, `flush_after()`, `repository()`, `disable_persisting()` and `enable_persisting()` functions | `src/Persistence/RepositoryDecorator.php`, `src/Persistence/RepositoryAssertions.php`, `src/Persistence/PersistentObjectFactory.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php`, `src/Persistence/functions.php` | `tests/integration/orm/` (`GenericEntityFactoryTest`, `GenericEntityRepositoryDecoratorTest`, `PersistenceManagerTest`, `RefreshDirtyCheckTest`) |
+| Foundry's test kernel (`TestKernel` on `FoundryTestKernel`): FrameworkBundle, DoctrineBundle with `DATABASE_URL` on a SQLite file in a temporary directory, the bundle, the fixture services and the `config/*.yaml` environments; `MONGO_URL` unset | `tests/Fixture/TestKernel.php`, `tests/Fixture/FoundryTestKernel.php`, `tests/Fixture/config/*.yaml` | `tests/kernel/` on `tests/data/kernel.json` (`scripts/record.sh kernel`: the classes PHP declared, the fixture entities' mapping, each environment's public services or compile error) |
 
 ## Known differences from PHP
 
@@ -50,10 +52,15 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `Hydrator` | Symfony's `PropertyAccessor` | Its `writeCollection()` with the adder and remover of a singular (`EnglishInflector`), else the public setter (the ORM's registered method body) or the public property; no `__set()` or `__call()` | The entities are php2rust-doctrine-orm `EntityObject`s |
 | `hasChanges()` | `computeChangeSet()` on a clone of the unit of work | The entity's fields and to-one associations compared with its original data | php2rust-doctrine-orm's unit of work cannot be cloned |
 | Database resetters | SQLite, MySQL, PostgreSQL; migrations | SQLite with `SchemaTool` | The ux test kernel's database |
-| Proxies, stories, in-memory repositories, makers | Ported | Not ported (stories: `StoryRegistry` only) | No ported test uses them; the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait`, so PHPUnit skips the proxy tests |
+| Proxies, stories, in-memory repositories, makers, auto-refresh, data providers, the factory registry | Ported | Not ported (stories: `StoryRegistry` only); factories are made from their Rust definition, not taken from the container | No ported test uses them; the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
 | Factory classes | A class hierarchy (`ArrayFactory`, `ObjectFactory`, `PersistentObjectFactory`) with user subclasses | One `Factory` type over a `FactoryDefinition` (the user class: `defaults()`, `initialize()`, its state methods as `FactoryMethod`s) and a `FactoryKind` | Rust has no inheritance; `applyStateMethod()` reflects on the declared methods |
 | `FactoryCollection::range()` | `mt_rand()` | Its own Mersenne Twister, not seeded by Faker | The PHP engine's generator is per process |
 | `transactional()` on the ORM | `Connection` mocked by PHPUnit | `TransactionalConnection` (implemented by php2rust-dbal's `Connection`), so `OrmTransactionalTest` runs `transactional_on()` with counting doubles | php2rust-dbal's `Connection` is a concrete type |
+| `RepositoryDecorator::count()` | A `COUNT` query of the `EntityRepository` | The number of objects `findBy()` finds | The same number; php2rust-doctrine-orm's repository counts asynchronously |
+| `random()`, `randomRange()`, `randomRangeOrCreate()` | `random_int()`, `shuffle()`, `mt_rand()` | `rand`'s thread generator | The objects picked are random in both |
+| Criteria with embeddables | Expanded to `field.subField` | Passed as they are | Embeddables in criteria are not ported |
+| Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
+| `doctrine.orm.*_listeners.attach_entity_listeners` | `addEntityListener()` method calls on `AttachEntityListenersListener` | The test kernel replaces DoctrineBundle-rs's service with one that has `addEntityListener()` | DoctrineBundle-rs's service has no such method |
 | `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
 
 Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
@@ -74,5 +81,30 @@ factories of `tests/fixture/`, except:
 - `HydratorTest::can_hydrate_from_snapshot_with_inherited_properties`: see
   `hydrateFromSnapshot()` above.
 
-The integration tests (`tests/Integration/`) need Foundry's kernels and a
-database.
+The integration tests (`tests/Integration/`) run in `tests/integration/` on
+Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and
+`MONGO_URL` unset; each test takes the kernel lock, as PHPUnit runs one test
+at a time. Ported: `ORM/GenericEntityFactoryTest` (all but one),
+`ORM/GenericEntityRepositoryDecoratorTest`, `ORM/PersistenceManagerTest` and
+`ORM/RefreshDirtyCheckTest`. Pending:
+
+- every Mongo row (`Mongo/`, the document data providers): `MONGO_URL` is
+  unset, so PHPUnit skips them;
+- the proxy rows (`GenericEntityProxyFactoryTest`,
+  `ProxyGenericEntityRepositoryDecoratorTest`, the proxy data providers,
+  `GenericEntityFactoryTest::it_throws_when_proxy_is_used_with_symfony_8`):
+  proxies and `PersistentProxyObjectFactory` are not ported;
+- `ArrayFactoryTest`, `ObjectFactoryTest`, `ServiceStoryTest`,
+  `FactoryWithHooksInInitializeTest`: they take factories and stories from
+  the container (the factory registry is not ported);
+- stories (`StoryTest`, `WithStory*`, `GlobalStory*`), `EventsTest`
+  (Foundry's events are not dispatched), the Faker seed tests (per-test seed
+  management in the kernel), the in-memory tests, `AutoRefreshTest`,
+  `DeferredPersistTest`, `ReuseEntityTest`, `EmbeddableEntityFactoryTest`,
+  `WithoutDoctrineEventsTest`, `EdgeCasesRelationshipTest`,
+  `CascadePersistPermutationsTest`, `AccessorDirectionalityTest` (the inverse
+  side of a `OneToMany`), `GenericFactoryUsingBeforeHooks*`, the
+  `ResetDatabase` and `ForceFactoriesTraitUsage` tests, `LoadFixturesCommandTest`
+  and the data provider tests: the Foundry features they test are not ported
+  yet;
+- the maker tests: symfony/maker-bundle is not ported.

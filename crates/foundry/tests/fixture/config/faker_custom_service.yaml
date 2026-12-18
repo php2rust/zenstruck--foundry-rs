@@ -1,0 +1,7 @@
+# Copied from zenstruck/foundry tests/Fixture/config/faker_custom_service.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    faker:
+        service: 'Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator'
+
+services:
+    Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator: ~
