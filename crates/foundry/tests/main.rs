@@ -4,6 +4,7 @@
 //! Upstream: none
 
 #![allow(
+    clippy::disallowed_types,
     clippy::expect_used,
     clippy::unwrap_used,
     non_snake_case,
@@ -12,3 +13,5 @@
 
 mod dump;
 mod extension_recorded;
+mod fixture;
+mod unit;
