@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: doctrine/orm src/Tools/AttachEntityListenersListener.php zenstruck/foundry tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -12,9 +12,10 @@ use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use doctrine_bundle::services::orm::ListenerObject;
-use php_value::{PhpArray, Value};
+use php_value::{PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
+use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
 
@@ -100,6 +101,74 @@ impl EventListener for ChangeCascadePersistOnLoadClassMetadataListener {
     }
 }
 
+/// `Doctrine\\ORM\\Tools\\AttachEntityListenersListener`.
+const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener";
+
+/// The arguments of `addEntityListener()`, passed to the listener
+/// through [`EventListener::call`] (the only method a listener object's
+/// method table reaches).
+struct AddEntityListener {
+    entity_class: String,
+    listener_class: String,
+    event_name: Option<String>,
+    listener_callback: Option<String>,
+}
+
+impl EventArgs for AddEntityListener {}
+
+/// `AttachEntityListenersListener` with its `addEntityListener()` method
+/// (DoctrineBundle-rs's service does not have it).
+struct AttachEntityListeners(Arc<AttachEntityListenersListener>);
+
+impl EventListener for AttachEntityListeners {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        let event_args = event_args as &dyn Any;
+        match event_name {
+            "loadClassMetadata" => {
+                if let Some(event_args) = event_args.downcast_ref::<LoadClassMetadataEventArgs>() {
+                    let hook = self.0.hook();
+                    hook(event_args.get_class_metadata()).map_err(|e| Box::new(e) as ListenerError)?;
+                }
+                Ok(())
+            }
+            "addEntityListener" => {
+                if let Some(add) = event_args.downcast_ref::<AddEntityListener>() {
+                    self.0.add_entity_listener(
+                        &add.entity_class,
+                        &add.listener_class,
+                        add.event_name.as_deref(),
+                        add.listener_callback.as_deref(),
+                    );
+                }
+                Ok(())
+            }
+            _ => Err(undefined_method(ATTACH_ENTITY_LISTENERS, event_name)),
+        }
+    }
+
+    fn class(&self) -> &str {
+        ATTACH_ENTITY_LISTENERS
+    }
+}
+
+/// `$listener->addEntityListener($entityClass, $listenerClass, $eventName, $listenerCallback)`.
+fn add_entity_listener(listener: &dyn EventListener, arguments: &[Value]) -> std::result::Result<Value, Thrown> {
+    let text = |i: usize| match arguments.get(i) {
+        Some(Value::Null) | None => None,
+        Some(value) => Some(crate::fixture::text(value)),
+    };
+    let add = AddEntityListener {
+        entity_class: text(0).unwrap_or_default(),
+        listener_class: text(1).unwrap_or_default(),
+        event_name: text(2),
+        listener_callback: text(3),
+    };
+    listener
+        .call("addEntityListener", &add)
+        .map_err(|e| Thrown::new("Error", e.to_string(), 0))?;
+    Ok(Value::Null)
+}
+
 /// Sets the constructor of `class`.
 fn add(
     registry: &mut ClassRegistry,
@@ -130,6 +199,17 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
 
 /// Adds the constructors of the fixture services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
+    add(registry, ATTACH_ENTITY_LISTENERS, |_| {
+        let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(
+            AttachEntityListenersListener::new(),
+        )));
+        Ok(ListenerObject::with_methods(
+            ATTACH_ENTITY_LISTENERS,
+            &[],
+            listener,
+            &[("addEntityListener", add_entity_listener)],
+        ))
+    });
     in_memory_repository(
         registry,
         "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryAddressRepository",
