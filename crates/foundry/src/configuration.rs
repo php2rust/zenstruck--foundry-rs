@@ -3,8 +3,7 @@
 //! The static instance of the PHP class is per thread here: each Rust
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
-//! Not ported: the factory registry (factories are not container
-//! services here), the in-memory repositories, the persisted
+//! Not ported: the in-memory repositories, the persisted
 //! objects tracker (auto-refresh) and data providers; Foundry's events
 //! (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) are not
 //! dispatched.
@@ -24,6 +23,7 @@ use faker::Generator;
 use php_value::{Thrown, Value};
 
 use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not_available};
+use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::InstantiatorCallable;
 use crate::persistence::persistence_manager::PersistenceManager;
@@ -31,6 +31,8 @@ use crate::story::StoryRegistry;
 
 /// `Zenstruck\Foundry\Configuration`.
 pub struct Configuration {
+    /// `$factories`.
+    pub factories: Arc<FactoryRegistry>,
     /// `$fakerAdapter`.
     pub faker_adapter: Arc<FakerAdapter>,
     /// `$instantiator`.
@@ -73,6 +75,7 @@ impl Configuration {
     /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
     #[must_use]
     pub const fn new(
+        factories: Arc<FactoryRegistry>,
         faker_adapter: Arc<FakerAdapter>,
         instantiator: InstantiatorCallable,
         stories: StoryRegistry,
@@ -81,6 +84,7 @@ impl Configuration {
         event_dispatcher: Option<Value>,
     ) -> Self {
         Self {
+            factories,
             faker_adapter,
             instantiator,
             stories,

@@ -18,9 +18,6 @@
 //! subclass's own methods (its states) are [`FactoryMethod`]s, which
 //! `FactoryCollection::applyStateMethod()` reflects and calls.
 //!
-//! Not ported: the factory registry (`Configuration::$factories`,
-//! factories as services).
-//!
 //! Upstream: zenstruck/foundry src/Factory.php
 
 #![expect(
@@ -366,15 +363,27 @@ impl fmt::Debug for Factory {
 const CREATE_HELPERS: [&str; 4] = ["createOne", "createMany", "createRange", "createSequence"];
 
 impl Factory {
-    /// `Factory::new($attributes)`.
+    /// `Factory::new($attributes)`: the factory service of the class when
+    /// Foundry is booted and the class is one, else `definition` (PHP:
+    /// `new static()`).
     ///
     /// # Errors
     ///
-    /// What the definition's `initialize()` throws.
+    /// What booting Foundry, the factory registry or the definition's
+    /// `initialize()` throws.
     pub fn new(
         definition: Arc<dyn FactoryDefinition>,
         attributes: Attributes,
     ) -> Result<Self, Thrown> {
+        let definition = if Configuration::is_booted() {
+            Configuration::instance()?
+                .factories
+                .get(definition.factory_class())?
+                .unwrap_or(definition)
+        } else {
+            definition
+        };
+
         let factory = Self {
             definition,
             attributes: Vec::new(),

@@ -4,9 +4,8 @@
 //! these. [`ZenstruckFoundryBundle`](crate::ZenstruckFoundryBundle)'s
 //! `build()` adds them to the container's classes.
 //!
-//! The services that the ported code does not use (the factory and story
-//! registries, the in-memory repositories) are objects of their class
-//! that hold nothing.
+//! The services that the ported code does not use (the in-memory
+//! registries) are objects of their class that hold nothing.
 //!
 //! Upstream: none
 
@@ -29,6 +28,8 @@ use symfony_http_kernel::services::argument;
 
 pub use self::object::ServiceObject;
 use crate::configuration::Configuration;
+use crate::factory::FactoryDefinition;
+use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
@@ -44,7 +45,6 @@ use crate::story::StoryRegistry;
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
 const STORY_REGISTRY: &str = "Zenstruck\\Foundry\\StoryRegistry";
-const FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\FactoryRegistry";
 const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
 const IN_MEMORY_REPOSITORY_REGISTRY: &str =
     "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
@@ -235,6 +235,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
 fn register_configuration(registry: &mut ClassRegistry) {
     add(registry, Configuration::CLASS, |arguments| {
         let class = Configuration::CLASS;
+        let factories =
+            required::<FactoryRegistry>(arguments, class, 0, "factories", FACTORY_REGISTRY_INTERFACE)?;
         let faker_adapter =
             required::<FakerAdapter>(arguments, class, 1, "fakerAdapter", FakerAdapter::CLASS)?;
         let instantiator = argument(arguments, 2, "instantiator");
@@ -260,6 +262,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
             value => Some(value),
         };
         let configuration = Configuration::new(
+            factories,
             faker_adapter,
             (*instantiator).clone().into(),
             StoryRegistry::new(true),
@@ -338,15 +341,33 @@ fn register_configuration(registry: &mut ClassRegistry) {
             Ok(ServiceObject::value(class, &[], Arc::new(NotUsed)))
         });
     }
-    for class in [FACTORY_REGISTRY, IN_MEMORY_FACTORY_REGISTRY] {
-        add(registry, class, move |_arguments| {
-            Ok(ServiceObject::value(
-                class,
-                &[FACTORY_REGISTRY_INTERFACE],
-                Arc::new(NotUsed),
-            ))
-        });
-    }
+    add(registry, FactoryRegistry::CLASS, |arguments| {
+        let factories = lazy_services(
+            argument(arguments, 0, "factories"),
+            ServiceObject::<dyn FactoryDefinition>::of,
+        );
+        Ok(ServiceObject::value(
+            FactoryRegistry::CLASS,
+            &[FACTORY_REGISTRY_INTERFACE],
+            Arc::new(FactoryRegistry::new(factories)),
+        ))
+    });
+    // `InMemoryFactoryRegistry::get()` is the decorated registry's while
+    // in-memory repositories are not enabled (they are not ported)
+    add(registry, IN_MEMORY_FACTORY_REGISTRY, |arguments| {
+        let decorated = required::<FactoryRegistry>(
+            arguments,
+            IN_MEMORY_FACTORY_REGISTRY,
+            0,
+            "decorated",
+            FACTORY_REGISTRY_INTERFACE,
+        )?;
+        Ok(ServiceObject::value(
+            IN_MEMORY_FACTORY_REGISTRY,
+            &[FACTORY_REGISTRY_INTERFACE],
+            decorated,
+        ))
+    });
 }
 
 fn register_persistence(registry: &mut ClassRegistry) {
