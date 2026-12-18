@@ -303,7 +303,9 @@ impl TransactionalConnection for Connection {
 }
 
 /// `AbstractORMPersistenceStrategy::transactional($callback)` on the
-/// connections of the object managers: one transaction per connection
+/// connections of the object managers.
+///
+/// One transaction per connection
 /// (`spl_object_id()`), committed after the callback; those still open
 /// when something fails are rolled back.
 ///
