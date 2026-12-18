@@ -6,8 +6,8 @@ use std::thread::panicking;
 use foundry::persistence::persistence_manager::PersistenceManager;
 use foundry::persistence::persistence_strategy::PersistenceStrategy;
 use foundry::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
-use php2rust_doctrine_persistence::ManagerRegistry;
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::ManagerRegistry;
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -58,7 +58,10 @@ impl PersistenceStrategy for Strategy {
         callback: &mut dyn FnMut() -> Result<Value, Thrown>,
     ) -> Result<Value, Thrown> {
         *self.calls.lock().unwrap() += 1;
-        self.log.lock().unwrap().push(format!("begin {}", self.name));
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("begin {}", self.name));
         let result = callback()?;
         self.log.lock().unwrap().push(format!("end {}", self.name));
 
@@ -98,7 +101,13 @@ fn it_runs_the_callback_once_inside_the_transaction_of_every_strategy() {
 
     assert_eq!(Value::from("result"), result);
     assert_eq!(
-        vec!["begin mongo", "begin orm", "callback", "end orm", "end mongo"],
+        vec![
+            "begin mongo",
+            "begin orm",
+            "callback",
+            "end orm",
+            "end mongo"
+        ],
         *log.lock().unwrap()
     );
 }

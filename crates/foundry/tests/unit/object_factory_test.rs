@@ -9,17 +9,17 @@ use foundry::lazy_value::force;
 use foundry::object::instantiator::{
     Callable, Instantiator, InstantiatorCallable, Parameter, static_method,
 };
-use php2rust_doctrine_orm::object::construct;
 use php_value::compare::loose_equals;
 use php_value::{Object, PhpArray, Value, php_array};
+use php2rust_doctrine_orm::object::construct;
 use rstest::rstest;
 use symfony_deprecation_contracts::collect;
 
 use crate::fixture::classes::OBJECT1;
 use crate::fixture::factories::{Object1Factory, Object2Factory, SimpleObjectFactory};
 use crate::fixture::{
-    assert_throws, attributes, call, create_one, factories, new, new_with, object, objects,
-    prop, s, text,
+    assert_throws, attributes, call, create_one, factories, new, new_with, object, objects, prop,
+    s, text,
 };
 
 fn prop1(object: &Object) -> String {
@@ -343,7 +343,10 @@ fn object_factories_are_converted() {
 
     let object = create_one::<Object2Factory>(Attributes::default());
 
-    assert_eq!("value1-constructor", prop1(&self::object(&prop(&object, "object"))));
+    assert_eq!(
+        "value1-constructor",
+        prop1(&self::object(&prop(&object, "object")))
+    );
 }
 
 #[test]
@@ -410,7 +413,11 @@ fn sequence_as_callable_which_returns_array() -> Sequence {
 
 /// 'sequence as iterable which returns generator'.
 fn sequence_as_iterable_which_returns_generator() -> Sequence {
-    Sequence::callable(|| Ok(Iterable::Generator(Generator::new((1..=2).map(|i| Ok(foo_bar(i)))))))
+    Sequence::callable(|| {
+        Ok(Iterable::Generator(Generator::new(
+            (1..=2).map(|i| Ok(foo_bar(i))),
+        )))
+    })
 }
 
 /// `[new Object1('foo1', 'bar1'), new Object1('foo2', 'bar2')]`.
@@ -424,9 +431,7 @@ fn foo_bar_objects() -> Value {
 #[rstest]
 #[case::sequence_as_array(sequence_as_array())]
 #[case::sequence_as_callable_which_returns_array(sequence_as_callable_which_returns_array())]
-#[case::sequence_as_iterable_which_returns_generator(
-    sequence_as_iterable_which_returns_generator()
-)]
+#[case::sequence_as_iterable_which_returns_generator(sequence_as_iterable_which_returns_generator())]
 fn can_create_sequence(#[case] sequence: Sequence) {
     let _foundry = factories();
 
@@ -526,8 +531,8 @@ fn create_helpers_called_on_an_instance_keep_the_state() {
     let _foundry = factories();
 
     let ((), _deprecations) = collect(|| {
-        let factory = new::<SimpleObjectFactory>()
-            .with(attributes(php_array!["prop1" => "from-state"]));
+        let factory =
+            new::<SimpleObjectFactory>().with(attributes(php_array!["prop1" => "from-state"]));
 
         assert_eq!(
             s("from-state"),
@@ -549,7 +554,10 @@ fn create_helpers_called_on_an_instance_keep_the_state() {
             vec![s("from-state")],
             column(
                 &factory
-                    .call("createSequence", &[Value::Array(php_array![PhpArray::new()])])
+                    .call(
+                        "createSequence",
+                        &[Value::Array(php_array![PhpArray::new()])]
+                    )
                     .unwrap()
             )
         );
@@ -560,7 +568,8 @@ fn create_helpers_called_on_an_instance_keep_the_state() {
 fn create_helpers_called_on_an_instance_are_deprecated() {
     let _foundry = factories();
 
-    let (_, deprecations) = collect(|| new::<SimpleObjectFactory>().call("createMany", &[Value::Int(1)]));
+    let (_, deprecations) =
+        collect(|| new::<SimpleObjectFactory>().call("createMany", &[Value::Int(1)]));
 
     assert!(deprecations.iter().any(|deprecation| {
         String::from_utf8_lossy(&deprecation.message).contains(
@@ -613,4 +622,3 @@ fn calling_an_undefined_method_on_an_instance_throws() {
         "Call to undefined method Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\SimpleObjectFactory::doesNotExist().",
     );
 }
-

@@ -4,13 +4,13 @@ use std::sync::Once;
 
 use foundry::lazy_value::force;
 use foundry::object::hydrator::{Hydrator, force_set, hydrate_from_snapshot};
+use php_value::{Key, Object, PhpArray, Value, php_array};
 use php2rust_doctrine_orm::collection_object::{ArrayCollectionObject, to_array};
 use php2rust_doctrine_orm::object::{construct, method, register_method};
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::php_reflection::{
     ClassInfo, PropertyInfo, ReflectionProperty, class_info, register_class,
 };
-use php_value::{Key, Object, PhpArray, Value, php_array};
 
 use crate::fixture::classes::OBJECT1;
 use crate::fixture::{call, entity, prop, register, s};
@@ -127,11 +127,13 @@ fn can_hydrate_object() {
 #[test]
 fn can_hydrate_object_array() {
     let object = new_anonymous(78, |class| {
-        register_class(ClassInfo::anonymous(class).property(
-            PropertyInfo::typed("foo", "array", false)
-                .default_value(Value::Array(PhpArray::new()))
-                .doc_comment("/** @var Object1[] */"),
-        ));
+        register_class(
+            ClassInfo::anonymous(class).property(
+                PropertyInfo::typed("foo", "array", false)
+                    .default_value(Value::Array(PhpArray::new()))
+                    .doc_comment("/** @var Object1[] */"),
+            ),
+        );
     });
 
     let value = Value::Array(php_array![object1("foo"), object1("bar")]);
@@ -165,7 +167,10 @@ fn assert_collection(object: &Object, value: &Value) {
             .as_object()
             .is_some_and(|collection| collection.instance_of(ARRAY_COLLECTION))
     );
-    assert_eq!(value, &Value::Array(run_now(to_array(&collection)).unwrap()));
+    assert_eq!(
+        value,
+        &Value::Array(run_now(to_array(&collection)).unwrap())
+    );
 }
 
 #[test]
@@ -279,4 +284,3 @@ fn can_hydrate_from_snapshot_with_own_protected_property() {
 
     assert_eq!(s("original"), call(&object, "getFoo", &[]));
 }
-

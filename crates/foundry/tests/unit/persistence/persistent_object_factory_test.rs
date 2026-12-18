@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use foundry::factory::{Attributes, Factory};
 use foundry::factory_collection::{FactoryCollection, Sequence};
-use php2rust_doctrine_orm::object::construct;
 use php_value::compare::loose_equals;
 use php_value::{PhpArray, Value, php_array};
+use php2rust_doctrine_orm::object::construct;
 use rstest::rstest;
 
 use crate::fixture::classes::GENERIC_ENTITY;
@@ -66,7 +66,11 @@ fn can_use_factory_collection_methods_in_data_providers(#[case] collection: Fact
     let _foundry = factories();
 
     assert!(loose_equals(
-        &Value::Array(php_array![Value::Object(construct(GENERIC_ENTITY, &[s("foo")]).unwrap())]),
-        &Value::Array(PhpArray::list(collection.create(Attributes::default()).unwrap())),
+        &Value::Array(php_array![Value::Object(
+            construct(GENERIC_ENTITY, &[s("foo")]).unwrap()
+        )]),
+        &Value::Array(PhpArray::list(
+            collection.create(Attributes::default()).unwrap()
+        )),
     ));
 }

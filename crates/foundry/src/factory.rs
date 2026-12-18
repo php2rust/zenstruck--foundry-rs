@@ -50,7 +50,8 @@ pub const OBJECT_FACTORY: &str = "Zenstruck\\Foundry\\ObjectFactory";
 /// `Zenstruck\Foundry\ArrayFactory`.
 pub const ARRAY_FACTORY: &str = "Zenstruck\\Foundry\\ArrayFactory";
 /// `Zenstruck\Foundry\Persistence\PersistentObjectFactory`.
-pub const PERSISTENT_OBJECT_FACTORY: &str = "Zenstruck\\Foundry\\Persistence\\PersistentObjectFactory";
+pub const PERSISTENT_OBJECT_FACTORY: &str =
+    "Zenstruck\\Foundry\\Persistence\\PersistentObjectFactory";
 
 /// Which of upstream's factory classes a factory extends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,8 +316,7 @@ pub(crate) fn ordered<T: Clone>(hooks: &Hooks<T>) -> Vec<T> {
 
 /// An inverse relationship callback: wires the new object on the other
 /// side of a relationship.
-pub(crate) type InverseRelationshipCallback =
-    Box<dyn FnOnce(&Object) -> Result<(), Thrown> + Send>;
+pub(crate) type InverseRelationshipCallback = Box<dyn FnOnce(&Object) -> Result<(), Thrown> + Send>;
 
 /// A factory: `Factory`, `ArrayFactory`, `ObjectFactory` or
 /// `PersistentObjectFactory`, as its definition says.
@@ -511,7 +511,11 @@ impl Factory {
                 Some(Value::Int(int)) => Ok(*int),
                 _ => Err(Thrown::new(
                     "TypeError",
-                    format!("{}::{name}(): Argument #{} must be of type int", self.factory_class(), index + 1),
+                    format!(
+                        "{}::{name}(): Argument #{} must be of type int",
+                        self.factory_class(),
+                        index + 1
+                    ),
                     0,
                 )),
             }
@@ -541,7 +545,9 @@ impl Factory {
                         ));
                     }
                 };
-                Ok(list(self.sequence(sequence)?.create(Attributes::default())?))
+                Ok(list(
+                    self.sequence(sequence)?.create(Attributes::default())?,
+                ))
             }
         }
     }
@@ -594,7 +600,9 @@ impl Factory {
     /// The factory an object is.
     #[must_use]
     pub fn of_object(object: &Object) -> Option<&Self> {
-        object.downcast_ref::<FactoryObject>().map(|object| &object.0)
+        object
+            .downcast_ref::<FactoryObject>()
+            .map(|object| &object.0)
     }
 
     /// `new ReflectionMethod($factory, $name)`: the method of the subclass
@@ -830,7 +838,9 @@ impl Factory {
         collection: FactoryCollection,
     ) -> Result<PhpArray, Thrown> {
         match self.kind() {
-            FactoryKind::PersistentObject => self.persistent_normalize_collection(field, collection),
+            FactoryKind::PersistentObject => {
+                self.persistent_normalize_collection(field, collection)
+            }
             _ => self.factory_normalize_collection(field, &collection),
         }
     }

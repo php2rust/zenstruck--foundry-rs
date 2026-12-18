@@ -86,9 +86,9 @@ impl Factory {
     /// What `PersistentObjectFactory::repository()` throws before it makes
     /// the repository, which is not ported.
     fn repository_error() -> Thrown {
-        match Configuration::instance().and_then(|configuration| {
-            configuration.assert_persistence_enabled()
-        }) {
+        match Configuration::instance()
+            .and_then(|configuration| configuration.assert_persistence_enabled())
+        {
             Err(e) => e,
             Ok(()) => not_ported("PersistentObjectFactory::repository()"),
         }
@@ -116,7 +116,10 @@ impl Factory {
         let factory = self.with_doctrine_events_scope(owned_scope.clone());
 
         if let Some(scope) = &factory.doctrine_events_scope {
-            scope.disable(self.class(), self.disabled_doctrine_event_classes.as_deref())?;
+            scope.disable(
+                self.class(),
+                self.disabled_doctrine_event_classes.as_deref(),
+            )?;
         }
 
         let result = factory.do_create(attributes);
@@ -204,13 +207,11 @@ impl Factory {
     ///
     /// What booting Foundry throws (but `FoundryNotBooted`).
     pub fn persist_mode(&self) -> Result<PersistMode, Thrown> {
-        Ok(
-            if is_persistence_enabled()? && !is_in_memory_enabled()? {
-                self.persist
-            } else {
-                PersistMode::WithoutPersisting
-            },
-        )
+        Ok(if is_persistence_enabled()? && !is_in_memory_enabled()? {
+            self.persist
+        } else {
+            PersistMode::WithoutPersisting
+        })
     }
 
     /// `isPersisting()`.

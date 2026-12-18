@@ -5,9 +5,9 @@ use std::sync::{Arc, Once};
 use foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind, FactoryMethod};
 use foundry::factory_collection::StateAttributes;
 use foundry::object::instantiator::Parameter;
+use php_value::{PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
-use php_value::{PhpArray, Thrown, Value, php_array};
 use rstest::rstest;
 
 use crate::fixture::{assert_throws, factories, new, object, prop};
@@ -91,7 +91,10 @@ impl FactoryDefinition for SomeFactory {
     }
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "applyStateMethod()'s optional argument")]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "applyStateMethod()'s optional argument"
+)]
 fn attributes(
     attributes: impl Fn(i64) -> Result<PhpArray, Thrown> + Send + Sync + 'static,
 ) -> Option<StateAttributes> {

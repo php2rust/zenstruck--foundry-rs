@@ -7,15 +7,13 @@ use foundry::factory::Attributes;
 use foundry::functions::{factory, faker};
 use foundry::object::instantiator::InstantiatorCallable;
 use foundry::test::unit_test_config::UnitTestConfig;
+use php_value::{Value, php_array};
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
-use php_value::{Value, php_array};
 
 use crate::fixture::classes::{CATEGORY, GENERIC_ENTITY, OBJECT1};
 use crate::fixture::factories::{CategoryFactory, ContactFactory, EmptyConstructorFactory};
-use crate::fixture::{
-    Booted, attributes, call, create_one, factories, new, object, prop, s, text,
-};
+use crate::fixture::{Booted, attributes, call, create_one, factories, new, object, prop, s, text};
 
 /// `tearDown()`: neutralizes the custom configuration of a test.
 struct TearDown;
@@ -62,7 +60,9 @@ fn can_use_arrays_for_attribute_values() {
 
     let created = factory(ANONYMOUS, Attributes::default())
         .unwrap()
-        .create_object(attributes(php_array!["value" => php_array!["foo" => "bar"]]))
+        .create_object(attributes(
+            php_array!["value" => php_array!["foo" => "bar"]],
+        ))
         .unwrap();
 
     assert_eq!(
@@ -89,8 +89,14 @@ fn can_register_default_instantiator() {
         .create_object(Attributes::default())
         .unwrap();
 
-    assert_eq!("different prop1-constructor", text(&call(&object, "getProp1", &[])));
-    assert_eq!("different prop2-constructor", text(&call(&object, "getProp2", &[])));
+    assert_eq!(
+        "different prop1-constructor",
+        text(&call(&object, "getProp1", &[]))
+    );
+    assert_eq!(
+        "different prop2-constructor",
+        text(&call(&object, "getProp2", &[]))
+    );
 }
 
 #[test]

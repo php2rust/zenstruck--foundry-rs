@@ -14,8 +14,8 @@ use std::sync::{Arc, Once};
 use foundry::configuration::Configuration;
 use foundry::factory::{Attributes, Factory, FactoryDefinition};
 use foundry::test::factories::{boot_foundry_for_unit_test, shutdown_foundry};
-use php2rust_doctrine_orm::object::{Call, EntityObject, invoke};
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_orm::object::{Call, EntityObject, invoke};
 
 /// Declares the fixture classes, once per process (PHP's autoloader).
 pub fn register() {
@@ -81,7 +81,9 @@ pub fn prop(object: &Object, property: &str) -> Value {
 
 /// The entity object of the class registry an object is.
 pub fn entity(object: &Object) -> &EntityObject {
-    object.downcast_ref::<EntityObject>().expect("an entity object")
+    object
+        .downcast_ref::<EntityObject>()
+        .expect("an entity object")
 }
 
 /// A string value.

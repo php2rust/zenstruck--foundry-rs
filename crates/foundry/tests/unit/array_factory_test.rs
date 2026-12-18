@@ -45,7 +45,9 @@ fn can_create_with_overrides() {
             .with(Attributes::callable(|_| {
                 Ok(php_array!["foo" => LazyValue::new(Arc::new(|| Ok(Value::from("baz"))))])
             }))
-            .create(Attributes::Array(php_array!["default2" => "override value 2"]))
+            .create(Attributes::Array(
+                php_array!["default2" => "override value 2"]
+            ))
             .unwrap()
     );
 }
@@ -67,8 +69,8 @@ fn can_create_many() {
             "default2" => "default value 2",
             "fake" => "value",
         ]),
-        Factory::create_many(Arc::new(ArrayFactory::default()), 1, Attributes::default())
-            .unwrap()[0]
+        Factory::create_many(Arc::new(ArrayFactory::default()), 1, Attributes::default()).unwrap()
+            [0]
     );
 }
 
@@ -76,9 +78,13 @@ fn can_create_many() {
 fn can_create_range() {
     let _foundry = factories();
 
-    let range =
-        Factory::create_range(Arc::new(ArrayFactory::default()), 2, 4, Attributes::default())
-            .unwrap();
+    let range = Factory::create_range(
+        Arc::new(ArrayFactory::default()),
+        2,
+        4,
+        Attributes::default(),
+    )
+    .unwrap();
 
     assert!(range.len() >= 2);
     assert!(range.len() <= 4);
@@ -98,6 +104,12 @@ fn can_create_sequence() {
     .unwrap();
 
     assert_eq!(2, sequence.len());
-    assert_eq!(Some(&Value::from("bar")), array(&sequence[0]).get(&"foo".into()));
-    assert_eq!(Some(&Value::from("baz")), array(&sequence[1]).get(&"foo".into()));
+    assert_eq!(
+        Some(&Value::from("bar")),
+        array(&sequence[0]).get(&"foo".into())
+    );
+    assert_eq!(
+        Some(&Value::from("baz")),
+        array(&sequence[1]).get(&"foo".into())
+    );
 }

@@ -16,17 +16,17 @@ use std::sync::{Arc, LazyLock};
 
 use foundry::ZenstruckFoundryBundle;
 use foundry::services::container_error;
+use php_value::{PhpArray, Value, php_array};
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
-use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
-use symfony_config::{Error as ConfigError, FileLocator};
 use symfony_config::composer::set_installed_versions;
 use symfony_config::definition::builder::TreeBuilder;
 use symfony_config::definition::exception::Class;
 use symfony_config::definition::{
     ConfigurableInterface, DefinitionConfigurator, DefinitionFileLoader, Processor,
 };
+use symfony_config::{Error as ConfigError, FileLocator};
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::kernel::BundleInterface;
 use symfony_dependency_injection::recorded_classes::registry;
@@ -60,8 +60,7 @@ static CLASSES: LazyLock<Arc<ClassRegistry>> = LazyLock::new(|| {
 const ORM_RESETTER: &str = "Zenstruck\\Foundry\\ORM\\ResetDatabase\\OrmResetter";
 
 /// `AutoDatabaseResetter::class`.
-const AUTO_DATABASE_RESETTER: &str =
-    "Zenstruck\\Foundry\\ORM\\ResetDatabase\\AutoDatabaseResetter";
+const AUTO_DATABASE_RESETTER: &str = "Zenstruck\\Foundry\\ORM\\ResetDatabase\\AutoDatabaseResetter";
 
 /// `Instantiator::class`.
 const INSTANTIATOR: &str = "Zenstruck\\Foundry\\Object\\Instantiator";
@@ -107,10 +106,14 @@ fn build_configuration(config: &[PhpArray]) -> Result<PhpArray, ConfigError> {
     let tree_builder = TreeBuilder::new("zenstruck_foundry")?;
     let definition_loader =
         DefinitionFileLoader::new(tree_builder.clone(), Arc::new(FileLocator::default()), None);
-    let configurator = DefinitionConfigurator::new(tree_builder.clone(), definition_loader, b"", b"");
+    let configurator =
+        DefinitionConfigurator::new(tree_builder.clone(), definition_loader, b"", b"");
     ZenstruckFoundryBundle.configure(&configurator)?;
 
-    Processor::new().process(&tree_builder.build_tree()?, &PhpArray::list(config.iter().cloned().map(Value::Array)))
+    Processor::new().process(
+        &tree_builder.build_tree()?,
+        &PhpArray::list(config.iter().cloned().map(Value::Array)),
+    )
 }
 
 /// The factory `[Instantiator::class, $method]`.
@@ -125,17 +128,31 @@ fn faker_seed_default_value() {
     load_extension(&[], &mut container).unwrap();
 
     assert!(container.has_parameter("zenstruck_foundry.faker.seed"));
-    assert_eq!(Value::Null, container.get_parameter("zenstruck_foundry.faker.seed").unwrap());
+    assert_eq!(
+        Value::Null,
+        container
+            .get_parameter("zenstruck_foundry.faker.seed")
+            .unwrap()
+    );
 }
 
 #[test]
 fn faker_seed_value_overridden() {
     let mut container = set_up();
 
-    load_extension(&[php_array!["faker" => php_array!["seed" => 1234]]], &mut container).unwrap();
+    load_extension(
+        &[php_array!["faker" => php_array!["seed" => 1234]]],
+        &mut container,
+    )
+    .unwrap();
 
     assert!(container.has_parameter("zenstruck_foundry.faker.seed"));
-    assert_eq!(Value::Int(1234), container.get_parameter("zenstruck_foundry.faker.seed").unwrap());
+    assert_eq!(
+        Value::Int(1234),
+        container
+            .get_parameter("zenstruck_foundry.faker.seed")
+            .unwrap()
+    );
 }
 
 #[test]
@@ -151,13 +168,18 @@ fn container_has_default_faker_service_definition() {
 fn default_faker_service_can_receive_a_locale_via_configuration() {
     let mut container = set_up();
 
-    load_extension(&[php_array!["faker" => php_array!["locale" => "en_US"]]], &mut container)
-        .unwrap();
+    load_extension(
+        &[php_array!["faker" => php_array!["locale" => "en_US"]]],
+        &mut container,
+    )
+    .unwrap();
 
     assert!(container.has_parameter("zenstruck_foundry.faker.seed"));
     assert!(container.has_definition(".zenstruck_foundry.faker"));
 
-    let definition = container.get_definition(".zenstruck_foundry.faker").unwrap();
+    let definition = container
+        .get_definition(".zenstruck_foundry.faker")
+        .unwrap();
 
     assert_eq!(Value::from("en_US"), definition.argument(0).unwrap());
 }
@@ -166,7 +188,10 @@ fn default_faker_service_can_receive_a_locale_via_configuration() {
 fn faker_service_can_be_overridden_with_configuration() {
     let mut container = set_up();
     container
-        .set_definition(EXTENDED_GENERATOR, Definition::new(Some(EXTENDED_GENERATOR), PhpArray::new()))
+        .set_definition(
+            EXTENDED_GENERATOR,
+            Definition::new(Some(EXTENDED_GENERATOR), PhpArray::new()),
+        )
         .unwrap();
 
     load_extension(
@@ -180,7 +205,10 @@ fn faker_service_can_be_overridden_with_configuration() {
         .get(".zenstruck_foundry.faker", InvalidBehavior::Exception)
         .unwrap()
         .expect("the service");
-    assert_eq!(EXTENDED_GENERATOR, service.as_object().expect("an object").class());
+    assert_eq!(
+        EXTENDED_GENERATOR,
+        service.as_object().expect("an object").class()
+    );
     assert!(container.has_parameter("zenstruck_foundry.faker.seed"));
 }
 
@@ -191,8 +219,13 @@ fn container_has_default_instanciator() {
     load_extension(&[], &mut container).unwrap();
 
     assert!(container.has_definition(".zenstruck_foundry.instantiator"));
-    let definition = container.get_definition(".zenstruck_foundry.instantiator").unwrap();
-    assert_eq!(instantiator_factory("withConstructor"), definition.factory());
+    let definition = container
+        .get_definition(".zenstruck_foundry.instantiator")
+        .unwrap();
+    assert_eq!(
+        instantiator_factory("withConstructor"),
+        definition.factory()
+    );
     assert!(definition.method_calls().is_empty());
 }
 
@@ -200,7 +233,10 @@ fn container_has_default_instanciator() {
 fn service_can_be_overridden_with_configuration() {
     let mut container = set_up();
     container
-        .set_definition(EXTENDED_GENERATOR, Definition::new(Some(EXTENDED_GENERATOR), PhpArray::new()))
+        .set_definition(
+            EXTENDED_GENERATOR,
+            Definition::new(Some(EXTENDED_GENERATOR), PhpArray::new()),
+        )
         .unwrap();
 
     load_extension(
@@ -211,10 +247,16 @@ fn service_can_be_overridden_with_configuration() {
 
     assert!(container.has_alias(".zenstruck_foundry.instantiator"));
     let service = container
-        .get(".zenstruck_foundry.instantiator", InvalidBehavior::Exception)
+        .get(
+            ".zenstruck_foundry.instantiator",
+            InvalidBehavior::Exception,
+        )
         .unwrap()
         .expect("the service");
-    assert_eq!(EXTENDED_GENERATOR, service.as_object().expect("an object").class());
+    assert_eq!(
+        EXTENDED_GENERATOR,
+        service.as_object().expect("an object").class()
+    );
 }
 
 #[test]
@@ -228,8 +270,13 @@ fn create_instantiator_without_constructor_configuration() {
     .unwrap();
 
     assert!(container.has_definition(".zenstruck_foundry.instantiator"));
-    let definition = container.get_definition(".zenstruck_foundry.instantiator").unwrap();
-    assert_eq!(instantiator_factory("withoutConstructor"), definition.factory());
+    let definition = container
+        .get_definition(".zenstruck_foundry.instantiator")
+        .unwrap();
+    assert_eq!(
+        instantiator_factory("withoutConstructor"),
+        definition.factory()
+    );
     assert_eq!(PhpArray::new(), definition.method_calls());
 }
 
@@ -246,8 +293,13 @@ fn create_instantiator_without_constructor_and_with_extra_configuration() {
     .unwrap();
 
     assert!(container.has_definition(".zenstruck_foundry.instantiator"));
-    let definition = container.get_definition(".zenstruck_foundry.instantiator").unwrap();
-    assert_eq!(instantiator_factory("withoutConstructor"), definition.factory());
+    let definition = container
+        .get_definition(".zenstruck_foundry.instantiator")
+        .unwrap();
+    assert_eq!(
+        instantiator_factory("withoutConstructor"),
+        definition.factory()
+    );
     assert_eq!(
         php_array![php_array!["allowExtra", PhpArray::new(), true]],
         definition.method_calls()
@@ -272,8 +324,13 @@ fn create_instantiator_without_constructor_and_with_extra_and_with_forced_proper
     .unwrap();
 
     assert!(container.has_definition(".zenstruck_foundry.instantiator"));
-    let definition = container.get_definition(".zenstruck_foundry.instantiator").unwrap();
-    assert_eq!(instantiator_factory("withoutConstructor"), definition.factory());
+    let definition = container
+        .get_definition(".zenstruck_foundry.instantiator")
+        .unwrap();
+    assert_eq!(
+        instantiator_factory("withoutConstructor"),
+        definition.factory()
+    );
     assert_eq!(
         php_array![
             php_array!["allowExtra", PhpArray::new(), true],
@@ -334,7 +391,10 @@ fn auto_reset_mode_uses_the_migrations_dependency_factory_if_available() {
 
     assert_eq!(Some(AUTO_DATABASE_RESETTER.to_owned()), definition.class());
     let reference = Reference::from_value(&dependency_factory).expect("a Reference");
-    assert_eq!("doctrine.migrations.dependency_factory", reference.to_string());
+    assert_eq!(
+        "doctrine.migrations.dependency_factory",
+        reference.to_string()
+    );
     assert_eq!(InvalidBehavior::Null, reference.invalid_behavior());
 }
 

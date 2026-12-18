@@ -257,9 +257,11 @@ fn accessible_property(object: &Object, name: &str) -> Result<ReflectionProperty
 fn is_doctrine_collection(class: &str, property: &str) -> bool {
     property_locator::find(class, property)
         .and_then(|property| {
-            property
-                .get_type()
-                .map(|ty| ty.get_name().split(['|', '&']).any(|name| name == COLLECTION))
+            property.get_type().map(|ty| {
+                ty.get_name()
+                    .split(['|', '&'])
+                    .any(|name| name == COLLECTION)
+            })
         })
         .unwrap_or(false)
 }

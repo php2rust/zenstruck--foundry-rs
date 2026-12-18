@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
+use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rust_doctrine_orm::object::{
     Call, EntityObject, construct, invoke, method, register_method,
@@ -16,7 +17,6 @@ use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::php_reflection::{
     ClassInfo, MethodInfo, PropertyInfo, register_class,
 };
-use php_value::{Object, PhpArray, Thrown, Value};
 
 use super::{entity, prop, s, text};
 
@@ -45,8 +45,7 @@ pub const ENTITY_FOR_DOCTRINE_EVENTS: &str =
 pub const INTERFACE_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\Entity";
 /// `...\RelationshipOnInterface\EntityInterface`.
-pub const ENTITY_INTERFACE: &str =
-    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\EntityInterface";
+pub const ENTITY_INTERFACE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\EntityInterface";
 /// `...\RelationshipOnInterface\OtherEntity`.
 pub const OTHER_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\OtherEntity";
@@ -152,11 +151,21 @@ fn register_object1() {
             Parameter::optional("prop2", s("default")),
         ],
         |this, arguments| {
-            set(this, "prop1", s(&format!("{}-constructor", text(&argument(arguments, 0, "")))));
+            set(
+                this,
+                "prop1",
+                s(&format!(
+                    "{}-constructor",
+                    text(&argument(arguments, 0, ""))
+                )),
+            );
             set(
                 this,
                 "prop2",
-                s(&format!("{}-constructor", text(&argument(arguments, 1, "default")))),
+                s(&format!(
+                    "{}-constructor",
+                    text(&argument(arguments, 1, "default"))
+                )),
             );
             Ok(())
         },
@@ -173,7 +182,10 @@ fn register_object1() {
                 OBJECT1,
                 &[
                     s(&format!("{}-named", text(&argument(arguments, 0, "")))),
-                    s(&format!("{}-named", text(&argument(arguments, 1, "default")))),
+                    s(&format!(
+                        "{}-named",
+                        text(&argument(arguments, 1, "default"))
+                    )),
                 ],
             )
             .map(Value::Object)
@@ -185,7 +197,11 @@ fn register_object1() {
             OBJECT1,
             &format!("setProp{n}"),
             method(move |this, call| {
-                set(this, property, s(&format!("{}-setter", text(&call.argument(0)))));
+                set(
+                    this,
+                    property,
+                    s(&format!("{}-setter", text(&call.argument(0)))),
+                );
                 Ok(Value::Null)
             }),
         );
@@ -198,10 +214,18 @@ fn register_object2() {
             .property(PropertyInfo::typed("object", OBJECT1, false))
             .method(MethodInfo::new("__construct").required_parameters(1)),
     );
-    constructor(OBJECT2, vec![Parameter::required("object")], |this, arguments| {
-        set(this, "object", arguments.first().cloned().unwrap_or_default());
-        Ok(())
-    });
+    constructor(
+        OBJECT2,
+        vec![Parameter::required("object")],
+        |this, arguments| {
+            set(
+                this,
+                "object",
+                arguments.first().cloned().unwrap_or_default(),
+            );
+            Ok(())
+        },
+    );
 }
 
 fn register_simple_object() {
@@ -218,7 +242,11 @@ fn register_simple_object() {
             Parameter::optional("prop2", Value::Null),
         ],
         |this, arguments| {
-            set(this, "prop1", arguments.first().cloned().unwrap_or_default());
+            set(
+                this,
+                "prop1",
+                arguments.first().cloned().unwrap_or_default(),
+            );
             set(this, "prop2", arguments.get(1).cloned().unwrap_or_default());
             Ok(())
         },
@@ -233,7 +261,9 @@ fn register_models() {
     register_class(
         entity_class(GENERIC_MODEL)
             .property(PropertyInfo::typed("id", "int", true).default_value(Value::Null))
-            .property(PropertyInfo::typed("dateMutable", "DateTime", true).default_value(Value::Null))
+            .property(
+                PropertyInfo::typed("dateMutable", "DateTime", true).default_value(Value::Null),
+            )
             .property(PropertyInfo::typed("bool", "bool", true).default_value(Value::Null))
             .property(PropertyInfo::typed("float", "float", true).default_value(Value::Null))
             .property(
@@ -253,10 +283,18 @@ fn register_models() {
             )
             .method(MethodInfo::new("__construct").required_parameters(1)),
     );
-    constructor(GENERIC_MODEL, vec![Parameter::required("prop1")], |this, arguments| {
-        set(this, "prop1", arguments.first().cloned().unwrap_or_default());
-        Ok(())
-    });
+    constructor(
+        GENERIC_MODEL,
+        vec![Parameter::required("prop1")],
+        |this, arguments| {
+            set(
+                this,
+                "prop1",
+                arguments.first().cloned().unwrap_or_default(),
+            );
+            Ok(())
+        },
+    );
     getter(GENERIC_MODEL, "getProp1", "prop1");
     setter(GENERIC_MODEL, "setProp1", "prop1", false);
     getter(GENERIC_MODEL, "getPropInteger", "propInteger");
@@ -297,7 +335,11 @@ fn register_contact() {
         vec![Parameter::required("name"), Parameter::required("address")],
         |this, arguments| {
             set(this, "name", arguments.first().cloned().unwrap_or_default());
-            set(this, "address", arguments.get(1).cloned().unwrap_or_default());
+            set(
+                this,
+                "address",
+                arguments.get(1).cloned().unwrap_or_default(),
+            );
             set(this, "tags", array_collection());
             set(this, "secondaryTags", array_collection());
             Ok(())
@@ -327,10 +369,14 @@ fn register_address() {
             .property(PropertyInfo::typed("city", "string", false).private())
             .method(MethodInfo::new("__construct").required_parameters(1)),
     );
-    constructor(ADDRESS, vec![Parameter::required("city")], |this, arguments| {
-        set(this, "city", arguments.first().cloned().unwrap_or_default());
-        Ok(())
-    });
+    constructor(
+        ADDRESS,
+        vec![Parameter::required("city")],
+        |this, arguments| {
+            set(this, "city", arguments.first().cloned().unwrap_or_default());
+            Ok(())
+        },
+    );
     getter(ADDRESS, "getContact", "contact");
     setter(ADDRESS, "setContact", "contact", false);
     getter(ADDRESS, "getCity", "city");
@@ -363,7 +409,10 @@ fn remover(class: &str, name: &str, property: &'static str) {
         class,
         name,
         method(move |this, call| {
-            run_now(collection::remove_element(&prop(this, property), &call.argument(0)))?;
+            run_now(collection::remove_element(
+                &prop(this, property),
+                &call.argument(0),
+            ))?;
             Ok(Value::Object(this.clone()))
         }),
     );
@@ -378,12 +427,16 @@ fn register_category() {
             .property(PropertyInfo::typed("name", "string", false).private())
             .method(MethodInfo::new("__construct").required_parameters(1)),
     );
-    constructor(CATEGORY, vec![Parameter::required("name")], |this, arguments| {
-        set(this, "name", arguments.first().cloned().unwrap_or_default());
-        set(this, "contacts", array_collection());
-        set(this, "secondaryContacts", array_collection());
-        Ok(())
-    });
+    constructor(
+        CATEGORY,
+        vec![Parameter::required("name")],
+        |this, arguments| {
+            set(this, "name", arguments.first().cloned().unwrap_or_default());
+            set(this, "contacts", array_collection());
+            set(this, "secondaryContacts", array_collection());
+            Ok(())
+        },
+    );
     getter(CATEGORY, "getName", "name");
     setter(CATEGORY, "setName", "name", true);
     getter(CATEGORY, "getContacts", "contacts");
@@ -412,10 +465,18 @@ fn register_relationship_on_interface() {
             .property(PropertyInfo::typed("entity", ENTITY_INTERFACE, false))
             .method(MethodInfo::new("__construct").required_parameters(1)),
     );
-    constructor(OTHER_ENTITY, vec![Parameter::required("entity")], |this, arguments| {
-        set(this, "entity", arguments.first().cloned().unwrap_or_default());
-        Ok(())
-    });
+    constructor(
+        OTHER_ENTITY,
+        vec![Parameter::required("entity")],
+        |this, arguments| {
+            set(
+                this,
+                "entity",
+                arguments.first().cloned().unwrap_or_default(),
+            );
+            Ok(())
+        },
+    );
 }
 
 fn register_entity_for_doctrine_events() {

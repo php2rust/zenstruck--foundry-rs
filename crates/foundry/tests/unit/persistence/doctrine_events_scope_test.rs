@@ -41,7 +41,9 @@ impl DisableDoctrineEvents for Stub {
             state.disable_calls.len() - 1
         };
         let shared = Arc::clone(&self.0);
-        Ok(Box::new(move || shared.lock().unwrap().restorations.push(index)))
+        Ok(Box::new(move || {
+            shared.lock().unwrap().restorations.push(index)
+        }))
     }
 }
 
@@ -72,7 +74,10 @@ impl DisableDoctrineEvents for FailingOnce {
 /// `setUp()` and `createScope()`.
 fn create_scope() -> (DoctrineEventsScope, Arc<Mutex<State>>) {
     let state = Arc::new(Mutex::new(State::default()));
-    (DoctrineEventsScope::new(Arc::new(Stub(Arc::clone(&state)))), state)
+    (
+        DoctrineEventsScope::new(Arc::new(Stub(Arc::clone(&state)))),
+        state,
+    )
 }
 
 fn classes(classes: &[&str]) -> Vec<String> {
@@ -111,9 +116,14 @@ fn it_does_nothing_when_no_factory_requests_disabling() {
 fn it_disables_immediately_and_restores_only_on_close() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
 
-    assert_eq!(vec![call(SOME_ENTITY, &[SOME_LISTENER])], state.lock().unwrap().disable_calls);
+    assert_eq!(
+        vec![call(SOME_ENTITY, &[SOME_LISTENER])],
+        state.lock().unwrap().disable_calls
+    );
     assert_eq!(Vec::<usize>::new(), state.lock().unwrap().restorations);
 
     scope.close();
@@ -125,8 +135,12 @@ fn it_disables_immediately_and_restores_only_on_close() {
 fn it_accumulates_classes_across_registrations() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
-    scope.disable(OTHER_ENTITY, Some(&classes(&[OTHER_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
+    scope
+        .disable(OTHER_ENTITY, Some(&classes(&[OTHER_LISTENER])))
+        .unwrap();
     scope.disable(SOME_ENTITY, None).unwrap();
 
     assert_eq!(
@@ -143,7 +157,9 @@ fn it_accumulates_classes_across_registrations() {
 fn it_restores_in_reverse_order() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
     scope.disable(OTHER_ENTITY, None).unwrap();
     scope.close();
 
@@ -154,8 +170,12 @@ fn it_restores_in_reverse_order() {
 fn it_deduplicates_identical_registrations() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
     scope.disable(SOME_ENTITY, None).unwrap();
     scope.close();
 
@@ -168,10 +188,16 @@ fn it_ignores_class_order_when_deduplicating() {
     let (scope, state) = create_scope();
 
     scope
-        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER, OTHER_LISTENER])))
+        .disable(
+            SOME_ENTITY,
+            Some(&classes(&[SOME_LISTENER, OTHER_LISTENER])),
+        )
         .unwrap();
     scope
-        .disable(SOME_ENTITY, Some(&classes(&[OTHER_LISTENER, SOME_LISTENER])))
+        .disable(
+            SOME_ENTITY,
+            Some(&classes(&[OTHER_LISTENER, SOME_LISTENER])),
+        )
         .unwrap();
 
     assert_eq!(1, state.lock().unwrap().disable_calls.len());
@@ -181,7 +207,9 @@ fn it_ignores_class_order_when_deduplicating() {
 fn an_empty_list_means_all_and_absorbs_specific_classes() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
     scope.disable(OTHER_ENTITY, Some(&[])).unwrap();
 
     assert_eq!(
@@ -194,7 +222,9 @@ fn an_empty_list_means_all_and_absorbs_specific_classes() {
 fn it_closes_only_once() {
     let (scope, state) = create_scope();
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
     scope.close();
     scope.close();
 
@@ -211,7 +241,9 @@ fn a_failed_registration_can_be_retried() {
         .expect_err("exception was not thrown");
     assert_eq!("RuntimeException", e.class);
 
-    scope.disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER]))).unwrap();
+    scope
+        .disable(SOME_ENTITY, Some(&classes(&[SOME_LISTENER])))
+        .unwrap();
 
     assert_eq!(2, state.lock().unwrap().attempts);
     assert_eq!(1, state.lock().unwrap().disable_calls.len());

@@ -33,13 +33,13 @@ use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
-use crate::story::StoryRegistry;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
 use crate::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
+use crate::story::StoryRegistry;
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";

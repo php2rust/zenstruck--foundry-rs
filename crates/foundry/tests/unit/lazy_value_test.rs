@@ -13,7 +13,10 @@ use crate::fixture::{factories, new};
 
 /// `$value()`.
 fn invoke(value: &Value) -> Value {
-    LazyValue::of(value).expect("a lazy value").invoke().unwrap()
+    LazyValue::of(value)
+        .expect("a lazy value")
+        .invoke()
+        .unwrap()
 }
 
 fn std_class() -> Value {
@@ -59,10 +62,7 @@ fn can_handle_array_with_lazy_values() {
     let value = LazyValue::new(Arc::new(|| {
         let foo = || LazyValue::new(Arc::new(|| Ok(Value::from("foo"))));
         let mut array = php_array![5, foo(), 6];
-        array.insert(
-            "foo",
-            Value::Array(php_array!["bar" => 7, "baz" => foo()]),
-        );
+        array.insert("foo", Value::Array(php_array!["bar" => 7, "baz" => foo()]));
         array.insert(3, Value::Array(php_array![8, foo()]));
         Ok(Value::Array(array))
     }));
@@ -81,7 +81,11 @@ fn factory_memoize_returns_the_same_object() {
 
     let object = invoke(&value);
 
-    assert!(object.as_object().is_some_and(|object| object.instance_of(SIMPLE_OBJECT)));
+    assert!(
+        object
+            .as_object()
+            .is_some_and(|object| object.instance_of(SIMPLE_OBJECT))
+    );
     assert_eq!(object, invoke(&value));
 }
 
@@ -97,11 +101,11 @@ fn factory_collection_memoize_returns_the_same_objects() {
         panic!("an array");
     };
     assert_eq!(2, array.len());
-    assert!(
-        array
-            .values()
-            .all(|object| object.as_object().is_some_and(|object| object.instance_of(SIMPLE_OBJECT)))
-    );
+    assert!(array.values().all(|object| {
+        object
+            .as_object()
+            .is_some_and(|object| object.instance_of(SIMPLE_OBJECT))
+    }));
     assert_eq!(objects, invoke(&value));
 }
 
@@ -118,7 +122,8 @@ fn memoizing_a_factory_creates_a_new_object_on_each_use_and_is_deprecated() {
     assert!(
         deprecations
             .iter()
-            .any(|deprecation| String::from_utf8_lossy(&deprecation.message).contains("Passing a factory to memoize() is deprecated")),
+            .any(|deprecation| String::from_utf8_lossy(&deprecation.message)
+                .contains("Passing a factory to memoize() is deprecated")),
         "{deprecations:?}"
     );
 }

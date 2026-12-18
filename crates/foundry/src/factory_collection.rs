@@ -116,7 +116,9 @@ impl Sequence {
     }
 
     /// A callable sequence.
-    pub fn callable(callable: impl Fn() -> Result<Iterable, Thrown> + Send + Sync + 'static) -> Self {
+    pub fn callable(
+        callable: impl Fn() -> Result<Iterable, Thrown> + Send + Sync + 'static,
+    ) -> Self {
         Self::Callable(Arc::new(callable))
     }
 
@@ -144,8 +146,7 @@ impl Item {
         if let Some(factory) = Factory::of(value) {
             return Ok(Self::Factory(Box::new(factory.clone())));
         }
-        Attributes::from_value(value, &format!("{FACTORY}::with"))
-            .map(Self::Attributes)
+        Attributes::from_value(value, &format!("{FACTORY}::with")).map(Self::Attributes)
     }
 }
 
@@ -265,14 +266,20 @@ impl FactoryCollection {
             ));
         }
 
-        let factories: Vec<Factory> = factories.values().filter_map(Factory::of).cloned().collect();
+        let factories: Vec<Factory> = factories
+            .values()
+            .filter_map(Factory::of)
+            .cloned()
+            .collect();
         let first = factories[0].clone();
         Self::new(
             first,
-            Arc::new(move || Ok(factories
-                .iter()
-                .map(|factory| Item::Factory(Box::new(factory.clone())))
-                .collect())),
+            Arc::new(move || {
+                Ok(factories
+                    .iter()
+                    .map(|factory| Item::Factory(Box::new(factory.clone())))
+                    .collect())
+            }),
         )
     }
 
@@ -464,7 +471,9 @@ impl FactoryCollection {
             Arc::new(move || {
                 factories
                     .iter()
-                    .map(|factory| callback(factory).map(|factory| Item::Factory(Box::new(factory))))
+                    .map(|factory| {
+                        callback(factory).map(|factory| Item::Factory(Box::new(factory)))
+                    })
                     .collect()
             }),
         )
@@ -538,8 +547,13 @@ impl FactoryCollection {
                     .iter()
                     .zip(1_i64..)
                     .map(|(factory, index)| {
-                        apply_state(factory, &reflection_method, &state_method_name, &attributes(index)?)
-                            .map(|factory| Item::Factory(Box::new(factory)))
+                        apply_state(
+                            factory,
+                            &reflection_method,
+                            &state_method_name,
+                            &attributes(index)?,
+                        )
+                        .map(|factory| Item::Factory(Box::new(factory)))
                     })
                     .collect()
             }),
@@ -576,7 +590,12 @@ fn apply_state(
         let extra_parameters: Vec<String> = parameters
             .keys()
             .map(|key| String::from_utf8_lossy(&key.bytes()).into_owned())
-            .filter(|key| !method.parameters.iter().any(|parameter| parameter.name == *key))
+            .filter(|key| {
+                !method
+                    .parameters
+                    .iter()
+                    .any(|parameter| parameter.name == *key)
+            })
             .collect();
         if !extra_parameters.is_empty() {
             return Err(invalid(format!(
@@ -661,4 +680,3 @@ impl PhpObject for FactoryCollectionObject {
             .any(|known| known.eq_ignore_ascii_case(class.trim_start_matches('\\')))
     }
 }
-

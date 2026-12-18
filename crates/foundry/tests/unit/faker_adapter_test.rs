@@ -122,9 +122,17 @@ fn each_test_derives_its_own_reproducible_seed_from_the_run_seed() {
     let first = word_for("App\\FooTest::first");
     let second = word_for("App\\FooTest::second");
 
-    assert_eq!(Some(1234), FakerAdapter::faker_seed(), "the run seed is left untouched");
+    assert_eq!(
+        Some(1234),
+        FakerAdapter::faker_seed(),
+        "the run seed is left untouched"
+    );
     assert_ne!(first, second, "two tests do not generate the same values");
-    assert_eq!(first, word_for("App\\FooTest::first"), "a given test replays identically");
+    assert_eq!(
+        first,
+        word_for("App\\FooTest::first"),
+        "a given test replays identically"
+    );
 }
 
 #[test]

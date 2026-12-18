@@ -290,7 +290,11 @@ pub trait TransactionalConnection: Send + Sync {
 
 impl TransactionalConnection for Connection {
     fn begin_transaction(&self) -> Result<(), Thrown> {
-        run_now(async { Self::begin_transaction(self).await.map_err(|e| from_dbal(&e)) })
+        run_now(async {
+            Self::begin_transaction(self)
+                .await
+                .map_err(|e| from_dbal(&e))
+        })
     }
 
     fn commit(&self) -> Result<(), Thrown> {

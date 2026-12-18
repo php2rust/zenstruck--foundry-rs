@@ -200,7 +200,9 @@ impl FactoryDefinition for AddressFactory {
     }
 
     fn defaults(&self) -> Result<Attributes, Thrown> {
-        Ok(Attributes::Array(php_array!["city" => Factory::faker()?.city()]))
+        Ok(Attributes::Array(
+            php_array!["city" => Factory::faker()?.city()],
+        ))
     }
 }
 
@@ -222,7 +224,9 @@ impl FactoryDefinition for CategoryFactory {
     }
 
     fn defaults(&self) -> Result<Attributes, Thrown> {
-        Ok(Attributes::Array(php_array!["name" => Factory::faker()?.word()]))
+        Ok(Attributes::Array(
+            php_array!["name" => Factory::faker()?.word()],
+        ))
     }
 }
 
@@ -270,6 +274,8 @@ impl FactoryDefinition for EntityForDoctrineEventsFactory {
     }
 
     fn defaults(&self) -> Result<Attributes, Thrown> {
-        Ok(Attributes::Array(php_array!["name" => Factory::faker()?.word()]))
+        Ok(Attributes::Array(
+            php_array!["name" => Factory::faker()?.word()],
+        ))
     }
 }

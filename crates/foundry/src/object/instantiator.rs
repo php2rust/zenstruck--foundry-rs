@@ -162,7 +162,9 @@ fn registered(class: &str, name: &str) -> Option<Method> {
         .read()
         .unwrap_or_else(ignore_poison)
         .iter()
-        .find(|known| known.class.eq_ignore_ascii_case(class) && known.name.eq_ignore_ascii_case(name))
+        .find(|known| {
+            known.class.eq_ignore_ascii_case(class) && known.name.eq_ignore_ascii_case(name)
+        })
         .cloned()
 }
 
@@ -217,10 +219,7 @@ pub fn static_method(class: &str, method: &str) -> Result<Callable, Thrown> {
 
 /// The method of a class or of its nearest parent that declares it, with
 /// the class that declares it.
-fn declared_method(
-    class: &str,
-    method: &str,
-) -> Option<(String, MethodInfo)> {
+fn declared_method(class: &str, method: &str) -> Option<(String, MethodInfo)> {
     let mut current = Some(class.to_owned());
     let mut depth = 0;
     while let Some(name) = current {
@@ -441,7 +440,9 @@ impl Instantiator {
     fn factory_for(&self, class: &ReflectionClass) -> Result<Option<Factory>, Thrown> {
         match &self.mode {
             Mode::Use(callable) => Ok(Some(Factory::Function(callable.clone()))),
-            Mode::WithConstructor => Ok(constructor_for(class.get_name())?.map(Factory::Constructor)),
+            Mode::WithConstructor => {
+                Ok(constructor_for(class.get_name())?.map(Factory::Constructor))
+            }
             Mode::Named(name) => named_constructor_for(class, name).map(Some),
             Mode::WithoutConstructor => Ok(None),
         }

@@ -96,7 +96,8 @@ fn it_keeps_the_original_error_when_the_rollback_fails() {
     assert_eq!("rollback failed", e.message.to_string_lossy());
     assert_eq!(
         Some("story failed".to_owned()),
-        e.previous.map(|previous| previous.message.to_string_lossy().into_owned())
+        e.previous
+            .map(|previous| previous.message.to_string_lossy().into_owned())
     );
     connection.verify(0, None);
 }

@@ -10,8 +10,8 @@
 //!
 //! Upstream: zenstruck/foundry src/ObjectFactory.php
 
-use php2rust_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
 
 use crate::configuration::Configuration;
 use crate::factory::{
@@ -127,7 +127,11 @@ impl Factory {
             }
 
             let class = object.class().to_owned();
-            match clone.reused_objects.iter_mut().find(|(known, _)| *known == class) {
+            match clone
+                .reused_objects
+                .iter_mut()
+                .find(|(known, _)| *known == class)
+            {
                 Some(slot) => slot.1 = object.clone(),
                 None => clone.reused_objects.push((class, object.clone())),
             }
@@ -165,7 +169,11 @@ impl Factory {
             // propagate "reused" objects
             for (class, item) in &self.reused_objects {
                 // "reused" item in the target factory have priority, if they are of the same type
-                if !factory.reused_objects.iter().any(|(known, _)| known == class) {
+                if !factory
+                    .reused_objects
+                    .iter()
+                    .any(|(known, _)| known == class)
+                {
                     factory = factory.reuse(&[Value::Object(item.clone())])?;
                 }
             }
@@ -259,10 +267,7 @@ fn properties(class: &str) -> Vec<ReflectionProperty> {
             properties.push(reflection);
         }
         depth += 1;
-        current = info
-            .parent()
-            .filter(|_| depth < 64)
-            .and_then(class_info);
+        current = info.parent().filter(|_| depth < 64).and_then(class_info);
     }
     properties
 }

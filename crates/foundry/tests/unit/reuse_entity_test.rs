@@ -2,10 +2,10 @@
 
 use foundry::factory::{Attributes, Factory};
 use foundry::functions::{factory, object as create_object};
-use php2rust_doctrine_orm::collection_object::get_values;
-use php2rust_doctrine_orm::run_now::run_now;
 use php_value::object::StdClass;
 use php_value::{Object, Value, php_array};
+use php2rust_doctrine_orm::collection_object::get_values;
+use php2rust_doctrine_orm::run_now::run_now;
 
 use crate::fixture::classes::{INTERFACE_ENTITY, OTHER_ENTITY};
 use crate::fixture::factories::{AddressFactory, CategoryFactory, ContactFactory};
@@ -185,7 +185,9 @@ fn reused_object_dont_have_priority_over_states() {
     let contact = new::<ContactFactory>()
         .reuse(&[v(&address)])
         .unwrap()
-        .create_object(attributes(php_array!["address" => new::<AddressFactory>().value()]))
+        .create_object(attributes(
+            php_array!["address" => new::<AddressFactory>().value()],
+        ))
         .unwrap();
 
     assert_ne!(v(&address), call(&contact, "getAddress", &[]));
