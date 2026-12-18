@@ -72,7 +72,7 @@ impl Configuration {
     /// `new Configuration($factories, $fakerAdapter, $instantiator,
     /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         faker_adapter: Arc<FakerAdapter>,
         instantiator: InstantiatorCallable,
         stories: StoryRegistry,
