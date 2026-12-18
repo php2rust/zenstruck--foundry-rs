@@ -12,12 +12,16 @@ use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use doctrine_bundle::services::orm::ListenerObject;
-use php_value::{PhpArray, Thrown, Value};
+use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
+use php2rust_doctrine_orm::id::register_custom_generator;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
+use symfony_doctrine_bridge::id_generator::{UlidGenerator, ulid_generator};
+use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
 
@@ -167,6 +171,22 @@ fn add_entity_listener(listener: &dyn EventListener, arguments: &[Value]) -> std
         .call("addEntityListener", &add)
         .map_err(|e| Thrown::new("Error", e.to_string(), 0))?;
     Ok(Value::Null)
+}
+
+/// `UlidGenerator::generateId()` (no `ulid.factory`: FrameworkBundle
+/// sets none for the kernel's `uid` configuration).
+fn generate_ulid(
+    em: &dyn EntityManagerInterface,
+    _entity: Option<&Object>,
+) -> std::result::Result<Value, Thrown> {
+    UlidGenerator::new(None)
+        .generate_id(em, &Value::Null)
+        .map(|ulid| UidValue::value(Uid::Ulid(ulid)))
+}
+
+/// The id generators of the fixture entities' mapping.
+pub fn register_id_generators() {
+    register_custom_generator(ulid_generator::CLASS, generate_ulid);
 }
 
 /// Sets the constructor of `class`.

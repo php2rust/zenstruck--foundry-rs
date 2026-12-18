@@ -182,6 +182,7 @@ pub fn declare_orm_classes() {
                 .replace("ROOT", &ROOT),
         )
         .expect("orm classes");
+        services::register_id_generators();
     });
 }
 
