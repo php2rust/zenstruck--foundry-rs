@@ -13,15 +13,19 @@ use std::sync::{Arc, Mutex};
 
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 
+use crate::factory::Factory;
+use crate::factory_collection::FactoryCollection;
 use crate::poison::ignore_poison;
 
 /// The callable of a lazy value.
 pub type LazyFactory = Arc<dyn Fn() -> Result<Value, Thrown> + Send + Sync>;
 
 /// `Zenstruck\Foundry\LazyValue`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's flags")]
 pub struct LazyValue {
     factory: LazyFactory,
     memoize: bool,
+    from_factory: bool,
     memoized_value: Mutex<Option<Value>>,
 }
 
@@ -47,6 +51,7 @@ impl LazyValue {
         Value::new_object(Self {
             factory,
             memoize: false,
+            from_factory: false,
             memoized_value: Mutex::new(None),
         })
     }
@@ -57,6 +62,19 @@ impl LazyValue {
         Value::new_object(Self {
             factory,
             memoize: true,
+            from_factory: false,
+            memoized_value: Mutex::new(None),
+        })
+    }
+
+    /// `LazyValue::memoizeFromFactory($factory)`: `$factory->create()`
+    /// of a factory or a collection, memoized.
+    #[must_use]
+    pub fn memoize_from_factory(create: LazyFactory) -> Value {
+        Value::new_object(Self {
+            factory: create,
+            memoize: true,
+            from_factory: true,
             memoized_value: Mutex::new(None),
         })
     }
@@ -88,6 +106,20 @@ impl LazyValue {
 
         if let Some(lazy) = Self::of(&value) {
             value = lazy.invoke()?;
+        }
+
+        // memoizeFromFactory() creates the object in its own callback, so what is memoized here is
+        // the object; a user callback returning a factory memoizes the factory instead, which
+        // creates a new object on each use of the value
+        if !self.from_factory
+            && self.memoize
+            && (Factory::of(&value).is_some() || FactoryCollection::of(&value).is_some())
+        {
+            symfony_deprecation_contracts::trigger_deprecation(
+                b"zenstruck/foundry",
+                b"2.13",
+                b"Passing a factory to memoize() is deprecated and will throw an error in Foundry 3: it memoizes the factory and not the object it creates, so a new object is created on each use. Use Factory::new()->memoize() instead, or create the object in the callback.",
+            );
         }
 
         if let Value::Array(array) = value {

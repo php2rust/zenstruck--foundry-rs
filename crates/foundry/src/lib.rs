@@ -1,19 +1,27 @@
-//! Port of zenstruck/foundry: the parts that symfony/ux-live-component's
-//! test kernel and tests use.
+//! Port of zenstruck/foundry: factories of arrays, objects and persisted
+//! objects, with the bundle's configuration and the parts that
+//! symfony/ux-live-component's test kernel and tests use.
 //!
 //! Upstream: none
 
+pub mod anonymous_factory_generator;
+mod array_factory;
 pub mod config;
 pub mod configuration;
 pub mod dependency_injection;
 pub mod exception;
+pub mod factory;
+pub mod factory_collection;
 pub mod faker_adapter;
+pub mod functions;
 pub mod lazy_value;
 pub mod object;
+mod object_factory;
 pub mod orm;
 pub mod persistence;
 mod poison;
 pub mod services;
+pub mod story;
 pub mod test;
 pub mod zenstruck_foundry_bundle;
 

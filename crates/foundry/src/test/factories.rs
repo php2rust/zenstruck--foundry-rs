@@ -1,10 +1,11 @@
 //! Port of the `Factories` trait: boots Foundry before each test and
 //! shuts it down after.
 //!
-//! A Rust test calls [`boot_foundry`] where PHPUnit runs the `#[Before]`
-//! hook and [`shutdown_foundry`] where it runs the `#[After]` one. The
-//! PHPUnit extension (`FoundryExtension`) and unit tests
-//! (`UnitTestConfig`) are not ported: the test is a `KernelTestCase`.
+//! A Rust test calls [`boot_foundry`] (a `KernelTestCase`) or
+//! [`boot_foundry_for_unit_test`] (another test case) where PHPUnit runs
+//! the `#[Before]` hook, and [`shutdown_foundry`] where it runs the
+//! `#[After]` one. The PHPUnit extension (`FoundryExtension`) is not
+//! ported.
 //!
 //! Upstream: zenstruck/foundry src/Test/Factories.php
 
@@ -20,6 +21,7 @@ use php_value::{Thrown, Value};
 use crate::configuration::{Configuration, Instance};
 use crate::exception::logic;
 use crate::services::configuration_of;
+use crate::test::unit_test_config::UnitTestConfig;
 
 /// The `.zenstruck_foundry.configuration` service of the test's
 /// container (`static::getContainer()->get(...)`), or `None` when the
@@ -37,6 +39,12 @@ pub fn boot_foundry(configuration_service: impl Fn() -> Result<Option<Value>, Th
         };
         configuration_of(&service)
     })));
+}
+
+/// `_bootFoundry()` for a unit test.
+pub fn boot_foundry_for_unit_test() {
+    // unit test
+    Configuration::boot(Instance::Configuration(Arc::new(UnitTestConfig::build())));
 }
 
 /// `_shutdownFoundry()`.

@@ -2,7 +2,7 @@
 //! `Zenstruck\Foundry\Persistence\Exception` namespaces that the ported
 //! code throws, and the error of code that is not ported.
 //!
-//! Upstream: zenstruck/foundry src/Exception/FoundryNotBooted.php src/Exception/PersistenceNotAvailable.php src/Persistence/Exception/NoPersistenceStrategy.php src/Persistence/Exception/ObjectHasUnsavedChanges.php src/Persistence/Exception/ObjectNoLongerExist.php
+//! Upstream: zenstruck/foundry src/Exception/FoundryNotBooted.php src/Exception/PersistenceDisabled.php src/Exception/PersistenceNotAvailable.php src/Persistence/Exception/NoPersistenceStrategy.php src/Persistence/Exception/ObjectHasUnsavedChanges.php src/Persistence/Exception/ObjectNoLongerExist.php
 
 use php_value::Thrown;
 
@@ -21,6 +21,16 @@ pub fn foundry_not_booted() -> Thrown {
 pub fn persistence_not_available(message: &str) -> Thrown {
     Thrown::new(
         "Zenstruck\\Foundry\\Exception\\PersistenceNotAvailable",
+        message,
+        0,
+    )
+}
+
+/// `new PersistenceDisabled($message)`.
+#[must_use]
+pub fn persistence_disabled(message: &str) -> Thrown {
+    Thrown::new(
+        "Zenstruck\\Foundry\\Exception\\PersistenceDisabled",
         message,
         0,
     )

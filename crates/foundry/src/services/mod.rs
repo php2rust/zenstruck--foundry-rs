@@ -39,6 +39,7 @@ use crate::persistence::reset_database::reset_database_manager::ResetDatabaseMan
 use crate::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
+use crate::story::StoryRegistry;
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
@@ -260,7 +261,8 @@ fn register_configuration(registry: &mut ClassRegistry) {
         };
         let configuration = Configuration::new(
             faker_adapter,
-            (*instantiator).clone(),
+            (*instantiator).clone().into(),
+            StoryRegistry::new(true),
             persistence,
             flush_once,
             event_dispatcher,

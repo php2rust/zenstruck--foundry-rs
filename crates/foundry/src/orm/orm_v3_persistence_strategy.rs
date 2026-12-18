@@ -12,6 +12,10 @@
 //! and to-one associations of the entity with its original data, as
 //! `computeChangeSet()` does, without changing the unit of work.
 //!
+//! `transactional()` works on [`TransactionalConnection`]s: DBAL's
+//! connections, and what a test gives in their place
+//! ([`transactional_on`]), as PHPUnit mocks `Connection`.
+//!
 //! Upstream: zenstruck/foundry src/ORM/OrmV3PersistenceStrategy.php src/ORM/AbstractORMPersistenceStrategy.php
 
 #![expect(
@@ -23,7 +27,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_dbal::Connection;
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rust_doctrine_orm::exception::from_dbal;
+use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use php2rust_doctrine_persistence::php_reflection::is_a;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
@@ -239,5 +246,127 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
             .entity_manager_for(object.class())?
             .get_unit_of_work()
             .is_scheduled_for_insert(object))
+    }
+
+    fn transactional(
+        &self,
+        callback: &mut dyn FnMut() -> Result<Value, Thrown>,
+    ) -> Result<Value, Thrown> {
+        let mut connections: Vec<Arc<dyn TransactionalConnection>> = Vec::new();
+        for om in self.object_managers()? {
+            let Some(em) = entity_manager_of(om) else {
+                continue;
+            };
+            connections.push(Arc::clone(em.get_connection()) as Arc<dyn TransactionalConnection>);
+        }
+        transactional_on(&connections, callback)
+    }
+}
+
+/// What `AbstractORMPersistenceStrategy::transactional()` calls on a
+/// connection.
+pub trait TransactionalConnection: Send + Sync {
+    /// `beginTransaction()`.
+    ///
+    /// # Errors
+    ///
+    /// What the database throws.
+    fn begin_transaction(&self) -> Result<(), Thrown>;
+
+    /// `commit()`.
+    ///
+    /// # Errors
+    ///
+    /// What the database throws.
+    fn commit(&self) -> Result<(), Thrown>;
+
+    /// `rollBack()`.
+    ///
+    /// # Errors
+    ///
+    /// What the database throws.
+    fn roll_back(&self) -> Result<(), Thrown>;
+}
+
+impl TransactionalConnection for Connection {
+    fn begin_transaction(&self) -> Result<(), Thrown> {
+        run_now(async {
+            Self::begin_transaction(self)
+                .await
+                .map_err(|e| from_dbal(&e))
+        })
+    }
+
+    fn commit(&self) -> Result<(), Thrown> {
+        run_now(async { Self::commit(self).await.map_err(|e| from_dbal(&e)) })
+    }
+
+    fn roll_back(&self) -> Result<(), Thrown> {
+        run_now(async { Self::roll_back(self).await.map_err(|e| from_dbal(&e)) })
+    }
+}
+
+/// `AbstractORMPersistenceStrategy::transactional($callback)` on the
+/// connections of the object managers.
+///
+/// One transaction per connection
+/// (`spl_object_id()`), committed after the callback; those still open
+/// when something fails are rolled back.
+///
+/// # Errors
+///
+/// What the callback or a connection throws; an error of a rollback
+/// replaces the original one, which becomes its previous exception (PHP's
+/// `finally`).
+pub fn transactional_on(
+    connections: &[Arc<dyn TransactionalConnection>],
+    callback: &mut dyn FnMut() -> Result<Value, Thrown>,
+) -> Result<Value, Thrown> {
+    let mut unique: Vec<&Arc<dyn TransactionalConnection>> = Vec::new();
+    for connection in connections {
+        if !unique.iter().any(|known| Arc::ptr_eq(known, connection)) {
+            unique.push(connection);
+        }
+    }
+
+    // the transactions begun here and not committed yet: a connection may already be in an outer
+    // transaction (eg: DAMA), so isTransactionActive() cannot tell which ones are still ours
+    let mut open: Vec<&Arc<dyn TransactionalConnection>> = Vec::new();
+
+    let result = (|| {
+        for connection in &unique {
+            connection.begin_transaction()?;
+            open.push(*connection);
+        }
+
+        let result = callback()?;
+
+        for connection in &unique {
+            connection.commit()?;
+            open.retain(|known| !Arc::ptr_eq(*known, *connection));
+        }
+
+        Ok(result)
+    })();
+
+    // in "finally", so that an error while rolling back doesn't hide the original one
+    let mut result = result;
+    for connection in open {
+        if let Err(mut e) = connection.roll_back() {
+            if let Err(original) = result {
+                chain_previous(&mut e, original);
+            }
+            result = Err(e);
+        }
+    }
+    result
+}
+
+/// PHP's chaining of the exception thrown in `finally` to the one in
+/// flight: the last of its previous exceptions gets it.
+fn chain_previous(e: &mut Thrown, original: Thrown) {
+    match &mut e.previous {
+        Some(previous) => chain_previous(previous, original),
+        None => e.previous = Some(Box::new(original)),
     }
 }

@@ -3,8 +3,8 @@
 //!
 //! The methods of the abstract class that the ported factories do not
 //! call are not ported (`truncate()`, `managedNamespaces()`,
-//! `embeddablePropertiesFor()`, `disableDoctrineEvents()`,
-//! `transactional()`, `hasChanges()`).
+//! `embeddablePropertiesFor()`); `disableDoctrineEvents()` fails unless a
+//! strategy gives it.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceStrategy.php
 
@@ -15,11 +15,12 @@
 
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown};
+use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
+use super::doctrine_events_scope::Restorer;
 use super::relationship::RelationshipMetadata;
-use crate::exception::logic;
+use crate::exception::{logic, not_ported};
 
 /// `Zenstruck\Foundry\Persistence\PersistenceStrategy`.
 pub trait PersistenceStrategy: Send + Sync {
@@ -108,6 +109,33 @@ pub trait PersistenceStrategy: Send + Sync {
     ///
     /// What the mapping throws.
     fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown>;
+
+    /// `disableDoctrineEvents($entityClass, $disabledClasses)`: disables
+    /// the listeners (all of them for an empty list) and gives what
+    /// restores them.
+    ///
+    /// # Errors
+    ///
+    /// What the event manager throws; a `LogicException` where it is not
+    /// ported.
+    fn disable_doctrine_events(
+        &self,
+        _entity_class: &str,
+        _disabled_classes: &[String],
+    ) -> Result<Restorer, Thrown> {
+        Err(not_ported("disableDoctrineEvents()"))
+    }
+
+    /// `transactional($callback)`: runs the callback in a transaction,
+    /// when the persistence layer supports it.
+    ///
+    /// # Errors
+    ///
+    /// What the callback or the transaction throws.
+    fn transactional(
+        &self,
+        callback: &mut dyn FnMut() -> Result<Value, Thrown>,
+    ) -> Result<Value, Thrown>;
 
     /// `isScheduledForInsert($object)`.
     ///

@@ -1,343 +1,183 @@
-//! Port of `PersistentObjectFactory`, with what it inherits from
-//! `ObjectFactory` and `Factory`: a factory of objects that it persists.
+//! Port of `PersistentObjectFactory`: a factory of objects that it
+//! persists ([`FactoryKind::PersistentObject`]); what it inherits from
+//! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
+//! [`crate::factory`].
 //!
-//! A PHP factory is a subclass that gives `class()` and `defaults()`; a
-//! Rust factory is a [`FactoryDefinition`]. The static helpers
-//! (`createOne()`, `createMany()`, `new()`) are
-//! [`PersistentObjectFactory::create_one`] and its neighbours, which take
-//! the definition.
+//! Not ported: the repository helpers (`find()`, `random()`,
+//! `repository()`, ...: `findOrCreate()` and `randomOrCreate()` create
+//! when persistence is not available or disabled, and fail otherwise),
+//! auto-refresh, data providers, Foundry's events, and the wiring of the
+//! inverse side of a `OneToOne` or a `OneToMany` (a factory that needs it
+//! fails with a `LogicException`).
 //!
-//! Not ported: the factory registry (`Configuration::$factories`),
-//! `reuse()`, sequences and ranges, the repository helpers (`find()`,
-//! `random()`, `repository()`, ...), Doctrine events scopes
-//! (`withoutDoctrineEvents()`), auto-refresh, data providers, Foundry's
-//! events, and the wiring of the inverse side of bidirectional
-//! relationships (a factory that needs it fails with a
-//! `LogicException`).
+//! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
-//! Upstream: zenstruck/foundry src/Persistence/PersistentObjectFactory.php src/ObjectFactory.php src/Factory.php
+//! Upstream: zenstruck/foundry src/Persistence/PersistentObjectFactory.php
 
 #![expect(
     clippy::disallowed_types,
     reason = "a factory's definition and hooks are shared by its clones (Arc), as PHP clones share them"
 )]
 
-use std::collections::BTreeMap;
+use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::{fmt, mem};
 
-use faker::Generator;
 use php_value::object::EnumCase;
-use php_value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
+use php_value::{Key, Object, PhpArray, Thrown, Value};
 
-use super::factory_collection::FactoryCollection;
+use super::doctrine_events_scope::DoctrineEventsScope;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
 use super::relationship::RelationshipMetadata;
 use crate::configuration::Configuration;
 use crate::exception::{logic, not_ported};
-use crate::lazy_value::LazyValue;
+use crate::factory::{
+    AfterPersist, Attributes, Factory, FactoryDefinition, FactoryKind, InverseRelationshipCallback,
+    ordered,
+};
+use crate::factory_collection::FactoryCollection;
 use crate::object::hydrator;
-use crate::object::instantiator::Instantiator;
 use crate::poison::ignore_poison;
-
-/// `array|callable $attributes`: an array, or a callable that gets the
-/// index of the object in its collection.
-#[derive(Clone)]
-pub enum Attributes {
-    /// An array of attributes.
-    Array(PhpArray),
-    /// `callable(int): array`.
-    Callable(Arc<dyn Fn(i64) -> Result<PhpArray, Thrown> + Send + Sync>),
-}
-
-impl fmt::Debug for Attributes {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Array(array) => f.debug_tuple("Array").field(array).finish(),
-            Self::Callable(_) => f.write_str("Callable"),
-        }
-    }
-}
-
-impl Default for Attributes {
-    fn default() -> Self {
-        Self::Array(PhpArray::new())
-    }
-}
-
-impl From<PhpArray> for Attributes {
-    fn from(array: PhpArray) -> Self {
-        Self::Array(array)
-    }
-}
-
-impl Attributes {
-    /// `callable(int): array` attributes.
-    pub fn callable(
-        callable: impl Fn(i64) -> Result<PhpArray, Thrown> + Send + Sync + 'static,
-    ) -> Self {
-        Self::Callable(Arc::new(callable))
-    }
-
-    /// `is_callable($attr) ? $attr($index) : $attr`.
-    fn resolve(&self, index: i64) -> Result<PhpArray, Thrown> {
-        match self {
-            Self::Array(array) => Ok(array.clone()),
-            Self::Callable(callable) => callable(index),
-        }
-    }
-}
-
-/// What a PHP factory subclass gives: its class, the class of its
-/// objects, and the defaults of their attributes.
-pub trait FactoryDefinition: Send + Sync + 'static {
-    /// `static::class`: the factory's class.
-    fn factory_class(&self) -> &str;
-
-    /// `static::class()`: the class of the objects.
-    fn class(&self) -> &str;
-
-    /// `defaults()`.
-    ///
-    /// # Errors
-    ///
-    /// What the defaults throw.
-    fn defaults(&self) -> Result<Attributes, Thrown>;
-
-    /// `initialize()`: the factory's states.
-    ///
-    /// # Errors
-    ///
-    /// What the initialization throws.
-    fn initialize(
-        &self,
-        factory: PersistentObjectFactory,
-    ) -> Result<PersistentObjectFactory, Thrown> {
-        Ok(factory)
-    }
-}
-
-/// A `beforeInstantiate()` hook: `($parameters, $class, $factory)`.
-pub type BeforeInstantiate =
-    Arc<dyn Fn(PhpArray, &str, &PersistentObjectFactory) -> Result<PhpArray, Thrown> + Send + Sync>;
-
-/// An `afterInstantiate()` hook: `($object, $parameters, $factory)`.
-pub type AfterInstantiate =
-    Arc<dyn Fn(&Object, &PhpArray, &PersistentObjectFactory) -> Result<(), Thrown> + Send + Sync>;
-
-/// An `afterPersist()` hook: `($object, $parameters, $factory)`; `false`
-/// means no flush after it.
-pub type AfterPersist = Arc<
-    dyn Fn(&Object, &PhpArray, &PersistentObjectFactory) -> Result<Value, Thrown> + Send + Sync,
->;
-
-/// The hooks by priority (`krsort`: the highest first).
-type Hooks<T> = BTreeMap<i64, Vec<T>>;
-
-/// The hooks in the order PHP runs them: `array_merge(...$hooks)` after
-/// `krsort($hooks)`.
-fn ordered<T: Clone>(hooks: &Hooks<T>) -> Vec<T> {
-    hooks
-        .iter()
-        .rev()
-        .flat_map(|(_, hooks)| hooks.iter().cloned())
-        .collect()
-}
 
 /// `PersistentObjectFactory::PRIORITY_SCHEDULE_FOR_INSERT`.
 pub const PRIORITY_SCHEDULE_FOR_INSERT: i64 = -10;
-
-/// `Zenstruck\Foundry\Persistence\PersistentObjectFactory`.
-#[expect(clippy::struct_excessive_bools, reason = "upstream's flags")]
-#[derive(Clone)]
-pub struct PersistentObjectFactory {
-    definition: Arc<dyn FactoryDefinition>,
-    attributes: Vec<Attributes>,
-    before_instantiate: Hooks<BeforeInstantiate>,
-    after_instantiate: Hooks<AfterInstantiate>,
-    instantiator: Option<Instantiator>,
-    persist: PersistMode,
-    after_persist: Hooks<AfterPersist>,
-    is_root_factory: bool,
-    /// An outer factory's Doctrine events scope is open.
-    in_events_scope: bool,
-    /// `$inverseRelationshipCallbacks`: what the normalization of the
-    /// parameters left for the new object. Clones share it; a `create()`
-    /// takes them all in its `afterInstantiate()` hook.
-    inverse_relationship_callbacks: Arc<Mutex<Vec<InverseRelationshipCallback>>>,
-}
-
-/// An inverse relationship callback: wires the new object on the other
-/// side of a relationship.
-type InverseRelationshipCallback = Box<dyn FnOnce(&Object) -> Result<(), Thrown> + Send>;
 
 /// `PersistentObjectFactory`'s priority of the hook that runs the inverse
 /// relationship callbacks.
 const PRIORITY_INVERSE_RELATIONSHIP_CALLBACKS: i64 = 1000;
 
-impl fmt::Debug for PersistentObjectFactory {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PersistentObjectFactory")
-            .field("factory_class", &self.definition.factory_class())
-            .field("class", &self.definition.class())
-            .field("attributes", &self.attributes)
-            .field("persist", &self.persist)
-            .field("is_root_factory", &self.is_root_factory)
-            .finish_non_exhaustive()
-    }
-}
+/// `PersistenceNotAvailable`.
+const PERSISTENCE_NOT_AVAILABLE: &str = "Zenstruck\\Foundry\\Exception\\PersistenceNotAvailable";
 
-impl PersistentObjectFactory {
-    /// `Factory::new($attributes)`.
+/// `PersistenceDisabled`.
+const PERSISTENCE_DISABLED: &str = "Zenstruck\\Foundry\\Exception\\PersistenceDisabled";
+
+impl Factory {
+    /// `PersistentObjectFactory::findOrCreate($criteria)`.
     ///
     /// # Errors
     ///
-    /// What the definition's `initialize()` throws.
-    pub fn new(
+    /// What the creation throws; a `LogicException` when persistence is
+    /// enabled (the repository is not ported).
+    pub fn find_or_create(
         definition: Arc<dyn FactoryDefinition>,
-        attributes: Attributes,
-    ) -> Result<Self, Thrown> {
-        let factory = Self {
-            definition,
-            attributes: Vec::new(),
-            before_instantiate: BTreeMap::new(),
-            after_instantiate: BTreeMap::new(),
-            instantiator: None,
-            persist: PersistMode::Persist,
-            after_persist: BTreeMap::new(),
-            is_root_factory: true,
-            in_events_scope: false,
-            inverse_relationship_callbacks: Arc::default(),
-        };
-
-        let definition = Arc::clone(&factory.definition);
-        Ok(definition
-            .initialize(factory.initialize_internal())?
-            .with(attributes))
+        criteria: PhpArray,
+    ) -> Result<Value, Thrown> {
+        let e = Self::repository_error();
+        if e.class == PERSISTENCE_NOT_AVAILABLE || e.class == PERSISTENCE_DISABLED {
+            return Self::create_one(definition, Attributes::Array(criteria));
+        }
+        Err(e)
     }
 
-    /// `Factory::createOne($attributes)`.
+    /// `PersistentObjectFactory::randomOrCreate($criteria)`.
     ///
     /// # Errors
     ///
-    /// What the creation throws.
-    pub fn create_one(
+    /// What the creation throws; a `LogicException` when persistence is
+    /// enabled (the repository is not ported).
+    pub fn random_or_create(
         definition: Arc<dyn FactoryDefinition>,
-        attributes: Attributes,
-    ) -> Result<Object, Thrown> {
-        Self::new(definition, Attributes::default())?.create(attributes)
+        criteria: PhpArray,
+    ) -> Result<Value, Thrown> {
+        Self::find_or_create(definition, criteria)
     }
 
-    /// `Factory::createMany($number, $attributes)`.
-    ///
-    /// # Errors
-    ///
-    /// What the creation throws.
-    pub fn create_many(
-        definition: Arc<dyn FactoryDefinition>,
-        number: usize,
-        attributes: Attributes,
-    ) -> Result<Vec<Object>, Thrown> {
-        Self::new(definition, Attributes::default())?
-            .many(number)?
-            .create(attributes)
-    }
-
-    /// `static::class`.
-    #[must_use]
-    pub fn factory_class(&self) -> &str {
-        self.definition.factory_class()
-    }
-
-    /// `static::class()`.
-    #[must_use]
-    pub fn class(&self) -> &str {
-        self.definition.class()
-    }
-
-    /// `Factory::faker()`.
-    ///
-    /// # Errors
-    ///
-    /// `FoundryNotBooted`.
-    pub fn faker() -> Result<Arc<Generator>, Thrown> {
-        Ok(Configuration::instance()?.faker())
-    }
-
-    /// The factory as a PHP value (a factory in the attributes of another).
-    #[must_use]
-    pub fn value(&self) -> Value {
-        Value::new_object(FactoryObject(self.clone()))
-    }
-
-    /// The factory a value is.
-    #[must_use]
-    pub fn of(value: &Value) -> Option<&Self> {
-        value
-            .as_object()?
-            .downcast_ref::<FactoryObject>()
-            .map(|object| &object.0)
-    }
-
-    /// `many($count)`.
-    ///
-    /// # Errors
-    ///
-    /// `FoundryNotBooted`... from the persist mode.
-    pub fn many(&self, count: usize) -> Result<FactoryCollection, Thrown> {
-        FactoryCollection::many(self.clone(), count)
-    }
-
-    /// `with($attributes)`.
-    #[must_use]
-    pub fn with(&self, attributes: Attributes) -> Self {
-        let mut clone = self.clone();
-        clone.attributes.push(attributes);
-        clone
-    }
-
-    /// `instantiateWith($instantiator)`.
-    #[must_use]
-    pub fn instantiate_with(&self, instantiator: Instantiator) -> Self {
-        let mut clone = self.clone();
-        clone.instantiator = Some(instantiator);
-        clone
-    }
-
-    /// `instantiator()`.
-    ///
-    /// # Errors
-    ///
-    /// `FoundryNotBooted`.
-    pub fn instantiator(&self) -> Result<Instantiator, Thrown> {
-        match &self.instantiator {
-            Some(instantiator) => Ok(instantiator.clone()),
-            None => Ok(Configuration::instance()?.instantiator.clone()),
+    /// What `PersistentObjectFactory::repository()` throws before it makes
+    /// the repository, which is not ported.
+    fn repository_error() -> Thrown {
+        match Configuration::instance()
+            .and_then(|configuration| configuration.assert_persistence_enabled())
+        {
+            Err(e) => e,
+            Ok(()) => not_ported("PersistentObjectFactory::repository()"),
         }
     }
 
-    /// `beforeInstantiate($callback, $priority)`.
+    /// `PersistentObjectFactory::create($attributes)`.
+    pub(crate) fn persistent_create(&self, attributes: Attributes) -> Result<Object, Thrown> {
+        let configuration = Configuration::instance()?;
+
+        if !configuration.is_persistence_available() {
+            return self.do_create(attributes);
+        }
+
+        // a scope opened here must be closed here, once the root flush is done
+        let owned_scope = if self
+            .doctrine_events_scope
+            .as_ref()
+            .is_some_and(|scope| scope.is_open())
+        {
+            None
+        } else {
+            let persistence_manager = Arc::clone(configuration.persistence()?);
+            Some(Arc::new(DoctrineEventsScope::new(persistence_manager)))
+        };
+        let factory = self.with_doctrine_events_scope(owned_scope.clone());
+
+        if let Some(scope) = &factory.doctrine_events_scope {
+            scope.disable(
+                self.class(),
+                self.disabled_doctrine_event_classes.as_deref(),
+            )?;
+        }
+
+        let result = factory.do_create(attributes);
+
+        if result.is_err() && owned_scope.is_some() {
+            configuration.persistence()?.discard_scheduled();
+        }
+
+        if let Some(scope) = owned_scope {
+            scope.close();
+        }
+
+        result
+    }
+
+    /// `andPersist()`.
     #[must_use]
-    pub fn before_instantiate(&self, callback: BeforeInstantiate, priority: i64) -> Self {
+    pub fn and_persist(&self) -> Self {
+        self.with_persist_mode(PersistMode::Persist)
+    }
+
+    /// `withoutPersisting()`.
+    #[must_use]
+    pub fn without_persisting(&self) -> Self {
+        self.with_persist_mode(PersistMode::WithoutPersisting)
+    }
+
+    /// `withoutDoctrineEvents(...$classes)`: no class for all listeners.
+    #[must_use]
+    pub fn without_doctrine_events(&self, classes: &[&str]) -> Self {
         let mut clone = self.clone();
-        clone
-            .before_instantiate
-            .entry(priority)
-            .or_default()
-            .push(callback);
+        clone.disabled_doctrine_event_classes =
+            Some(classes.iter().map(|class| (*class).to_owned()).collect());
         clone
     }
 
-    /// `afterInstantiate($callback, $priority)`.
+    /// `withDoctrineEventsScope($scope)`: an outer open scope always wins.
     #[must_use]
-    pub fn after_instantiate(&self, callback: AfterInstantiate, priority: i64) -> Self {
+    pub fn with_doctrine_events_scope(&self, scope: Option<Arc<DoctrineEventsScope>>) -> Self {
+        if scope.is_none()
+            || self
+                .doctrine_events_scope
+                .as_ref()
+                .is_some_and(|scope| scope.is_open())
+        {
+            return self.clone();
+        }
+
         let mut clone = self.clone();
+        clone.doctrine_events_scope = scope;
         clone
-            .after_instantiate
-            .entry(priority)
-            .or_default()
-            .push(callback);
+    }
+
+    /// `withPersistMode($persistMode)`.
+    #[must_use]
+    pub fn with_persist_mode(&self, persist_mode: PersistMode) -> Self {
+        let mut clone = self.clone();
+        clone.persist = persist_mode;
         clone
     }
 
@@ -353,39 +193,11 @@ impl PersistentObjectFactory {
         clone
     }
 
-    /// `andPersist()`.
-    #[must_use]
-    pub fn and_persist(&self) -> Self {
-        self.with_persist_mode(PersistMode::Persist)
-    }
-
-    /// `withoutPersisting()`.
-    #[must_use]
-    pub fn without_persisting(&self) -> Self {
-        self.with_persist_mode(PersistMode::WithoutPersisting)
-    }
-
-    /// `withPersistMode($persistMode)`.
-    #[must_use]
-    pub fn with_persist_mode(&self, persist_mode: PersistMode) -> Self {
-        let mut clone = self.clone();
-        clone.persist = persist_mode;
-        clone
-    }
-
     /// `notRootFactory()`.
     #[must_use]
     pub fn not_root_factory(&self) -> Self {
         let mut clone = self.clone();
-        clone.is_root_factory = false;
-        clone
-    }
-
-    /// `withDoctrineEventsScope($scope)` with the scope of an outer
-    /// factory.
-    fn in_outer_events_scope(&self) -> Self {
-        let mut clone = self.clone();
-        clone.in_events_scope = true;
+        clone.is_root = false;
         clone
     }
 
@@ -395,13 +207,11 @@ impl PersistentObjectFactory {
     ///
     /// What booting Foundry throws (but `FoundryNotBooted`).
     pub fn persist_mode(&self) -> Result<PersistMode, Thrown> {
-        Ok(
-            if is_persistence_enabled()? && !Configuration::instance()?.is_in_memory_enabled() {
-                self.persist
-            } else {
-                PersistMode::WithoutPersisting
-            },
-        )
+        Ok(if is_persistence_enabled()? && !is_in_memory_enabled()? {
+            self.persist
+        } else {
+            PersistMode::WithoutPersisting
+        })
     }
 
     /// `isPersisting()`.
@@ -411,28 +221,6 @@ impl PersistentObjectFactory {
     /// What booting Foundry throws (but `FoundryNotBooted`).
     pub fn is_persisting(&self) -> Result<bool, Thrown> {
         Ok(self.persist_mode()?.is_persisting())
-    }
-
-    /// `create($attributes)`.
-    ///
-    /// # Errors
-    ///
-    /// What the creation or Doctrine throws.
-    pub fn create(&self, attributes: Attributes) -> Result<Object, Thrown> {
-        let configuration = Configuration::instance()?;
-
-        if !configuration.is_persistence_available() {
-            return self.do_create(attributes);
-        }
-
-        // a scope opened here must be closed here, once the root flush is done
-        let owned_scope = !self.in_events_scope;
-
-        let result = self.do_create(attributes);
-        if result.is_err() && owned_scope {
-            configuration.persistence()?.discard_scheduled();
-        }
-        result
     }
 
     /// `doCreate($attributes)`.
@@ -445,7 +233,7 @@ impl PersistentObjectFactory {
             return Ok(object);
         }
 
-        if configuration.flush_once && !self.is_root_factory {
+        if configuration.flush_once && !self.is_root {
             return Ok(object);
         }
 
@@ -458,79 +246,26 @@ impl PersistentObjectFactory {
         Ok(object)
     }
 
-    /// `ObjectFactory::create($attributes)`.
-    fn object_create(&self, attributes: Attributes) -> Result<Object, Thrown> {
-        let mut parameters = self.normalize_attributes(attributes)?;
-
-        for hook in ordered(&self.before_instantiate) {
-            parameters = hook(parameters, self.class(), self)?;
-        }
-
-        let parameters = self.normalize_parameters(&parameters)?;
-
-        let object = self.instantiator()?.invoke(&parameters, self.class())?;
-
-        for hook in ordered(&self.after_instantiate) {
-            hook(&object, &parameters, self)?;
-        }
-
-        Ok(object)
-    }
-
-    /// `normalizeAttributes($attributes)`.
-    fn normalize_attributes(&self, attributes: Attributes) -> Result<PhpArray, Thrown> {
-        let mut merged_attributes = vec![self.definition.defaults()?];
-        merged_attributes.extend(self.attributes.iter().cloned());
-        merged_attributes.push(attributes);
-
-        let mut index = 1;
-
-        // find if an index was set by factory collection
-        let index_key = Key::from("__index");
-        if let Some(position) = merged_attributes.iter().position(|attr| {
-            matches!(attr, Attributes::Array(array) if array.get(&index_key).is_some_and(|value| !value.is_null()))
-        }) {
-            if let Attributes::Array(array) = &merged_attributes[position]
-                && let Some(Value::Int(value)) = array.get(&index_key)
-            {
-                index = *value;
-            }
-            merged_attributes.remove(position);
-        }
-
-        let mut resolved = Vec::with_capacity(merged_attributes.len());
-        for attr in &merged_attributes {
-            resolved.push(attr.resolve(index)?);
-        }
-        Ok(array_merge(&resolved))
-    }
-
-    /// `normalizeParameters($parameters)`.
-    fn normalize_parameters(&self, parameters: &PhpArray) -> Result<PhpArray, Thrown> {
-        let mut normalized = PhpArray::new();
-        for (key, value) in parameters.iter() {
-            let field = String::from_utf8_lossy(&key.bytes()).into_owned();
-            normalized.insert(
-                key.clone(),
-                self.normalize_parameter(&field, value.clone())?,
-            );
-        }
-        Ok(normalized)
-    }
-
-    /// `normalizeParameter($field, $value)` (`PersistentObjectFactory`).
-    fn normalize_parameter(&self, field: &str, value: Value) -> Result<Value, Thrown> {
+    /// `PersistentObjectFactory::normalizeParameter($field, $value)`.
+    pub(crate) fn persistent_normalize_parameter(
+        &self,
+        field: &str,
+        value: Value,
+    ) -> Result<Value, Thrown> {
         let configuration = Configuration::instance()?;
         if !configuration.is_persistence_available() {
-            return self.normalize_parameter_base(field, value);
+            // ProxyGenerator::unwrap(): no proxies here
+            return self.object_normalize_parameter(field, value);
         }
 
         let mut value = value;
-        if let Some(factory) = Self::of(&value) {
+        if let Some(factory) = Self::of(&value)
+            && factory.kind() == FactoryKind::PersistentObject
+        {
             let factory = factory
                 .with_persist_mode(self.persist)
                 .not_root_factory()
-                .in_outer_events_scope();
+                .with_doctrine_events_scope(self.doctrine_events_scope.clone());
 
             let relationship_metadata = configuration
                 .persistence()?
@@ -549,76 +284,57 @@ impl PersistentObjectFactory {
             value = factory.value();
         }
 
-        self.normalize_parameter_base(field, value)
+        self.object_normalize_parameter(field, value)
     }
 
-    /// `Factory::normalizeParameter($field, $value)`.
-    fn normalize_parameter_base(&self, field: &str, value: Value) -> Result<Value, Thrown> {
-        let mut value = value;
-
-        if let Some(lazy) = LazyValue::of(&value) {
-            value = lazy.invoke()?;
-        }
-
-        if let Some(factory) = Self::of(&value) {
-            value = Value::Object(factory.create(Attributes::default())?);
-        }
-
-        if let Value::Array(array) = &value
-            && FactoryCollection::accepts(array)
-        {
-            let collection = FactoryCollection::from_factories_list(array)?;
-            value = Value::Array(self.normalize_collection(field, collection)?);
-        }
-
-        match value {
-            Value::Array(array) => {
-                let mut normalized = PhpArray::new();
-                for (key, item) in array.iter() {
-                    normalized.insert(key.clone(), self.normalize_parameter(field, item.clone())?);
-                }
-                Ok(Value::Array(normalized))
-            }
-            Value::Object(object) => Ok(Value::Object(self.normalize_object(field, object)?)),
-            value => Ok(value),
-        }
-    }
-
-    /// `normalizeCollection($field, $collection)`.
-    fn normalize_collection(
+    /// `PersistentObjectFactory::normalizeCollection($field, $collection)`.
+    pub(crate) fn persistent_normalize_collection(
         &self,
         field: &str,
         collection: FactoryCollection,
     ) -> Result<PhpArray, Thrown> {
-        let mut collection = collection;
         let configuration = Configuration::instance()?;
-        if configuration.is_persistence_available() {
-            let inverse_relationship_metadata = configuration
-                .persistence()?
-                .bidirectional_relationship_metadata(
-                    self.class(),
-                    collection.factory.class(),
-                    field,
-                )?;
-
-            collection = collection.not_root_factory();
-
-            if let Some(RelationshipMetadata::OneToMany { .. }) = inverse_relationship_metadata {
-                return Err(not_ported(
-                    "The inverse side of a OneToMany relationship in a factory",
-                ));
-            }
+        if !configuration.is_persistence_available()
+            || collection.factory.kind() != FactoryKind::PersistentObject
+        {
+            return self.factory_normalize_collection(field, &collection);
         }
 
-        let mut normalized = Vec::new();
-        for factory in collection.all()? {
-            normalized.push(self.normalize_parameter(field, factory.value())?);
+        let inverse_relationship_metadata = configuration
+            .persistence()?
+            .bidirectional_relationship_metadata(self.class(), collection.factory.class(), field)?;
+
+        let mut collection = collection;
+
+        // scope rides on the item factories themselves, so it survives any collection
+        // reconstruction (reuse(), distribute()) without FactoryCollection knowing about it
+        if let Some(scope) = self.doctrine_events_scope.clone() {
+            collection = collection.map(move |factory| {
+                Ok(if factory.kind() == FactoryKind::PersistentObject {
+                    factory.with_doctrine_events_scope(Some(Arc::clone(&scope)))
+                } else {
+                    factory.clone()
+                })
+            })?;
         }
-        Ok(PhpArray::list(normalized))
+
+        let collection = collection.not_root_factory();
+
+        if let Some(RelationshipMetadata::OneToMany { .. }) = inverse_relationship_metadata {
+            return Err(not_ported(
+                "The inverse side of a OneToMany relationship in a factory",
+            ));
+        }
+
+        self.factory_normalize_collection(field, &collection)
     }
 
-    /// `normalizeObject($field, $object)`.
-    fn normalize_object(&self, field: &str, object: Object) -> Result<Object, Thrown> {
+    /// `PersistentObjectFactory::normalizeObject($field, $object)`.
+    pub(crate) fn persistent_normalize_object(
+        &self,
+        field: &str,
+        object: Object,
+    ) -> Result<Object, Thrown> {
         let configuration = Configuration::instance()?;
 
         if !configuration.is_persistence_available() {
@@ -678,10 +394,11 @@ impl PersistentObjectFactory {
         persistence_manager.reattach(&object)
     }
 
-    /// `initializeInternal()`: schedules every new object for insert
-    /// right after instantiation.
-    fn initialize_internal(self) -> Self {
-        self.after_instantiate(Arc::new(schedule_for_insert), PRIORITY_SCHEDULE_FOR_INSERT)
+    /// `PersistentObjectFactory::initializeInternal()`: schedules every new
+    /// object for insert right after instantiation.
+    pub(crate) fn persistent_initialize_internal(self) -> Self {
+        self.object_initialize_internal()
+            .after_instantiate(Arc::new(schedule_for_insert), PRIORITY_SCHEDULE_FOR_INSERT)
             // Always register the callback that executes inverse relationship callbacks.
             // This is needed even when Foundry is not booted (e.g., when factories are created in data providers
             // without the PHPUnit extension), because the callbacks are populated later during create().
@@ -708,7 +425,7 @@ impl PersistentObjectFactory {
 fn schedule_for_insert(
     object: &Object,
     parameters: &PhpArray,
-    factory_used: &PersistentObjectFactory,
+    factory_used: &Factory,
 ) -> Result<(), Thrown> {
     if !factory_used.is_persisting()? {
         return Ok(());
@@ -734,7 +451,7 @@ fn schedule_for_insert(
 
     // the root factory's hook is the single point where the whole object graph
     // is guaranteed instantiated and wired: persist everything now
-    if factory_used.is_root_factory && factory_used.persist_mode()? == PersistMode::Persist {
+    if factory_used.is_root && factory_used.persist_mode()? == PersistMode::Persist {
         persistence_manager.persist_scheduled()?;
     }
 
@@ -780,62 +497,11 @@ fn is_persistence_enabled() -> Result<bool, Thrown> {
     }
 }
 
-/// `array_merge(...$arrays)`: string keys overwrite, integer keys are
-/// renumbered.
-fn array_merge(arrays: &[PhpArray]) -> PhpArray {
-    let mut merged = PhpArray::new();
-    let mut next = 0;
-    for array in arrays {
-        for (key, value) in array.iter() {
-            match key {
-                Key::Int(_) => {
-                    merged.insert(Key::Int(next), value.clone());
-                    next += 1;
-                }
-                Key::Str(_) => merged.insert(key.clone(), value.clone()),
-            }
-        }
-    }
-    merged
-}
-
-/// A factory as a PHP object.
-#[derive(Debug)]
-struct FactoryObject(PersistentObjectFactory);
-
-impl PhpObject for FactoryObject {
-    fn class(&self) -> &str {
-        self.0.factory_class()
-    }
-
-    fn properties(&self) -> PhpArray {
-        PhpArray::new()
-    }
-
-    fn instance_of(&self, class: &str) -> bool {
-        [
-            "Zenstruck\\Foundry\\Factory",
-            "Zenstruck\\Foundry\\ObjectFactory",
-            "Zenstruck\\Foundry\\Persistence\\PersistentObjectFactory",
-        ]
-        .iter()
-        .any(|parent| parent.eq_ignore_ascii_case(class.trim_start_matches('\\')))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use php_value::{PhpArray, Value, php_array};
-
-    use super::array_merge;
-
-    #[test]
-    fn array_merge_overwrites_string_keys_and_renumbers_int_keys() {
-        let merged = array_merge(&[
-            php_array!["name" => "a", 5 => "x"],
-            php_array!["name" => "b", 9 => "y"],
-        ]);
-        let expected: PhpArray = php_array!["name" => "b", 0 => "x", 1 => "y"];
-        assert_eq!(Value::Array(merged), Value::Array(expected));
+/// `isInMemoryEnabled()`: `false` when Foundry is not booted.
+fn is_in_memory_enabled() -> Result<bool, Thrown> {
+    match Configuration::instance() {
+        Ok(configuration) => Ok(configuration.is_in_memory_enabled()),
+        Err(e) if e.class == "Zenstruck\\Foundry\\Exception\\FoundryNotBooted" => Ok(false),
+        Err(e) => Err(e),
     }
 }
