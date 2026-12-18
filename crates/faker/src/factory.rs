@@ -1,6 +1,6 @@
 //! Port of `Faker\Factory`: a generator with the providers of a locale.
 //!
-//! Only the `en_US` person provider is ported.
+//! Only parts of the `en_US` providers are ported.
 //!
 //! Upstream: fakerphp/faker src/Faker/Factory.php
 

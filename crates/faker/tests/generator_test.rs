@@ -52,3 +52,34 @@ fn unknown_format() {
         Err("Unknown format \"address\"".to_owned())
     );
 }
+
+/// What the port makes after `seed($seed)`: `word()`, `city()` and
+/// `randomElement()`, as the recorder calls them.
+fn words(seed: i64) -> Vec<Value> {
+    let faker = Factory::create();
+    faker.seed(Some(seed));
+    let mut values: Vec<Value> = (0..10).map(|_| Value::from(faker.word())).collect();
+    values.extend((0..10).map(|_| Value::from(faker.city())));
+    for format in ["cityPrefix", "citySuffix"] {
+        values.push(Value::from(faker.format(format).expect(format)));
+    }
+    values.push(Value::from(faker.random_element(&["a", "b", "c"])));
+    values
+}
+
+#[rstest]
+#[case::seed_0(0)]
+#[case::seed_1(1)]
+#[case::seed_42(2)]
+#[case::seed_12345(3)]
+#[case::seed_999999(4)]
+#[case::seed_int32_max(5)]
+#[case::seed_minus_1(6)]
+#[case::seed_2_pow_32(7)]
+fn words_for_seed(#[case] index: usize) {
+    let case = &DATA["words"][index];
+    assert_eq!(
+        words(case["seed"].as_i64().expect("seed")),
+        case["values"].as_array().expect("values").clone()
+    );
+}

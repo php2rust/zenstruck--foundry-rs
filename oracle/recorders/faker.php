@@ -1,7 +1,7 @@
 <?php
 
-// Records PHP's mt_rand() sequences and Faker's names for seeds, for
-// crates/faker/tests/data/faker.json.
+// Records PHP's mt_rand() sequences and Faker's names, words and cities
+// for seeds, for crates/faker/tests/data/faker.json.
 
 require '/oracle/vendor/autoload.php';
 
@@ -37,4 +37,21 @@ foreach ($seeds as $seed) {
     $names[] = ['seed' => $seed, 'values' => $values];
 }
 
-echo json_encode(['mt_rand' => $mtRand, 'names' => $names], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE)."\n";
+$words = [];
+foreach ($seeds as $seed) {
+    $faker = Faker\Factory::create();
+    $faker->seed($seed);
+    $values = [];
+    for ($i = 0; $i < 10; ++$i) {
+        $values[] = $faker->word();
+    }
+    for ($i = 0; $i < 10; ++$i) {
+        $values[] = $faker->city();
+    }
+    $values[] = $faker->cityPrefix();
+    $values[] = $faker->citySuffix();
+    $values[] = $faker->randomElement(['a', 'b', 'c']);
+    $words[] = ['seed' => $seed, 'values' => $values];
+}
+
+echo json_encode(['mt_rand' => $mtRand, 'names' => $names, 'words' => $words], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE)."\n";
