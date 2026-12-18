@@ -192,14 +192,16 @@ impl Factory {
             let type_name = ty.get_name();
 
             // a union or intersection type is not a \ReflectionNamedType
-            if type_name.contains(['|', '&']) || BUILTIN_TYPES.contains(&type_name) {
+            if type_name.contains(['|', '&'])
+                || BUILTIN_TYPES.contains(&type_name.to_ascii_lowercase().as_str())
+            {
                 continue;
             }
 
             if let Some((_, object)) = self
                 .reused_objects
                 .iter()
-                .find(|(class, _)| class == type_name)
+                .find(|(class, _)| class.eq_ignore_ascii_case(type_name))
             {
                 attributes.insert(property.get_name(), Value::Object(object.clone()));
                 continue;
