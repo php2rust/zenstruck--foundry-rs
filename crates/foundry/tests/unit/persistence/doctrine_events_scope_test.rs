@@ -42,7 +42,7 @@ impl DisableDoctrineEvents for Stub {
         };
         let shared = Arc::clone(&self.0);
         Ok(Box::new(move || {
-            shared.lock().unwrap().restorations.push(index)
+            shared.lock().unwrap().restorations.push(index);
         }))
     }
 }
