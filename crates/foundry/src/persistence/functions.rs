@@ -1,10 +1,7 @@
-//! Port of the functions of `Zenstruck\Foundry\Persistence`.
+//! Port of the functions of `Zenstruck\Foundry\Persistence`:
+//! `persistent_factory()`, `persist()`, `refresh()` and `delete()`.
 //!
-//! `persistent_factory()`, `persist()`, `refresh()` and `delete()`, with
-//! the anonymous factory class that `AnonymousFactoryGenerator` makes for
-//! them.
-//!
-//! Upstream: zenstruck/foundry src/Persistence/functions.php src/AnonymousFactoryGenerator.php
+//! Upstream: zenstruck/foundry src/Persistence/functions.php
 
 #![expect(
     clippy::disallowed_types,
@@ -13,63 +10,22 @@
 
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown};
+use php_value::{Object, Thrown};
 
-use super::persistent_object_factory::{Attributes, FactoryDefinition, PersistentObjectFactory};
+use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;
-
-/// The anonymous factory class that `AnonymousFactoryGenerator::create()`
-/// makes: its `class()` is the given class and its `defaults()` are
-/// empty.
-#[derive(Debug)]
-struct AnonymousFactory {
-    factory_class: String,
-    class: String,
-}
-
-impl AnonymousFactory {
-    /// `AnonymousFactoryGenerator::create($class, PersistentObjectFactory::class)`.
-    fn new(class: &str) -> Self {
-        let name = format!(
-            "FoundryAnonymousPersistentObjectFactory_{}",
-            class.replace('\\', "")
-        );
-        // sanitize for anonymous classes
-        let factory_class = name
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-            .collect();
-        Self {
-            factory_class,
-            class: class.to_owned(),
-        }
-    }
-}
-
-impl FactoryDefinition for AnonymousFactory {
-    fn factory_class(&self) -> &str {
-        &self.factory_class
-    }
-
-    fn class(&self) -> &str {
-        &self.class
-    }
-
-    fn defaults(&self) -> Result<Attributes, Thrown> {
-        Ok(Attributes::Array(PhpArray::new()))
-    }
-}
+use crate::factory::{Attributes, Factory, FactoryKind};
 
 /// `persistent_factory($class, $attributes)`.
 ///
 /// # Errors
 ///
 /// What the factory's initialization throws.
-pub fn persistent_factory(
-    class: &str,
-    attributes: Attributes,
-) -> Result<PersistentObjectFactory, Thrown> {
-    PersistentObjectFactory::new(Arc::new(AnonymousFactory::new(class)), attributes)
+pub fn persistent_factory(class: &str, attributes: Attributes) -> Result<Factory, Thrown> {
+    Factory::new(
+        Arc::new(AnonymousFactory::new(class, FactoryKind::PersistentObject)),
+        attributes,
+    )
 }
 
 /// `persist($class, $attributes)`.
@@ -80,7 +36,7 @@ pub fn persistent_factory(
 pub fn persist(class: &str, attributes: Attributes) -> Result<Object, Thrown> {
     persistent_factory(class, attributes)?
         .and_persist()
-        .create(Attributes::default())
+        .create_object(Attributes::default())
 }
 
 /// `refresh($object)`: the refreshed object (PHP assigns it to `$object`,
