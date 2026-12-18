@@ -135,14 +135,14 @@ pub enum Item {
     /// The attributes of an object.
     Attributes(Attributes),
     /// A factory.
-    Factory(Factory),
+    Factory(Box<Factory>),
 }
 
 impl Item {
     /// The item a PHP value is: a factory, or attributes.
     fn of(value: &Value) -> Result<Self, Thrown> {
         if let Some(factory) = Factory::of(value) {
-            return Ok(Self::Factory(factory.clone()));
+            return Ok(Self::Factory(Box::new(factory.clone())));
         }
         Attributes::from_value(value, &format!("{FACTORY}::with"))
             .map(Self::Attributes)
@@ -269,7 +269,10 @@ impl FactoryCollection {
         let first = factories[0].clone();
         Self::new(
             first,
-            Arc::new(move || Ok(factories.iter().cloned().map(Item::Factory).collect())),
+            Arc::new(move || Ok(factories
+                .iter()
+                .map(|factory| Item::Factory(Box::new(factory.clone())))
+                .collect())),
         )
     }
 
@@ -378,7 +381,7 @@ impl FactoryCollection {
         let mut i = 1;
         for attributes_or_factory in (self.items)()? {
             match attributes_or_factory {
-                Item::Factory(factory) => factories.push(factory),
+                Item::Factory(factory) => factories.push(*factory),
                 Item::Attributes(attributes) => {
                     factories.push(
                         self.factory
@@ -434,7 +437,7 @@ impl FactoryCollection {
                     .map(|(factory, value)| {
                         let mut attributes = PhpArray::new();
                         attributes.insert(field.as_str(), value.clone());
-                        Item::Factory(factory.with(Attributes::Array(attributes)))
+                        Item::Factory(Box::new(factory.with(Attributes::Array(attributes))))
                     })
                     .collect())
             }),
@@ -461,7 +464,7 @@ impl FactoryCollection {
             Arc::new(move || {
                 factories
                     .iter()
-                    .map(|factory| callback(factory).map(Item::Factory))
+                    .map(|factory| callback(factory).map(|factory| Item::Factory(Box::new(factory))))
                     .collect()
             }),
         )
@@ -536,7 +539,7 @@ impl FactoryCollection {
                     .zip(1_i64..)
                     .map(|(factory, index)| {
                         apply_state(factory, &reflection_method, &state_method_name, &attributes(index)?)
-                            .map(Item::Factory)
+                            .map(|factory| Item::Factory(Box::new(factory)))
                     })
                     .collect()
             }),
