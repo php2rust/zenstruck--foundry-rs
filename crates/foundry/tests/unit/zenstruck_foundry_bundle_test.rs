@@ -66,7 +66,7 @@ const INSTANTIATOR: &str = "Zenstruck\\Foundry\\Object\\Instantiator";
 /// `setUp()`: the container.
 fn set_up() -> ContainerBuilder {
     for (package, version) in DATA["versions"].as_object().expect("versions") {
-        set_installed_versions([(package.as_str(), version.as_str().expect("a version"))]);
+        set_installed_versions([(package.as_str(), version.as_str())]);
     }
     let mut container = ContainerBuilder::new();
     container.set_class_registry(CLASSES.clone());
