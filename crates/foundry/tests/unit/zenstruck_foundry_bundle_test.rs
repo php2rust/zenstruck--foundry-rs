@@ -343,7 +343,9 @@ fn auto_reset_mode_cannot_be_used_with_migration_configurations() {
     let e = build_configuration(&[php_array![
         "orm" => php_array!["reset" => php_array![
             "mode" => "auto",
-            "migrations" => php_array!["configurations" => php_array![file!()]],
+            "migrations" => php_array!["configurations" => php_array![
+                concat!(env!("CARGO_MANIFEST_DIR"), "/tests/unit/zenstruck_foundry_bundle_test.rs"),
+            ]],
         ]],
     ]])
     .unwrap_err();

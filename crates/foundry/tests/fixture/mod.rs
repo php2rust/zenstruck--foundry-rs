@@ -115,6 +115,6 @@ pub fn objects(values: &[Value]) -> Vec<Object> {
 }
 
 /// An array of attributes.
-pub fn attributes(array: PhpArray) -> Attributes {
+pub const fn attributes(array: PhpArray) -> Attributes {
     Attributes::Array(array)
 }
