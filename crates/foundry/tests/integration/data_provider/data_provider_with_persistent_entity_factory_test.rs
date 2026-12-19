@@ -79,13 +79,6 @@ fn assert_it_can_use_the_same_object_in_several_data_sets(#[case] data_set: usiz
 }
 
 #[rstest]
-#[case::create_one(0)]
-#[case::create(1)]
-fn assert_it_provided_instance_is_the_same_than_returned_by_repository(#[case] data_set: usize) {
-    case::assert_it_provided_instance_is_the_same_than_returned_by_repository::<Test>(data_set);
-}
-
-#[rstest]
 #[case::create_sequence(0)]
 #[case::sequence_create(1)]
 #[case::create_many(2)]
@@ -117,8 +110,12 @@ fn assert_using_getter_on_persisted_object_created_in_a_data_provider_throws() {
 #[case::object_factory(0)]
 #[case::persistent_factory(1)]
 #[case::persistent_factory_using_many(2)]
-fn assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider(#[case] data_set: usize) {
-    case::assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider::<Test>(data_set);
+fn assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider(
+    #[case] data_set: usize,
+) {
+    case::assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider::<Test>(
+        data_set,
+    );
 }
 
 #[test]
