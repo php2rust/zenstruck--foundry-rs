@@ -12,7 +12,7 @@ use foundry::factory::Attributes;
 use foundry::persistence::persistent_object_factory::PRIORITY_SCHEDULE_FOR_INSERT;
 use php_value::{PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_event_manager::{
-    EventArgs, EventListener, EventListenerRegistry as _, ListenerError, undefined_method,
+    EventArgs, EventListener, ListenerError, undefined_method,
 };
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_orm::run_now::run_now;
