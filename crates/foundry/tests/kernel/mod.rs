@@ -38,10 +38,11 @@ pub mod own_process;
 pub mod services;
 mod timing;
 
+use std::io::Write as _;
 use std::path::Path;
 use std::result::Result as StdResult;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Once, PoisonError};
-use std::{env, fs, process};
+use std::{env, fs, io, process, thread};
 
 use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
@@ -677,12 +678,34 @@ pub fn mongo_url() -> Option<String> {
     env::var("MONGO_URL").ok().filter(|url| !url.is_empty())
 }
 
+/// Whether the running test has to be skipped, as there is no MongoDB
+/// server: says so on the process's standard error, which the test harness
+/// does not capture (it hides the output of `eprintln!()` in a test that
+/// passes).
+///
+/// # Panics
+///
+/// With `FOUNDRY_REQUIRE_MONGO=1`: a skipped test passes in Rust, so a run
+/// that counts the MongoDB tests must not skip any.
+pub fn skip_without_mongo() -> bool {
+    if mongo_url().is_some() {
+        return false;
+    }
+    let thread = thread::current();
+    let test = thread.name().unwrap_or_default();
+    assert!(
+        env::var_os("FOUNDRY_REQUIRE_MONGO").is_none_or(|required| required != "1"),
+        "{test} needs MongoDB (FOUNDRY_REQUIRE_MONGO=1), but there is no MONGO_URL"
+    );
+    writeln!(io::stderr(), "skipped: no MONGO_URL: {test}").expect("standard error");
+    true
+}
+
 /// `RequiresMongo::_requiresMongo()`: skips the test without a server.
 #[macro_export]
 macro_rules! requires_mongo {
     () => {
-        if $crate::kernel::mongo_url().is_none() {
-            eprintln!("skipped: MongoDB not available (MONGO_URL is not set)");
+        if $crate::kernel::skip_without_mongo() {
             return;
         }
     };
