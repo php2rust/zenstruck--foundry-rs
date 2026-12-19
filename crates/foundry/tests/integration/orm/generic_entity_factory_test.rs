@@ -13,8 +13,10 @@ use php_value::{Object, PhpArray, Value, php_array};
 use rstest::rstest;
 
 use crate::fixture::classes::GENERIC_ENTITY;
-use crate::fixture::factories::{EmptyConstructorFactory, GenericEntityFactory};
-use crate::fixture::{call, s};
+use crate::fixture::factories::{
+    EmptyConstructorFactory, GenericEntityFactory, GenericProxyEntityFactory,
+};
+use crate::fixture::{assert_throws, call, s};
 use crate::integration::persistence::generic_factory_test_case::{
     self as case, GenericFactoryTestCase,
 };
@@ -303,5 +305,17 @@ fn after_persist_callback_can_decide_if_flush_is_performed_afterwards(
 
     case::ok(
         case::ok(Factory::assert(&factory)).exists(&Value::from(php_array!["prop1" => expected])),
+    );
+}
+
+#[test]
+fn it_throws_when_proxy_is_used_with_symfony_8() {
+    let _test = case::test::<GenericEntityFactoryTest>();
+    let definition: Arc<dyn FactoryDefinition> = Arc::new(GenericProxyEntityFactory);
+
+    assert_throws(
+        Factory::create_one(definition, Attributes::default()),
+        "LogicException",
+        "PersistentProxyObjectFactory can no longer be used with Symfony 8",
     );
 }
