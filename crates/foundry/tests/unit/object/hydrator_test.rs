@@ -12,7 +12,7 @@ use php2rust_doctrine_persistence::php_reflection::{
     ClassInfo, PropertyInfo, ReflectionProperty, class_info, register_class,
 };
 
-use crate::fixture::classes::OBJECT1;
+use crate::fixture::classes::{OBJECT1, SNAPSHOT_CHILD};
 use crate::fixture::{call, entity, prop, register, s};
 
 /// `Doctrine\Common\Collections\Collection`.
@@ -50,17 +50,26 @@ fn foo_accessors(class: &str) {
     );
 }
 
+/// The property `$name` that `$class` or its nearest parent declares.
+fn declared_property(class: &str, name: &str) -> Option<ReflectionProperty> {
+    ReflectionProperty::new(class, name).ok().or_else(|| {
+        let info = class_info(class)?;
+        declared_property(info.parent()?, name)
+    })
+}
+
 /// `(array) $object`: the properties, private ones as
-/// `"\0Class\0name"` and protected ones as `"\0*\0name"`.
+/// `"\0Class\0name"` and protected ones as `"\0*\0name"`. The port's
+/// objects name a shadowed private property so already.
 fn array_cast(object: &Object) -> PhpArray {
     let mut array = PhpArray::new();
     for (key, value) in object.properties().iter() {
         let name = String::from_utf8_lossy(&key.bytes()).into_owned();
-        let key = match ReflectionProperty::new(object.class(), &name) {
-            Ok(property) if property.is_private() => {
+        let key = match declared_property(object.class(), &name) {
+            Some(property) if property.is_private() => {
                 format!("\0{}\0{name}", property.class())
             }
-            Ok(property) if property.is_protected() => format!("\0*\0{name}"),
+            Some(property) if property.is_protected() => format!("\0*\0{name}"),
             _ => name,
         };
         array.insert(Key::from(key), value.clone());
@@ -283,4 +292,24 @@ fn can_hydrate_from_snapshot_with_own_protected_property() {
     hydrate_from_snapshot(&object, &snapshot).unwrap();
 
     assert_eq!(s("original"), call(&object, "getFoo", &[]));
+}
+
+#[test]
+fn can_hydrate_from_snapshot_with_inherited_properties() {
+    register();
+    let object = construct(SNAPSHOT_CHILD, &[]).unwrap();
+
+    let snapshot = array_cast(&object);
+
+    force_set(&object, "childPublic", &s("overwritten")).unwrap();
+
+    hydrate_from_snapshot(&object, &snapshot).unwrap();
+
+    assert_eq!(s("child-public"), prop(&object, "childPublic"));
+    assert_eq!(s("child-private"), call(&object, "childPrivate", &[]));
+    assert_eq!(s("parent-private"), call(&object, "parentPrivate", &[]));
+    assert_eq!(s("parent-protected"), call(&object, "parentProtected", &[]));
+    // a private property shadowed by a child keeps one value per declaring scope
+    assert_eq!(s("child-shadowed"), call(&object, "childShadowed", &[]));
+    assert_eq!(s("parent-shadowed"), call(&object, "parentShadowed", &[]));
 }
