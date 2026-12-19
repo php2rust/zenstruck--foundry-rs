@@ -4,10 +4,13 @@
 //! the first kernel of a [`Configuration`] compiles its container, and the
 //! next ones get a builder with the same compiled definitions, aliases and
 //! parameters. The services are not shared: each kernel creates its own.
+//! An empty file stands for PHP's dumped container: `Kernel` warms the
+//! cache up only when that file is new.
 //!
 //! Upstream: none
 
 use std::collections::HashMap;
+use std::fs;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use symfony_dependency_injection::alias::Alias;
@@ -87,6 +90,15 @@ impl CompilerPassInterface for KeepCompiledContainer {
                 removed_ids,
             },
         );
+        let parameter = |name| {
+            let value = container.get_parameter(name)?;
+            Ok(value
+                .to_php_string()
+                .map_or_else(String::new, |s| s.to_string_lossy().into_owned()))
+        };
+        let build_dir: Result<String> = parameter("kernel.build_dir");
+        let class: Result<String> = parameter("kernel.container_class");
+        fs::write(format!("{}/{}.php", build_dir?, class?), b"").expect("the container's file");
         self.compile.stop();
         Ok(())
     }
