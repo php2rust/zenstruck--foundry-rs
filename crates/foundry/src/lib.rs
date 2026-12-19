@@ -17,6 +17,7 @@ pub mod factory_registry;
 pub mod faker_adapter;
 pub mod functions;
 pub mod lazy_value;
+pub mod mongo;
 pub mod object;
 mod object_factory;
 pub mod orm;
@@ -24,6 +25,7 @@ pub mod persistence;
 mod poison;
 pub mod services;
 pub mod story;
+pub mod symfony_console;
 pub mod test;
 pub mod zenstruck_foundry_bundle;
 

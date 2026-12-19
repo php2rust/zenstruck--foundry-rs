@@ -4,8 +4,8 @@
 //!
 //! What PHP decides with `class_exists()` and `is_a()` is decided by the
 //! container's class registry. `PHP_VERSION_ID` is 8.4 (the oracle's
-//! PHP). Kernels with symfony/maker-bundle or `DoctrineMongoDBBundle` are
-//! refused: `config/makers.php` and `config/mongo.php` are not ported.
+//! PHP). Kernels with symfony/maker-bundle are refused:
+//! `config/makers.php` is not ported.
 //! `boot()` (`Configuration::boot()`) is not ported yet: it needs Foundry's
 //! run-time services.
 //!
@@ -44,6 +44,7 @@ use symfony_http_kernel::bundle::AbstractBundle;
 
 use crate::config::{self, ORM_RESETTER};
 use crate::dependency_injection::{AsFixtureStoryCompilerPass, InMemoryCompilerPass};
+use crate::mongo::mongo_schema_resetter::MONGO_RESETTER;
 use crate::services;
 
 /// `ZenstruckFoundryBundle::class`.
@@ -717,9 +718,7 @@ fn configure_persistence(
     }
 
     if mongo {
-        return Err(Error::logic(
-            "zenstruck/foundry's config/mongo.php (DoctrineMongoDBBundle) is not ported.",
-        ));
+        configure_mongo(configurator, container, &array(config, "mongo"))?;
     }
     Ok(())
 }
@@ -777,6 +776,23 @@ fn configure_orm(
         resetter.replace_argument("$configurations", configurations)?;
     }
     drop(c);
+    Ok(())
+}
+
+/// `configureMongo($configurator, $container, $mongoConfig)`.
+fn configure_mongo(
+    configurator: &ContainerConfigurator,
+    container: &SharedContainer,
+    mongo_config: &PhpArray,
+) -> Result<()> {
+    import(configurator, "../config/mongo.php")?;
+
+    lock(container)
+        .get_definition(MONGO_RESETTER)?
+        .replace_argument(
+            0_i64,
+            get(&array(mongo_config, "reset"), "document_managers").clone(),
+        )?;
     Ok(())
 }
 

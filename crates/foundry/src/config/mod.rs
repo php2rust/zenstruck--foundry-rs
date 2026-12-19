@@ -3,13 +3,13 @@
 //! what the `PhpFileLoader` that loads it runs.
 //!
 //! `makers.php` (loaded only when symfony/maker-bundle is a bundle of the
-//! kernel) and `mongo.php` (only with `DoctrineMongoDBBundle`) are not
-//! ported: the bundle refuses those kernels.
+//! kernel) is not ported: the bundle refuses those kernels.
 //!
 //! Upstream: none
 
 mod command_stubs;
 mod in_memory;
+mod mongo;
 mod orm;
 mod persistence;
 mod services;
@@ -34,6 +34,7 @@ type Configure = fn(&ConfigArguments) -> Result<()>;
 const FILES: &[(&str, Configure)] = &[
     ("command_stubs.php", command_stubs::configure),
     ("in_memory.php", in_memory::configure),
+    ("mongo.php", mongo::configure),
     ("orm.php", orm::configure),
     ("persistence.php", persistence::configure),
     ("services.php", services::configure),

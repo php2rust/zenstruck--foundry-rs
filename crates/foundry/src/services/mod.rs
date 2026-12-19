@@ -26,6 +26,7 @@ use symfony_dependency_injection::argument::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_event_dispatcher::dependency_injection::CallableObject;
+use symfony_http_kernel::kernel::kernel_of;
 use symfony_http_kernel::services::argument;
 
 pub use self::object::ServiceObject;
@@ -35,6 +36,9 @@ use crate::configuration::Configuration;
 use crate::factory::FactoryDefinition;
 use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
+use crate::mongo::mongo_persistence_strategy::MongoPersistenceStrategy;
+pub use crate::mongo::mongo_schema_resetter::MONGO_RESETTER;
+use crate::mongo::mongo_schema_resetter::MongoSchemaResetter;
 use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
@@ -55,6 +59,7 @@ const FAKER_FACTORY: &str = "Faker\\Factory";
 const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
 const IN_MEMORY_REPOSITORY_REGISTRY: &str =
     "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
+const KERNEL_INTERFACE: &str = "Symfony\\Component\\HttpKernel\\KernelInterface";
 const FACTORY_REGISTRY_INTERFACE: &str = "Zenstruck\\Foundry\\FactoryRegistryInterface";
 /// The classes of fakerphp/faker that the services use: PHP autoloads
 /// them at run time.
@@ -271,6 +276,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_configuration(registry);
     register_events(registry);
     register_persistence(registry);
+    register_mongo(registry);
     register_load_fixtures_command(registry);
 }
 
@@ -489,6 +495,9 @@ fn register_load_fixtures_command(registry: &mut ClassRegistry) {
 
     add(registry, LoadFixturesCommand::CLASS, |arguments| {
         let class = LoadFixturesCommand::CLASS;
+        let kernel = argument(arguments, 2, "kernel");
+        let kernel = kernel_of(&kernel)
+            .ok_or_else(|| type_error(class, 2, "kernel", KERNEL_INTERFACE, &kernel))?;
         let command = LoadFixturesCommand::command(
             required(
                 arguments,
@@ -498,6 +507,7 @@ fn register_load_fixtures_command(registry: &mut ClassRegistry) {
                 FixtureStoryResolver::CLASS,
             )?,
             before_first_test_resetters(argument(arguments, 1, "databaseResetters")),
+            Arc::downgrade(&kernel),
             required(
                 arguments,
                 class,
@@ -571,6 +581,32 @@ fn register_persistence(registry: &mut ClassRegistry) {
         Ok(ServiceObject::value(
             SchemaDatabaseResetter::CLASS,
             &[ORM_RESETTER],
+            Arc::new(service),
+        ))
+    });
+}
+
+fn register_mongo(registry: &mut ClassRegistry) {
+    add(registry, MongoPersistenceStrategy::CLASS, |arguments| {
+        let strategy: Arc<dyn PersistenceStrategy> = Arc::new(MongoPersistenceStrategy::new(
+            argument(arguments, 0, "registry"),
+        ));
+        Ok(ServiceObject::value(
+            MongoPersistenceStrategy::CLASS,
+            &[],
+            strategy,
+        ))
+    });
+
+    add(registry, MongoSchemaResetter::CLASS, |arguments| {
+        let resetter = MongoSchemaResetter::new(strings(arguments, 0, "managers"));
+        let service = ResetterService {
+            before_first_test: None,
+            before_each_test: Some(Arc::new(resetter)),
+        };
+        Ok(ServiceObject::value(
+            MongoSchemaResetter::CLASS,
+            &[MONGO_RESETTER],
             Arc::new(service),
         ))
     });
