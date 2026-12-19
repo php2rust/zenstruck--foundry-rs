@@ -82,7 +82,7 @@ src/Faker/Provider/Person.php	Person	80	ported	crates/faker/src/provider/person.
 src/Faker/Provider/PhoneNumber.php	PhoneNumber	237	pending	
 src/Faker/Provider/Text.php	Text	117	pending	
 src/Faker/Provider/UserAgent.php	UserAgent	106	pending	
-src/Faker/Provider/Uuid.php	Uuid	37	pending	
+src/Faker/Provider/Uuid.php	Uuid	37	ported	crates/faker/src/provider/uuid.rs
 src/Faker/Provider/ar_EG/Address.php	Address	167	pending	
 src/Faker/Provider/ar_EG/Color.php	Color	58	pending	
 src/Faker/Provider/ar_EG/Company.php	Company	56	pending	

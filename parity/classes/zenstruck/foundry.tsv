@@ -14,7 +14,7 @@ src/Attribute/AsFixture.php	AsFixture	11	pending
 src/Attribute/AsFoundryHook.php	AsFoundryHook	13	pending	
 src/Attribute/ResetDatabase.php	ResetDatabase	5	pending	
 src/Attribute/WithStory.php	WithStory	14	pending	
-src/Command/LoadFixturesCommand.php	LoadFixturesCommand	114	pending	
+src/Command/LoadFixturesCommand.php	LoadFixturesCommand	114	ported	crates/foundry/src/command/load_fixtures_command.rs
 src/Command/StubCommand.php	StubCommand	19	pending	
 src/Configuration.php	Configuration	130	ported	crates/foundry/src/configuration.rs
 src/DependencyInjection/AsFixtureStoryCompilerPass.php	AsFixtureStoryCompilerPass	42	ported	crates/foundry/src/dependency_injection/as_fixture_story_compiler_pass.rs
@@ -72,10 +72,10 @@ src/ORM/ResetDatabase/MigrateDatabaseResetter.php	MigrateDatabaseResetter	37	pen
 src/ORM/ResetDatabase/OrmResetter.php	OrmResetter	7	pending	
 src/ORM/ResetDatabase/ResetDatabaseMode.php	ResetDatabaseMode	8	pending	
 src/ORM/ResetDatabase/SchemaDatabaseResetter.php	SchemaDatabaseResetter	33	ported	crates/foundry/src/orm/reset_database/schema_database_resetter.rs
-src/Object/Event/AfterInstantiate.php	AfterInstantiate	17	pending	
-src/Object/Event/BeforeInstantiate.php	BeforeInstantiate	17	pending	
-src/Object/Event/Event.php	Event	6	pending	
-src/Object/Event/HookListenerFilter.php	HookListenerFilter	20	pending	
+src/Object/Event/AfterInstantiate.php	AfterInstantiate	17	ported	crates/foundry/src/object/event.rs
+src/Object/Event/BeforeInstantiate.php	BeforeInstantiate	17	ported	crates/foundry/src/object/event.rs
+src/Object/Event/Event.php	Event	6	ported	crates/foundry/src/object/event.rs
+src/Object/Event/HookListenerFilter.php	HookListenerFilter	20	ported	crates/foundry/src/object/event.rs
 src/Object/Hydrator.php	Hydrator	178	ported	crates/foundry/src/object/hydrator.rs
 src/Object/Instantiator.php	Instantiator	138	ported	crates/foundry/src/object/instantiator.rs
 src/Object/PropertyLocator.php	PropertyLocator	14	ported	crates/foundry/src/object/property_locator.rs
@@ -95,7 +95,7 @@ src/PHPUnit/ResetDatabase/ResetDatabaseOnPreparationStarted.php	ResetDatabaseOnP
 src/PHPUnit/ResetDatabase/ResetDatabaseOnTestSuiteStarted.php	ResetDatabaseOnTestSuiteStarted	65	pending	
 src/PHPUnit/ShutdownFoundryOnTestFinished.php	ShutdownFoundryOnTestFinished	11	pending	
 src/Persistence/DoctrineEventsScope.php	DoctrineEventsScope	43	ported	crates/foundry/src/persistence/doctrine_events_scope.rs
-src/Persistence/Event/AfterPersist.php	AfterPersist	18	pending	
+src/Persistence/Event/AfterPersist.php	AfterPersist	18	ported	crates/foundry/src/persistence/event.rs
 src/Persistence/Exception/NoPersistenceStrategy.php	NoPersistenceStrategy	12	ported	crates/foundry/src/exception.rs
 src/Persistence/Exception/NotEnoughObjects.php	NotEnoughObjects	4	pending	
 src/Persistence/Exception/ObjectHasUnsavedChanges.php	ObjectHasUnsavedChanges	11	ported	crates/foundry/src/exception.rs
@@ -125,8 +125,8 @@ src/Persistence/ResetDatabase/ResetDatabaseManager.php	ResetDatabaseManager	64	p
 src/Persistence/functions.php	-	89	ported	crates/foundry/src/persistence/functions.rs
 src/Story.php	Story	115	ported	crates/foundry/src/story.rs
 src/Story/Event/StateAddedToStory.php	StateAddedToStory	9	pending	
-src/Story/FixtureStoryNotFound.php	FixtureStoryNotFound	18	pending	
-src/Story/FixtureStoryResolver.php	FixtureStoryResolver	44	pending	
+src/Story/FixtureStoryNotFound.php	FixtureStoryNotFound	18	ported	crates/foundry/src/story/fixture_story_resolver.rs
+src/Story/FixtureStoryResolver.php	FixtureStoryResolver	44	ported	crates/foundry/src/story/fixture_story_resolver.rs
 src/StoryRegistry.php	StoryRegistry	50	ported	crates/foundry/src/story.rs
 src/Test/Factories.php	Factories Factories CommonFactories	67	ported	crates/foundry/src/test/factories.rs
 src/Test/ResetDatabase.php	ResetDatabase ResetDatabase CommonResetDatabase	78	ported	crates/foundry/src/test/reset_database.rs
