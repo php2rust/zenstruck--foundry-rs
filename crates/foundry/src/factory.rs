@@ -26,8 +26,8 @@
 )]
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::sync::{Arc, Mutex};
+use std::{fmt, mem};
 
 use faker::Generator;
 use php_value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
@@ -39,6 +39,7 @@ use crate::lazy_value::LazyValue;
 use crate::object::instantiator::{InstantiatorCallable, Parameter};
 use crate::persistence::doctrine_events_scope::DoctrineEventsScope;
 use crate::persistence::persist_mode::PersistMode;
+use crate::poison::ignore_poison;
 
 /// `Zenstruck\Foundry\Factory`.
 pub const FACTORY: &str = "Zenstruck\\Foundry\\Factory";
@@ -315,6 +316,31 @@ pub(crate) fn ordered<T: Clone>(hooks: &Hooks<T>) -> Vec<T> {
 /// side of a relationship.
 pub(crate) type InverseRelationshipCallback = Box<dyn FnOnce(&Object) -> Result<(), Thrown> + Send>;
 
+/// `$inverseRelationshipCallbacks`: what the normalization of the
+/// parameters left for the new object, which the `afterInstantiate()`
+/// hook of the same `create()` takes. A clone starts without any (PHP
+/// copies the array, which is empty outside `create()`).
+#[derive(Default)]
+pub(crate) struct InverseRelationshipCallbacks(Mutex<Vec<InverseRelationshipCallback>>);
+
+impl Clone for InverseRelationshipCallbacks {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl InverseRelationshipCallbacks {
+    /// `$this->inverseRelationshipCallbacks[] = $callback`.
+    pub(crate) fn push(&self, callback: InverseRelationshipCallback) {
+        self.0.lock().unwrap_or_else(ignore_poison).push(callback);
+    }
+
+    /// Takes the callbacks, leaving none.
+    pub(crate) fn take(&self) -> Vec<InverseRelationshipCallback> {
+        mem::take(&mut *self.0.lock().unwrap_or_else(ignore_poison))
+    }
+}
+
 /// A factory: `Factory`, `ArrayFactory`, `ObjectFactory` or
 /// `PersistentObjectFactory`, as its definition says.
 #[derive(Clone)]
@@ -341,10 +367,10 @@ pub struct Factory {
     /// `PersistentObjectFactory::$disabledDoctrineEventClasses`: `None`
     /// when not requested, an empty list for all.
     pub(crate) disabled_doctrine_event_classes: Option<Vec<String>>,
-    /// `$inverseRelationshipCallbacks`: what the normalization of the
-    /// parameters left for the new object. Clones share it; a `create()`
-    /// takes them all in its `afterInstantiate()` hook.
-    pub(crate) inverse_relationship_callbacks: Arc<Mutex<Vec<InverseRelationshipCallback>>>,
+    /// `$inverseRelationshipCallbacks`.
+    pub(crate) inverse_relationship_callbacks: InverseRelationshipCallbacks,
+    /// `PersistentObjectFactory::$skipInverseWiringFields`.
+    pub(crate) skip_inverse_wiring_fields: Vec<String>,
 }
 
 impl fmt::Debug for Factory {
@@ -396,7 +422,8 @@ impl Factory {
             is_root: true,
             doctrine_events_scope: None,
             disabled_doctrine_event_classes: None,
-            inverse_relationship_callbacks: Arc::default(),
+            inverse_relationship_callbacks: InverseRelationshipCallbacks::default(),
+            skip_inverse_wiring_fields: Vec::new(),
         };
 
         let definition = Arc::clone(&factory.definition);

@@ -3,9 +3,8 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: the in-memory repositories, auto-refresh, data providers,
-//! Foundry's events, and the wiring of the inverse side of a `OneToOne` or a `OneToMany` (a factory that needs it
-//! fails with a `LogicException`).
+//! Not ported: the in-memory repositories, auto-refresh, data providers
+//! and Foundry's events.
 //!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
@@ -16,11 +15,11 @@
     reason = "a factory's definition and hooks are shared by its clones (Arc), as PHP clones share them"
 )]
 
-use std::mem;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 
 use php_value::object::EnumCase;
 use php_value::{Key, Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::php_reflection::PropertyType;
 use rand::Rng;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
@@ -30,14 +29,15 @@ use super::relationship::RelationshipMetadata;
 use super::repository_assertions::RepositoryAssertions;
 use super::repository_decorator::RepositoryDecorator;
 use crate::configuration::Configuration;
-use crate::exception::{logic, not_ported};
+use crate::exception::logic;
 use crate::factory::{
     AfterPersist, Attributes, Factory, FactoryDefinition, FactoryKind, InverseRelationshipCallback,
     ordered,
 };
 use crate::factory_collection::FactoryCollection;
-use crate::object::hydrator;
-use crate::poison::ignore_poison;
+use crate::functions::set;
+use crate::lazy_value::force;
+use crate::object::{hydrator, property_locator};
 
 /// `PersistentObjectFactory::PRIORITY_SCHEDULE_FOR_INSERT`.
 pub const PRIORITY_SCHEDULE_FOR_INSERT: i64 = -10;
@@ -453,12 +453,11 @@ impl Factory {
 
             // handle inverse OneToOne
             if let Some(RelationshipMetadata::OneToOne {
-                is_owning: false, ..
+                is_owning: false,
+                inverse_field,
             }) = relationship_metadata
             {
-                return Err(not_ported(
-                    "The inverse side of a OneToOne relationship in a factory",
-                ));
+                return self.normalize_inverse_one_to_one(field, &factory, inverse_field);
             }
 
             value = factory.value();
@@ -500,13 +499,140 @@ impl Factory {
 
         let collection = collection.not_root_factory();
 
-        if let Some(RelationshipMetadata::OneToMany { .. }) = inverse_relationship_metadata {
-            return Err(not_ported(
-                "The inverse side of a OneToMany relationship in a factory",
-            ));
+        if let Some(RelationshipMetadata::OneToMany {
+            inverse_field,
+            collection_index_by_path,
+        }) = inverse_relationship_metadata
+        {
+            // this factory's accessor (see the callback below) is the single wiring agent
+            // for its own collection: children must not silently touch it from their side
+            let skipped = inverse_field.clone();
+            let collection = collection.map(move |factory| {
+                Ok(if factory.kind() == FactoryKind::PersistentObject {
+                    factory.skip_inverse_wiring_for(&skipped)
+                } else {
+                    factory.clone()
+                })
+            })?;
+
+            let this = self.clone();
+            let field = field.to_owned();
+            self.push_inverse_relationship_callback(Box::new(move |object| {
+                let reused_objects: Vec<Value> =
+                    this.reused_objects().into_iter().map(Value::Object).collect();
+                let mut attributes = PhpArray::new();
+                attributes.insert(inverse_field.as_str(), Value::Object(object.clone()));
+                let inverse_objects = collection
+                    .reuse(&reused_objects)?
+                    .with_persist_mode(if this.is_persisting()? {
+                        PersistMode::NoPersistButScheduleForInsert
+                    } else {
+                        PersistMode::WithoutPersisting
+                    })
+                    .create(Attributes::Array(attributes))?;
+
+                // indexed collection: bypass adders, which would lose the keys
+                if let Some(index_by_path) = &collection_index_by_path {
+                    for inverse_object in &inverse_objects {
+                        let key = match inverse_object {
+                            Value::Object(inverse_object) => index_key(inverse_object, index_by_path)?,
+                            _ => None,
+                        };
+                        hydrator::add(object, &field, inverse_object, key)?;
+                    }
+                } else {
+                    this.hydrator()?.add_all(object, &field, &inverse_objects)?;
+                }
+                Ok(())
+            }));
+
+            // creation delegated to tempAfterInstantiate hook - return empty array here
+            return Ok(PhpArray::new());
         }
 
         self.factory_normalize_collection(field, &collection)
+    }
+
+    /// The inverse side of a `OneToOne` in `normalizeParameter()`: the
+    /// factory `value` makes the object on the other side.
+    fn normalize_inverse_one_to_one(
+        &self,
+        field: &str,
+        value: &Self,
+        inverse_field: String,
+    ) -> Result<Value, Thrown> {
+        let mut reused_objects: Vec<Value> =
+            self.reused_objects().into_iter().map(Value::Object).collect();
+        reused_objects.extend(value.reused_objects().into_iter().map(Value::Object));
+        let value = value
+            .reuse(&reused_objects)?
+            .with_persist_mode(if self.is_persisting()? {
+                PersistMode::NoPersistButScheduleForInsert
+            } else {
+                PersistMode::WithoutPersisting
+            });
+
+        let allows_null = |class: &str, property: &str| {
+            property_locator::find(class, property)
+                .and_then(|property| property.get_type().map(PropertyType::allows_null))
+        };
+        let field_type = allows_null(self.class(), field);
+        let inverse_field_type = allows_null(value.class(), &inverse_field);
+
+        if field_type == Some(true) {
+            let field = field.to_owned();
+            self.push_inverse_relationship_callback(Box::new(move |object| {
+                let mut attributes = PhpArray::new();
+                attributes.insert(inverse_field.as_str(), Value::Object(object.clone()));
+                let inverse_object = value.create_object(Attributes::Array(attributes))?;
+
+                set(object, &field, &Value::Object(inverse_object))?;
+                Ok(())
+            }));
+
+            // we're using "force" here to avoid a potential type check in a setter
+            return Ok(force(Value::Null));
+        }
+
+        if inverse_field_type == Some(true) {
+            let mut attributes = PhpArray::new();
+            // we're using "force" here to avoid a potential type check in a setter
+            attributes.insert(inverse_field.as_str(), force(Value::Null));
+            let inverse_object = value.create_object(Attributes::Array(attributes))?;
+
+            let wired = inverse_object.clone();
+            self.push_inverse_relationship_callback(Box::new(move |object| {
+                set(&wired, &inverse_field, &Value::Object(object.clone()))?;
+                Ok(())
+            }));
+
+            return Ok(Value::Object(inverse_object));
+        }
+
+        let message = if field_type.is_none() || inverse_field_type.is_none() {
+            format!(
+                "Cannot handle inverse OneToOne relationship: cannot determine types of \"{}::${field}\" and \"{}::${inverse_field}\", please and type to the properties.",
+                self.class(),
+                value.class()
+            )
+        } else {
+            format!(
+                "Cannot handle inverse OneToOne relationship: both \"{}::${field}\" and \"{}::${inverse_field}\" are not nullable, which will result in a circular dependency.",
+                self.class(),
+                value.class()
+            )
+        };
+        Err(Thrown::new("InvalidArgumentException", message, 0))
+    }
+
+    /// `skipInverseWiringFor($field)`: the inverse side of the field will
+    /// not be silently wired when this factory's object is created: the
+    /// owner of the relation does the wiring itself.
+    #[must_use]
+    pub fn skip_inverse_wiring_for(&self, field: &str) -> Self {
+        let mut clone = self.clone();
+        clone.skip_inverse_wiring_fields.push(field.to_owned());
+        clone
     }
 
     /// `PersistentObjectFactory::normalizeObject($field, $object)`.
@@ -534,16 +660,26 @@ impl Factory {
         )?;
 
         match inverse_relationship {
-            Some(RelationshipMetadata::OneToOne { .. }) => {
-                return Err(not_ported(
-                    "The inverse side of a OneToOne relationship in a factory",
-                ));
+            Some(RelationshipMetadata::OneToOne { inverse_field, .. }) => {
+                let inverse_object = object.clone();
+                self.push_inverse_relationship_callback(Box::new(move |new_object| {
+                    // `forceSet(..., catchErrors: true)`
+                    let _ = hydrator::force_set(
+                        &inverse_object,
+                        &inverse_field,
+                        &Value::Object(new_object.clone()),
+                    );
+                    Ok(())
+                }));
             }
             Some(RelationshipMetadata::ManyToOne {
                 inverse_field,
                 collection_index_by_path,
-            }) => {
-                // `skipInverseWiringFor()` is not ported: no field is skipped
+            }) if !self
+                .skip_inverse_wiring_fields
+                .iter()
+                .any(|skipped| skipped == field) =>
+            {
                 let inverse_object = object.clone();
                 self.push_inverse_relationship_callback(Box::new(move |new_object| {
                     let key = match &collection_index_by_path {
@@ -585,7 +721,7 @@ impl Factory {
             .after_instantiate(
                 Arc::new(|object, _parameters, factory_used| {
                     let temp_after_instantiate_callbacks =
-                        mem::take(&mut *lock(&factory_used.inverse_relationship_callbacks));
+                        factory_used.inverse_relationship_callbacks.take();
                     for temp_after_instantiate_callback in temp_after_instantiate_callbacks {
                         temp_after_instantiate_callback(object)?;
                     }
@@ -597,7 +733,7 @@ impl Factory {
 
     /// `$this->inverseRelationshipCallbacks[] = $callback`.
     fn push_inverse_relationship_callback(&self, callback: InverseRelationshipCallback) {
-        lock(&self.inverse_relationship_callbacks).push(callback);
+        self.inverse_relationship_callbacks.push(callback);
     }
 }
 
@@ -636,11 +772,6 @@ fn schedule_for_insert(
     }
 
     Ok(())
-}
-
-/// The inverse relationship callbacks, locked.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(ignore_poison)
 }
 
 /// `indexKey($object, $indexByPath)`: null when the key is not known yet
