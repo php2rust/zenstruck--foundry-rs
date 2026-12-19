@@ -17,3 +17,4 @@ mod fixture;
 mod integration;
 mod kernel;
 mod unit;
+mod web_test_case;

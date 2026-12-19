@@ -5,6 +5,7 @@ use php_value::PhpArray;
 
 use crate::fixture::factories::WithUniqueColumnFactory;
 use crate::fixture::{call, create_one, text};
+use crate::kernel::browser::request;
 use crate::kernel::foundry_test::{KernelTest, Traits};
 
 /// `WithUniqueColumnFactory::createOne()->getUniqueCol()`.
@@ -13,12 +14,18 @@ fn unique_col() -> String {
     text(&call(&object, "getUniqueCol", &[]))
 }
 
-#[test]
-fn faker_seed_is_not_reset_with_kernel_shutdown() {
-    let test = KernelTest::new(
+/// `FakerSeedIsNotResetDuringRunKernelTest` (`use Factories, RequiresORM,
+/// ResetDatabase;`).
+fn test() -> KernelTest {
+    KernelTest::new(
         "Zenstruck\\Foundry\\Tests\\Integration\\Faker\\FakerSeedIsNotResetDuringRunKernelTest",
         Traits::FactoriesAndResetDatabase,
-    );
+    )
+}
+
+#[test]
+fn faker_seed_is_not_reset_with_kernel_shutdown() {
+    let test = test();
     let e1 = unique_col();
     assert_eq!(Some(1234), FakerAdapter::faker_seed());
 
@@ -28,5 +35,23 @@ fn faker_seed_is_not_reset_with_kernel_shutdown() {
 
     assert_eq!(Some(1234), FakerAdapter::faker_seed());
     assert_ne!(e1, e2);
+    drop(test);
+}
+
+#[test]
+fn faker_seed_is_not_reset_within_browser_calls() {
+    let test = test();
+    let client = test.create_client();
+
+    let e1 = unique_col();
+    assert_eq!(Some(1234), FakerAdapter::faker_seed());
+
+    for _ in 0..2 {
+        request(&client, "GET", "/hello-world");
+
+        let e2 = unique_col();
+        assert_eq!(Some(1234), FakerAdapter::faker_seed());
+        assert_ne!(e1, e2);
+    }
     drop(test);
 }
