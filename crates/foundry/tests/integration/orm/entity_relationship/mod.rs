@@ -1,4 +1,4 @@
-//! Upstream: zenstruck/foundry tests/Integration/ORM/EntityRelationship
+//! Upstream: none
 
 pub mod entity_factory_relationship_test_case;
 mod polymorphic_entity_factory_relationship_test;

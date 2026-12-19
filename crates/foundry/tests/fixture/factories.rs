@@ -1,7 +1,7 @@
 //! The factories of the fixtures: each PHP factory class is a
 //! [`FactoryDefinition`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Contact/ChildContactFactory.php tests/Fixture/Factories/Entity/Tag/TagFactory.php tests/Fixture/Factories/Entity/Address/WithHooksInInitializeFactory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Contact/ChildContactFactory.php tests/Fixture/Factories/Entity/Tag/TagFactory.php tests/Fixture/Factories/WithHooksInInitializeFactory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -15,8 +15,7 @@ use foundry::object::instantiator::Parameter;
 use php_value::{Thrown, Value, php_array};
 
 use super::classes::{
-    ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, TAG, OBJECT1, OBJECT2,
-    SIMPLE_OBJECT,
+    ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2, SIMPLE_OBJECT, TAG,
 };
 use super::{call, new, s, text};
 

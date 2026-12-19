@@ -64,7 +64,11 @@ fn adder_side_effects_are_not_triggered_when_creating_from_the_owning_side() {
     assert!(setter_calls >= 1);
     assert_eq!(
         1,
-        ok(run_now(collection::count(&call(&category, "getItems", &[]))))
+        ok(run_now(collection::count(&call(
+            &category,
+            "getItems",
+            &[]
+        ))))
     );
     ok(ok(Factory::assert(item_factory.definition())).count(1, &PhpArray::new()));
 }

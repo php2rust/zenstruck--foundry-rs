@@ -26,7 +26,8 @@ use super::persistence_strategy::PersistenceStrategy;
 use super::relationship::RelationshipMetadata;
 use super::reset_database::reset_database_manager::ResetDatabaseManager;
 use crate::exception::{
-    NO_PERSISTENCE_STRATEGY, no_persistence_strategy, object_has_unsaved_changes, object_no_longer_exist,
+    NO_PERSISTENCE_STRATEGY, no_persistence_strategy, object_has_unsaved_changes,
+    object_no_longer_exist,
 };
 use crate::poison::ignore_poison;
 

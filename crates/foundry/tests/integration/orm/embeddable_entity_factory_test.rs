@@ -4,8 +4,8 @@
 use foundry::factory::{Attributes, Factory};
 use foundry::functions::factory;
 use foundry::persistence::functions::persistent_factory;
-use php2rust_doctrine_orm::object::construct;
 use php_value::{Object, PhpArray, Value, php_array};
+use php2rust_doctrine_orm::object::construct;
 
 use crate::fixture::classes::{EMBEDDABLE, WITH_EMBEDDABLE_ENTITY};
 use crate::fixture::{call, object, s};
@@ -23,17 +23,28 @@ fn test() -> KernelTest {
 
 /// `withEmbeddableFactory()`.
 fn with_embeddable_factory() -> Factory {
-    ok(persistent_factory(WITH_EMBEDDABLE_ENTITY, Attributes::default()))
+    ok(persistent_factory(
+        WITH_EMBEDDABLE_ENTITY,
+        Attributes::default(),
+    ))
 }
 
 /// `factory(Embeddable::class, ['prop1' => $prop1])`.
 fn embeddable_factory(prop1: &str) -> Value {
-    ok(factory(EMBEDDABLE, Attributes::Array(php_array!["prop1" => prop1]))).value()
+    ok(factory(
+        EMBEDDABLE,
+        Attributes::Array(php_array!["prop1" => prop1]),
+    ))
+    .value()
 }
 
 /// `$object->getEmbeddable()->getProp1()`.
 fn embeddable_prop1(entity: &Object) -> Value {
-    call(&object(&call(entity, "getEmbeddable", &[])), "getProp1", &[])
+    call(
+        &object(&call(entity, "getEmbeddable", &[])),
+        "getProp1",
+        &[],
+    )
 }
 
 #[test]

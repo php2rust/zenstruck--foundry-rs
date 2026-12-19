@@ -27,7 +27,10 @@ fn call_method(value: &Value, method: &str) -> Result<Value, Thrown> {
         .unwrap_or_else(|| {
             Err(Thrown::new(
                 "Error",
-                format!("Call to undefined method {}::{method}()", value.debug_type()),
+                format!(
+                    "Call to undefined method {}::{method}()",
+                    value.debug_type()
+                ),
                 0,
             ))
         })
@@ -35,7 +38,10 @@ fn call_method(value: &Value, method: &str) -> Result<Value, Thrown> {
 
 /// `GenericEntityFactory::createOne($attributes)`.
 fn generic_entity(attributes: PhpArray) -> Result<Value, Thrown> {
-    Factory::create_one(Arc::new(GenericEntityFactory), Attributes::Array(attributes))
+    Factory::create_one(
+        Arc::new(GenericEntityFactory),
+        Attributes::Array(attributes),
+    )
 }
 
 /// `final class ServiceStory extends Story`: a story service, with the

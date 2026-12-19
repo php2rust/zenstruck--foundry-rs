@@ -20,7 +20,10 @@ fn test() -> KernelTest {
 
 /// `$factory->reuse(...$objects)->create($attributes)`.
 fn reuse_and_create(factory: &Factory, objects: &[&Object], attributes: PhpArray) -> Object {
-    let objects: Vec<Value> = objects.iter().map(|o| Value::Object((*o).clone())).collect();
+    let objects: Vec<Value> = objects
+        .iter()
+        .map(|o| Value::Object((*o).clone()))
+        .collect();
     ok(ok(factory.reuse(&objects)).create_object(Attributes::Array(attributes)))
 }
 

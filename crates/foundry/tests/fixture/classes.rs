@@ -308,7 +308,11 @@ fn register_with_embeddable() {
         EMBEDDABLE,
         vec![Parameter::required("prop1")],
         |this, arguments| {
-            set(this, "prop1", arguments.first().cloned().unwrap_or_default());
+            set(
+                this,
+                "prop1",
+                arguments.first().cloned().unwrap_or_default(),
+            );
             Ok(())
         },
     );
@@ -356,16 +360,27 @@ fn register_tag() {
         "removeContact",
         method(|this, call| {
             let contact = call.argument(0);
-            if run_now(collection::remove_element(&prop(this, "contacts"), &contact))?
-                && let Value::Object(contact) = &contact
+            if run_now(collection::remove_element(
+                &prop(this, "contacts"),
+                &contact,
+            ))? && let Value::Object(contact) = &contact
             {
-                invoke(contact, "removeTag", Call::with(&[Value::Object(this.clone())]))?;
+                invoke(
+                    contact,
+                    "removeTag",
+                    Call::with(&[Value::Object(this.clone())]),
+                )?;
             }
             Ok(Value::Object(this.clone()))
         }),
     );
     getter(TAG, "getSecondaryContacts", "secondaryContacts");
-    adder(TAG, "addSecondaryContact", "secondaryContacts", "addSecondaryTag");
+    adder(
+        TAG,
+        "addSecondaryContact",
+        "secondaryContacts",
+        "addSecondaryTag",
+    );
     register_method(
         TAG,
         "removeSecondaryContact",

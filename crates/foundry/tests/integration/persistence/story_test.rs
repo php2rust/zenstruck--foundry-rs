@@ -52,7 +52,10 @@ fn generic_entity_factory() -> Arc<dyn FactoryDefinition> {
 /// `storiesProvider()`: `DATABASE_URL` is set, `MONGO_URL` is not.
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
-fn stories_only_loaded_once(#[case] story: StoryClass, #[case] factory: Arc<dyn FactoryDefinition>) {
+fn stories_only_loaded_once(
+    #[case] story: StoryClass,
+    #[case] factory: Arc<dyn FactoryDefinition>,
+) {
     let _test = test();
     let none = PhpArray::new();
 

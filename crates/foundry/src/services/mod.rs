@@ -234,8 +234,13 @@ pub fn register_classes(registry: &mut ClassRegistry) {
 fn register_configuration(registry: &mut ClassRegistry) {
     add(registry, Configuration::CLASS, |arguments| {
         let class = Configuration::CLASS;
-        let factories =
-            required::<FactoryRegistry>(arguments, class, 0, "factories", FACTORY_REGISTRY_INTERFACE)?;
+        let factories = required::<FactoryRegistry>(
+            arguments,
+            class,
+            0,
+            "factories",
+            FACTORY_REGISTRY_INTERFACE,
+        )?;
         let faker_adapter =
             required::<FakerAdapter>(arguments, class, 1, "fakerAdapter", FakerAdapter::CLASS)?;
         let instantiator = argument(arguments, 2, "instantiator");
@@ -352,10 +357,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
                         .ok_or_else(|| {
                             Thrown::new(
                                 "TypeError",
-                                format!(
-                                    "A {STORY} was expected, {} given.",
-                                    value.debug_type()
-                                ),
+                                format!("A {STORY} was expected, {} given.", value.debug_type()),
                                 0,
                             )
                         })

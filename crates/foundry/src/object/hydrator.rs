@@ -150,7 +150,11 @@ impl Hydrator {
     pub fn add_all(&self, object: &Object, property: &str, values: &[Value]) -> Result<(), Thrown> {
         if self.should_force_property(property) {
             // `forceSet(..., catchErrors: true)`
-            let _ = force_set(object, property, &Value::Array(PhpArray::list(values.to_vec())));
+            let _ = force_set(
+                object,
+                property,
+                &Value::Array(PhpArray::list(values.to_vec())),
+            );
             return Ok(());
         }
 
@@ -168,7 +172,10 @@ impl Hydrator {
             return Ok(());
         }
 
-        let all_items: Vec<Value> = current_items.into_iter().chain(new_items.iter().cloned()).collect();
+        let all_items: Vec<Value> = current_items
+            .into_iter()
+            .chain(new_items.iter().cloned())
+            .collect();
         let all_items = PhpArray::list(all_items);
         let written = match set_value(object, property, Value::Array(all_items)) {
             Ok(written) => written,

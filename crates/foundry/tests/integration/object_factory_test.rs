@@ -68,9 +68,8 @@ fn can_create_different_objects_based_on_same_factory() {
     let object1 = ok(factory.create_object(Attributes::default()));
     assert_eq!("first object-constructor", text(&get(&object1, 1)));
 
-    let object2 = ok(factory.create_object(Attributes::Array(
-        php_array!["prop1" => "second object"],
-    )));
+    let object2 =
+        ok(factory.create_object(Attributes::Array(php_array!["prop1" => "second object"])));
     assert_eq!("second object-constructor", text(&get(&object2, 1)));
 
     let object3 = ok(factory

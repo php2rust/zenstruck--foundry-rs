@@ -51,7 +51,11 @@ fn register_accessor_directionality() {
             if !run_now(collection::contains(&items, &item))? {
                 collection::add(&items, item.clone())?;
                 if let Value::Object(item) = &item {
-                    invoke(item, "setCategory", Call::with(&[Value::Object(this.clone())]))?;
+                    invoke(
+                        item,
+                        "setCategory",
+                        Call::with(&[Value::Object(this.clone())]),
+                    )?;
                 }
             }
             Ok(Value::Null)

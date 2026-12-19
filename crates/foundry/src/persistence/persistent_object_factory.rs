@@ -518,8 +518,11 @@ impl Factory {
             let this = self.clone();
             let field = field.to_owned();
             self.push_inverse_relationship_callback(Box::new(move |object| {
-                let reused_objects: Vec<Value> =
-                    this.reused_objects().into_iter().map(Value::Object).collect();
+                let reused_objects: Vec<Value> = this
+                    .reused_objects()
+                    .into_iter()
+                    .map(Value::Object)
+                    .collect();
                 let mut attributes = PhpArray::new();
                 attributes.insert(inverse_field.as_str(), Value::Object(object.clone()));
                 let inverse_objects = collection
@@ -535,7 +538,9 @@ impl Factory {
                 if let Some(index_by_path) = &collection_index_by_path {
                     for inverse_object in &inverse_objects {
                         let key = match inverse_object {
-                            Value::Object(inverse_object) => index_key(inverse_object, index_by_path)?,
+                            Value::Object(inverse_object) => {
+                                index_key(inverse_object, index_by_path)?
+                            }
                             _ => None,
                         };
                         hydrator::add(object, &field, inverse_object, key)?;
@@ -561,8 +566,11 @@ impl Factory {
         value: &Self,
         inverse_field: String,
     ) -> Result<Value, Thrown> {
-        let mut reused_objects: Vec<Value> =
-            self.reused_objects().into_iter().map(Value::Object).collect();
+        let mut reused_objects: Vec<Value> = self
+            .reused_objects()
+            .into_iter()
+            .map(Value::Object)
+            .collect();
         reused_objects.extend(value.reused_objects().into_iter().map(Value::Object));
         let value = value
             .reuse(&reused_objects)?

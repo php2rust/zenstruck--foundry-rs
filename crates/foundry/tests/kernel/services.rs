@@ -16,8 +16,8 @@ use doctrine_bundle::services::orm::ListenerObject;
 use foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
-use foundry::story::{STORY, Story};
 use foundry::services::ServiceObject;
+use foundry::story::{STORY, Story};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
@@ -33,10 +33,9 @@ use symfony_http_kernel::services::argument;
 use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
-use crate::fixture::doctrine_events;
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
 use crate::fixture::stories::{SERVICE_STORY, ServiceStory};
-use crate::fixture::{entity, prop, text};
+use crate::fixture::{doctrine_events, entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
 #[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]

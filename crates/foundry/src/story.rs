@@ -174,10 +174,10 @@ impl StoryObject {
 
 /// `normalizeFactory($value)`.
 fn normalize_factory(value: Value) -> Result<Value, Thrown> {
-    match Factory::of(&value) {
-        Some(factory) => factory.create(Attributes::default()),
-        None => Ok(value),
+    if let Some(factory) = Factory::of(&value) {
+        return factory.create(Attributes::default());
     }
+    Ok(value)
 }
 
 /// `normalizeState($value)`: stories (especially global ones) can outlive

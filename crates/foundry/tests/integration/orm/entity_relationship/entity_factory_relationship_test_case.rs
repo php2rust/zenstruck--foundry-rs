@@ -209,10 +209,7 @@ fn one_to_many_with<C: Case>(contacts: Value) {
     assert_eq!(2, contacts.len());
 
     for contact in &contacts {
-        assert_eq!(
-            id_of(&category),
-            id(&get(&object(contact), "getCategory"))
-        );
+        assert_eq!(id_of(&category), id(&get(&object(contact), "getCategory")));
     }
 }
 
@@ -237,8 +234,14 @@ pub fn one_to_many_with_array_of_managed_objects<C: Case>() {
     let _test = C::test();
 
     one_to_many_with::<C>(Value::Array(PhpArray::list([
-        Value::Object(create(&contact_factory_without_category::<C>(), PhpArray::new())),
-        Value::Object(create(&contact_factory_without_category::<C>(), PhpArray::new())),
+        Value::Object(create(
+            &contact_factory_without_category::<C>(),
+            PhpArray::new(),
+        )),
+        Value::Object(create(
+            &contact_factory_without_category::<C>(),
+            PhpArray::new(),
+        )),
     ])));
 }
 
@@ -259,10 +262,7 @@ pub fn inverse_one_to_many_relationship<C: Case>() {
     assert_count(&C::contact(), 2);
 
     for contact in items(&get(&category, "getContacts")) {
-        assert_eq!(
-            id_of(&category),
-            id(&get(&object(&contact), "getCategory"))
-        );
+        assert_eq!(id_of(&category), id(&get(&object(&contact), "getCategory")));
     }
 }
 
@@ -279,10 +279,7 @@ pub fn many_to_many_owning<C: Case>(contacts: Contacts) {
     assert!(!id_of(&tag).is_null());
 
     for contact in items(&get(&tag, "getContacts")) {
-        assert_eq!(
-            id_of(&tag),
-            id(&at(&get(&object(&contact), "getTags"), 0))
-        );
+        assert_eq!(id_of(&tag), id(&at(&get(&object(&contact), "getTags"), 0)));
     }
 }
 
@@ -624,8 +621,9 @@ pub fn it_uses_after_persist_with_one_to_many<C: Case>() {
         0,
     );
     let category = create(
-        &category_factory::<C>()
-            .with(Attributes::Array(php_array!["contacts" => many(&contacts, 1)])),
+        &category_factory::<C>().with(Attributes::Array(
+            php_array!["contacts" => many(&contacts, 1)],
+        )),
         PhpArray::new(),
     );
 
@@ -646,7 +644,9 @@ pub fn it_uses_after_persist_with_many_to_one<C: Case>() {
         0,
     );
     let contact = create(
-        &contact_factory::<C>().with(Attributes::Array(php_array!["category" => category.value()])),
+        &contact_factory::<C>().with(Attributes::Array(
+            php_array!["category" => category.value()],
+        )),
         PhpArray::new(),
     );
 
@@ -761,7 +761,9 @@ pub fn can_call_create_in_nested_after_persist_callback<C: Case>() {
 
     let secondary_contacts = get(&contact, "getCategory")
         .as_object()
-        .map_or_else(Vec::new, |category| items(&get(category, "getSecondaryContacts")));
+        .map_or_else(Vec::new, |category| {
+            items(&get(category, "getSecondaryContacts"))
+        });
     assert_eq!(1, secondary_contacts.len());
 }
 
@@ -770,7 +772,10 @@ pub fn inverse_one_to_one_with_flush_in_before_instantiate<C: Case>() {
 
     let contact = contact_factory::<C>().before_instantiate(
         Arc::new(|mut attributes, _, _| {
-            attributes.insert("category", category_factory::<C>().create(Attributes::default())?);
+            attributes.insert(
+                "category",
+                category_factory::<C>().create(Attributes::default())?,
+            );
             Ok(attributes)
         }),
         0,
@@ -815,8 +820,9 @@ pub fn after_instantiate_flushing_using_current_object_in_relationship_many_to_o
     let category = ok(category_factory::<C>()
         .after_instantiate(
             Arc::new(|c, _, _| {
-                contact_factory::<C>()
-                    .create(Attributes::Array(php_array!["category" => Value::Object(c.clone())]))?;
+                contact_factory::<C>().create(Attributes::Array(
+                    php_array!["category" => Value::Object(c.clone())],
+                ))?;
                 Ok(())
             }),
             0,
@@ -839,10 +845,12 @@ pub fn after_instantiate_flushing_using_current_object_in_relationship_multiple_
     let category = ok(category_factory::<C>()
         .after_instantiate(
             Arc::new(|c, _, _| {
-                contact_factory::<C>()
-                    .create(Attributes::Array(php_array!["category" => Value::Object(c.clone())]))?;
-                contact_factory::<C>()
-                    .create(Attributes::Array(php_array!["category" => Value::Object(c.clone())]))?;
+                contact_factory::<C>().create(Attributes::Array(
+                    php_array!["category" => Value::Object(c.clone())],
+                ))?;
+                contact_factory::<C>().create(Attributes::Array(
+                    php_array!["category" => Value::Object(c.clone())],
+                ))?;
                 Ok(())
             }),
             0,
@@ -887,8 +895,9 @@ pub fn after_instantiate_flushing_using_current_object_in_relationship_one_to_on
     let address = ok(address_factory::<C>()
         .after_instantiate(
             Arc::new(|a, _, _| {
-                contact_factory::<C>()
-                    .create(Attributes::Array(php_array!["address" => Value::Object(a.clone())]))?;
+                contact_factory::<C>().create(Attributes::Array(
+                    php_array!["address" => Value::Object(a.clone())],
+                ))?;
                 Ok(())
             }),
             0,
@@ -901,9 +910,11 @@ pub fn after_instantiate_flushing_using_current_object_in_relationship_one_to_on
 pub fn find_or_create_used_in_many_actually_create_only_one_object<C: Case>() {
     let _test = C::test();
 
-    ok(ok(contact_factory::<C>().many(2)).create(Attributes::Array(php_array![
-        "category" => lazy(|| Factory::find_or_create(C::category(), PhpArray::new())),
-    ])));
+    ok(
+        ok(contact_factory::<C>().many(2)).create(Attributes::Array(php_array![
+            "category" => lazy(|| Factory::find_or_create(C::category(), PhpArray::new())),
+        ])),
+    );
 
     assert_count(&C::contact(), 2);
     assert_count(&C::category(), 1);
@@ -1096,4 +1107,5 @@ macro_rules! tests {
     };
 }
 
-pub(crate) use {entity_factory_relationship_tests, tests};
+pub(crate) use entity_factory_relationship_tests;
+pub(crate) use tests;

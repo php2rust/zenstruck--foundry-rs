@@ -68,15 +68,18 @@ macro_rules! doctrine_events_factory {
 
 doctrine_events_factory!(
     /// `EntityForDoctrineEventsFactory`.
-    EntityForDoctrineEventsFactory, "EntityForDoctrineEvents"
+    EntityForDoctrineEventsFactory,
+    "EntityForDoctrineEvents"
 );
 doctrine_events_factory!(
     /// `EntityWithOrmEntityListenerFactory`.
-    EntityWithOrmEntityListenerFactory, "EntityWithOrmEntityListener"
+    EntityWithOrmEntityListenerFactory,
+    "EntityWithOrmEntityListener"
 );
 doctrine_events_factory!(
     /// `EntityWithAsEntityListenerFactory`.
-    EntityWithAsEntityListenerFactory, "EntityWithAsEntityListener"
+    EntityWithAsEntityListenerFactory,
+    "EntityWithAsEntityListener"
 );
 doctrine_events_factory!(
     /// `EntityWithoutAsEntityListenerFactory`.
@@ -91,7 +94,8 @@ doctrine_events_factory!(
 );
 doctrine_events_factory!(
     /// `ParentEntityForDoctrineEventsFactory`.
-    ParentEntityForDoctrineEventsFactory, "ParentEntityForDoctrineEvents"
+    ParentEntityForDoctrineEventsFactory,
+    "ParentEntityForDoctrineEvents"
 );
 doctrine_events_factory!(
     /// `ChildEntityForDoctrineEventsFactory`.
@@ -100,7 +104,8 @@ doctrine_events_factory!(
 );
 doctrine_events_factory!(
     /// `ListenedEntityFactory`.
-    ListenedEntityFactory, "ListenedEntity"
+    ListenedEntityFactory,
+    "ListenedEntity"
 );
 doctrine_events_factory!(
     /// `EntityWithListenedRelationFactory`.
@@ -114,7 +119,8 @@ doctrine_events_factory!(
 );
 doctrine_events_factory!(
     /// `ParentOfListenedEntitiesFactory`.
-    ParentOfListenedEntitiesFactory, "ParentOfListenedEntities"
+    ParentOfListenedEntitiesFactory,
+    "ParentOfListenedEntities"
 );
 
 /// The factories that are services of the test kernel, each with its

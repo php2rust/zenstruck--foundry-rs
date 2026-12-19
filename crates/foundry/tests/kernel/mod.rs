@@ -550,7 +550,11 @@ impl KernelTestCaseHooks for Hooks {
         Ok(KERNEL_CLASS.to_owned())
     }
 
-    fn create_kernel(&self, test: &KernelTestCase<Self>, options: &PhpArray) -> Result<BootedKernel> {
+    fn create_kernel(
+        &self,
+        test: &KernelTestCase<Self>,
+        options: &PhpArray,
+    ) -> Result<BootedKernel> {
         let mut options = options.clone();
         if let Some(environment) = self.environment
             && !options.contains_key(&Key::from("environment"))
