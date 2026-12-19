@@ -1,11 +1,6 @@
-//! Upstream: zenstruck/foundry tests/WebTestCase/GetWebTestClientWithResetDatabaseTraitIsNotBrokenTest.php tests/WebTestCase/GetWebTestClientIsNotBrokenTestCase.php
+//! Upstream: zenstruck/foundry tests/WebTestCase/GetWebTestClientWithResetDatabaseTraitIsNotBrokenTest.php
 
-use php_value::PhpArray;
-
-use super::assert_starts_with_a_non_booted_kernel;
-use crate::fixture::factories::GenericEntityFactory;
-use crate::fixture::{create_one, prop, text};
-use crate::kernel::browser::get_successfully;
+use super::get_web_test_client_is_not_broken_test_case as case;
 use crate::kernel::foundry_test::{KernelTest, Traits};
 
 /// `GetWebTestClientWithResetDatabaseTraitIsNotBrokenTest` (`use Factories,
@@ -19,17 +14,10 @@ fn test() -> KernelTest {
 
 #[test]
 fn boots_kernel_and_get_client() {
-    let test = test();
-    let client = test.create_client();
-
-    let object = create_one::<GenericEntityFactory>(PhpArray::new());
-    let id = text(&prop(&object, "id"));
-    get_successfully(&client, &format!("/orm/update/{id}"));
+    case::boots_kernel_and_get_client(test);
 }
 
 #[test]
 fn assert_test_starts_with_a_non_booted_kernel() {
-    boots_kernel_and_get_client();
-
-    assert_starts_with_a_non_booted_kernel(&test());
+    case::assert_test_starts_with_a_non_booted_kernel(test);
 }
