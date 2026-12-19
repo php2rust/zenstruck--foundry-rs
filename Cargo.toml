@@ -35,6 +35,10 @@ symfony-uid = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "
 symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "c122bed0d6cbffc5110af4aa496f0b009ca9406c" }
 symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "c122bed0d6cbffc5110af4aa496f0b009ca9406c" }
 
+# The requests of the tests that extend WebTestCase.
+symfony-browser-kit = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "c122bed0d6cbffc5110af4aa496f0b009ca9406c" }
+symfony-http-foundation = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "c122bed0d6cbffc5110af4aa496f0b009ca9406c" }
+
 # The Doctrine crates: doctrine--orm-rs and doctrine--dbal-rs at commits of
 # their main branches, persistence at the revision doctrine--orm-rs uses.
 php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "611cccd3b721b62ecaf8a80bd9238efe6f06fa02" }
@@ -47,6 +51,11 @@ php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--p
 # DoctrineBundle, for the test kernel: a commit of its main branch, on the
 # same Symfony, Doctrine and compatibility-tools revisions.
 doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.com/php2rust/doctrine--DoctrineBundle-rs", rev = "0b997ea7bcec51d66c5ea8a8bdee205c67d18a3e" }
+
+# Doctrine's MongoDB ODM, and its bundle for the test kernel: commits on the
+# same Symfony, persistence and compatibility-tools revisions.
+php2rust-doctrine-mongodb-odm = { git = "https://github.com/php2rust/doctrine--mongodb-odm-rs", rev = "a3e5efb0b827009f0036d8f6ea590fe2a36a599f" }
+doctrine-mongodb-bundle = { package = "php2rust-doctrine-mongodb-odm-bundle", git = "https://github.com/php2rust/doctrine--DoctrineMongoDBBundle-rs", rev = "3e31005076806fb1910a530fc7604e65b1f8a57a" }
 
 faker = { package = "php2rust-fakerphp-faker", path = "crates/faker" }
 

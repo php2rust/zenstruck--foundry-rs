@@ -7,6 +7,7 @@
 
 pub mod classes;
 pub mod doctrine_events;
+pub mod documents;
 pub mod edge_cases;
 pub mod events;
 pub mod factories;
@@ -20,6 +21,7 @@ use foundry::configuration::Configuration;
 use foundry::factory::{Attributes, Factory, FactoryDefinition};
 use foundry::test::factories::{boot_foundry_for_unit_test, shutdown_foundry};
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_mongodb_odm::object::DocumentObject;
 use php2rust_doctrine_orm::object::{Call, EntityObject, invoke};
 
 /// Declares the fixture classes, once per process (PHP's autoloader).
@@ -79,9 +81,27 @@ pub fn try_call(object: &Object, method: &str, arguments: &[Value]) -> Result<Va
     invoke(object, method, Call::with(arguments))
 }
 
-/// `$object->$property`.
+/// `$object->$property` of an entity or a document.
 pub fn prop(object: &Object, property: &str) -> Value {
+    if let Some(document) = DocumentObject::of(&**object) {
+        return document.read(property).expect(property).unwrap_or_default();
+    }
     entity(object).get(property).unwrap_or_default()
+}
+
+/// `$object->$property = $value` of an entity or a document.
+pub fn set_prop(object: &Object, property: &str, value: Value) {
+    if let Some(document) = DocumentObject::of(&**object) {
+        document.assign(property, value).expect(property);
+    } else {
+        entity(object).set(property, value);
+    }
+}
+
+/// `(new \ReflectionClass($object))->isUninitializedLazyObject($object)`
+/// (the ORM port has no lazy entities of this kind).
+pub fn is_uninitialized_lazy_object(object: &Object) -> bool {
+    DocumentObject::of(&**object).is_some_and(DocumentObject::is_uninitialized_lazy_object)
 }
 
 /// The entity object of the class registry an object is.

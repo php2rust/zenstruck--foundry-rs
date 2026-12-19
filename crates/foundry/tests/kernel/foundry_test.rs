@@ -21,9 +21,12 @@ use symfony_dependency_injection::exception::Error as DiError;
 use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
+use symfony_framework_bundle::test::web_test_case::{SharedClient, WebTestCase};
 
 use super::timing::{self, Phase, Timer};
-use super::{Hooks, KERNEL_CLASS, globals, kernel_test_case_in, one_at_a_time};
+use super::{
+    Hooks, KERNEL_CLASS, globals, globals_with_mongo, kernel_test_case_in, one_at_a_time,
+};
 use crate::fixture;
 
 /// `Zenstruck\Foundry\Configuration`'s service.
@@ -105,6 +108,15 @@ impl TestClass {
         }
     }
 
+    /// The class `class`, which uses `traits` and `RequiresMongo` (call
+    /// `requires_mongo!()` first).
+    pub fn with_mongo(class: &'static str, traits: Traits) -> Self {
+        Self {
+            globals: globals_with_mongo(),
+            ..Self::new(class, traits)
+        }
+    }
+
     fn test_case(&self) -> KernelTestCase<Hooks> {
         kernel_test_case_in(
             self.class,
@@ -149,8 +161,9 @@ impl TestClass {
 /// (`#[Before]`) when it uses `Factories`; dropping it shuts Foundry and
 /// the kernel down (`#[After]`, then `KernelTestCase::tearDown()`).
 pub struct KernelTest {
-    /// The test case (`self::getContainer()`, `self::bootKernel()`...).
-    pub case: Rc<KernelTestCase<Hooks>>,
+    /// The test case (`self::getContainer()`, `self::bootKernel()`...),
+    /// with what `WebTestCase` adds to `KernelTestCase`.
+    pub case: Rc<WebTestCase<Hooks>>,
     time: Timer,
     _one_at_a_time: MutexGuard<'static, ()>,
 }
@@ -174,7 +187,7 @@ impl KernelTest {
     pub fn start(class: &TestClass) -> Self {
         let guard = one_at_a_time();
         let time = timing::start(Phase::Test);
-        super::declare_orm_classes();
+        super::declare_fixture_classes();
         fixture::register();
         if matches!(
             class.traits,
@@ -185,7 +198,7 @@ impl KernelTest {
             reset.stop();
         }
         let test = Self {
-            case: Rc::new(class.test_case()),
+            case: Rc::new(WebTestCase::new(class.test_case())),
             time,
             _one_at_a_time: guard,
         };
@@ -210,6 +223,13 @@ impl KernelTest {
             .with_test_container(|container| container.get(id, InvalidBehavior::Exception))
             .expect(id)
             .unwrap_or_default()
+    }
+
+    /// `self::createClient()`.
+    pub fn create_client(&self) -> SharedClient {
+        self.case
+            .create_client(&PhpArray::new(), &PhpArray::new())
+            .expect("createClient()")
     }
 
     /// `self::ensureKernelShutdown()`.

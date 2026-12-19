@@ -31,6 +31,7 @@ php2rust-doctrine-orm = { workspace = true }
 php2rust-doctrine-persistence = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
+php2rust-doctrine-mongodb-odm = { workspace = true }
 faker = { workspace = true }
 # PHP's random_int() of RepositoryDecorator::random() (php2rust-value has none).
 rand = { workspace = true }
@@ -45,7 +46,10 @@ symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 symfony-config = { workspace = true }
 # Foundry's test kernel (tests/test_kernel.rs).
 doctrine-bundle = { workspace = true }
+doctrine-mongodb-bundle = { workspace = true }
+symfony-browser-kit = { workspace = true }
 symfony-framework-bundle = { workspace = true }
+symfony-http-foundation = { workspace = true }
 symfony-console-dependency-injection = { workspace = true }
 symfony-dotenv = { workspace = true }
 symfony-yaml = { workspace = true }

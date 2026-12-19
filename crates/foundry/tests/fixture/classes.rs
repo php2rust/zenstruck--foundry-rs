@@ -14,7 +14,7 @@ use php2rust_doctrine_orm::run_now::run_now;
 use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
 
-use super::{entity, prop, s, text};
+use super::{prop, s, text};
 use crate::kernel;
 
 /// `Zenstruck\Foundry\Tests\Fixture\Object1`.
@@ -63,7 +63,7 @@ pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Extend
 /// properties, methods and mapping attributes, `kernel::DATA`), then their
 /// constructors' parameters and method bodies.
 pub fn register() {
-    kernel::declare_orm_classes();
+    kernel::declare_fixture_classes();
     register_object1();
     register_object2();
     register_simple_object();
@@ -91,11 +91,12 @@ pub fn register() {
     super::doctrine_events::register();
     super::events::register();
     super::stories::register();
+    super::documents::register();
 }
 
 /// `$this->$name = $value`.
 pub(super) fn set(this: &Object, name: &str, value: Value) {
-    entity(this).set(name, value);
+    super::set_prop(this, name, value);
 }
 
 /// A getter: `return $this->$property;`.

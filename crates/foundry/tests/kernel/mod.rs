@@ -8,19 +8,20 @@
 //! reset-database suite has a kernel of its own
 //! ([`RESET_DATABASE_KERNEL_CLASS`]), on the same base.
 //!
-//! The environment is upstream's `.env` with MongoDB disabled: an SQLite
-//! `DATABASE_URL` (`hasORM()`) and an empty `MONGO_URL` (`hasMongo()`), no
-//! DAMA bundle, no PHP 8.4 lazy objects.
+//! The environment is upstream's `.env`: an SQLite `DATABASE_URL`
+//! (`hasORM()`), no DAMA bundle, no PHP 8.4 lazy objects. `MONGO_URL` is
+//! empty (`hasMongo()`) but in the tests that `use RequiresMongo`, which
+//! take it from the process's environment ([`globals_with_mongo()`]): the
+//! other tests need no server.
 //!
 //! The first kernel of a configuration compiles its container and the next
 //! ones reuse it ([`container_cache`]), as PHP keeps it in its cache
 //! directory. The project directory is a directory under the system's
 //! temporary one, with an empty file for each class PHP loaded from the
-//! package (the mapping driver finds the entities by their files) and the
-//! configuration files of `tests/Fixture/config`.
-//!
-//! Not ported: `configureRoutes()` (the `App\Controller` attribute routes);
-//! no ported test makes a request.
+//! package (the mapping drivers find the entities and documents by their
+//! files; a controller's file declares its class, for the attribute routes)
+//! and the configuration files of `tests/Fixture/config`. The controllers
+//! and the command are in [`app`].
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/FoundryTestKernel.php tests/Fixture/TestKernel.php tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php
 
@@ -29,6 +30,8 @@
     reason = "the kernel API shares bundles and the class registry (Arc), as PHP shares objects"
 )]
 
+pub mod app;
+pub mod browser;
 mod container_cache;
 pub mod foundry_test;
 pub mod own_process;
@@ -42,6 +45,7 @@ use std::{env, fs, process};
 
 use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
+use doctrine_mongodb_bundle::DoctrineMongoDBBundle;
 use php_value::{Key, PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
@@ -68,7 +72,10 @@ use symfony_framework_bundle::test::{
 use symfony_http_kernel::kernel::{Kernel, KernelMethods as _};
 use symfony_routing::loader::configurator::RoutingConfigurator;
 
-use crate::fixture::reset_database::{DOCTRINE_MIDDLEWARE, ORM_RESETTER_DECORATOR};
+use crate::fixture::documents;
+use crate::fixture::reset_database::{
+    DOCTRINE_MIDDLEWARE, MONGO_RESETTER_DECORATOR, ORM_RESETTER_DECORATOR,
+};
 use crate::fixture::stories::{GLOBAL_INVOKABLE_SERVICE, GLOBAL_STORY};
 
 /// `data/kernel.json`.
@@ -175,7 +182,7 @@ fn write_project() {
             let path = file.replace("ROOT", &ROOT);
             let path = Path::new(&path);
             fs::create_dir_all(path.parent().expect("directory")).expect("directory");
-            fs::write(path, b"").expect("class file");
+            fs::write(path, class_file(class, file)).expect("class file");
         }
         let config = format!("{}/tests/Fixture/config", project_dir());
         fs::create_dir_all(&config).expect("config");
@@ -186,9 +193,22 @@ fn write_project() {
     });
 }
 
-/// The fixture classes, declared in the ORM's and persistence's
+/// What a class's file holds here: nothing, or the class's declaration for
+/// a controller (`AttributeFileLoader::findClass()` reads it).
+fn class_file(class: &Json, file: &str) -> String {
+    if !file.contains("/tests/Fixture/App/Controller/") {
+        return String::new();
+    }
+    let (namespace, name) = class["name"]
+        .as_str()
+        .and_then(|name| name.rsplit_once('\\'))
+        .expect("a namespaced controller");
+    format!("<?php\n\nnamespace {namespace};\n\nfinal class {name}\n{{\n}}\n")
+}
+
+/// The fixture classes, declared in the ORM's, the ODM's and persistence's
 /// registries (their method bodies are the fixtures').
-pub fn declare_orm_classes() {
+pub fn declare_fixture_classes() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         doctrine_recorded_classes::declare(
@@ -198,6 +218,7 @@ pub fn declare_orm_classes() {
         )
         .expect("orm classes");
         services::register_id_generators();
+        documents::declare();
     });
 }
 
@@ -240,24 +261,31 @@ fn platform() -> Platform {
     }
 }
 
-/// A recorded environment variable.
-fn env_var(name: &str) -> String {
-    DATA["env"][name].as_str().unwrap_or_default().to_owned()
+/// What the kernel reads from the environment.
+#[derive(Debug, Clone, Copy)]
+struct Features {
+    /// `FoundryTestKernel::hasORM()`.
+    orm: bool,
+    /// `FoundryTestKernel::hasMongo()`.
+    mongo: bool,
+    /// `FoundryTestKernel::usePHP84LazyObjects()` (PHP 8.4).
+    php84_lazy_objects: bool,
 }
 
-/// `FoundryTestKernel::hasORM()`.
-fn has_orm() -> bool {
-    !env_var("DATABASE_URL").is_empty()
-}
-
-/// `FoundryTestKernel::hasMongo()`.
-fn has_mongo() -> bool {
-    !env_var("MONGO_URL").is_empty()
-}
-
-/// `FoundryTestKernel::usePHP84LazyObjects()` (PHP 8.4).
-fn use_php84_lazy_objects() -> bool {
-    !matches!(env_var("USE_PHP_84_LAZY_OBJECTS").as_str(), "" | "0")
+impl Features {
+    /// `(bool) getenv($name)` of each variable.
+    fn new(globals: &Globals) -> Self {
+        let is_set = |name: &str| {
+            globals
+                .getenv(name.as_bytes())
+                .is_some_and(|value| !value.is_empty() && value != b"0")
+        };
+        Self {
+            orm: is_set("DATABASE_URL"),
+            mongo: is_set("MONGO_URL"),
+            php84_lazy_objects: is_set("USE_PHP_84_LAZY_OBJECTS"),
+        }
+    }
 }
 
 /// `final class TestKernel extends FoundryTestKernel`, or
@@ -266,6 +294,7 @@ pub struct TestKernel {
     /// [`KERNEL_CLASS`] or [`RESET_DATABASE_KERNEL_CLASS`].
     class: &'static str,
     classes: Arc<ClassRegistry>,
+    features: Features,
 }
 
 impl TestKernel {
@@ -275,7 +304,6 @@ impl TestKernel {
         container: &ContainerConfigurator,
         builder: &SharedContainer,
     ) -> Result<()> {
-        let _ = self;
         // symfony/framework-bundle 8.1: neither the 6.4 nor the 7.3/7.4
         // branch applies.
         container.extension(
@@ -290,8 +318,8 @@ impl TestKernel {
             false,
         )?;
 
-        if has_orm() {
-            let fixtures = "%kernel.project_dir%/tests/Fixture";
+        let fixtures = "%kernel.project_dir%/tests/Fixture";
+        if self.features.orm {
             // doctrine/doctrine-bundle 3.4.2 is installed: use_savepoints,
             // auto_generate_proxy_classes, auto_mapping and
             // controller_resolver.auto_mapping are unset; the database is
@@ -329,7 +357,36 @@ impl TestKernel {
             .set_public(true);
         }
 
-        assert!(!has_mongo(), "MongoDB is not ported");
+        if self.features.mongo {
+            let mapping = |name: &str| {
+                php_array![
+                    "is_bundle" => false,
+                    "type" => "attribute",
+                    "dir" => format!("{fixtures}/{name}"),
+                    "prefix" => format!("Zenstruck\\Foundry\\Tests\\Fixture\\{name}"),
+                    "alias" => name,
+                ]
+            };
+            container.extension(
+                "doctrine_mongodb",
+                php_array![
+                    "connections" => php_array![
+                        "default" => php_array!["server" => "%env(resolve:MONGO_URL)%"],
+                    ],
+                    "default_database" => "mongo",
+                    "document_managers" => php_array![
+                        "default" => php_array![
+                            "auto_mapping" => true,
+                            "mappings" => php_array![
+                                "Document" => mapping("Document"),
+                                "Model" => mapping("Model"),
+                            ],
+                        ],
+                    ],
+                ],
+                false,
+            )?;
+        }
 
         lock(builder).register("logger", Some("Psr\\Log\\NullLogger"))?;
         Ok(())
@@ -338,6 +395,7 @@ impl TestKernel {
     /// `ResetDatabaseTestKernel::configureContainer()`, after its
     /// parent's (no migrations: `DATABASE_RESET_MODE` is `schema`).
     fn configure_reset_database_test_kernel(
+        &self,
         container: &ContainerConfigurator,
         builder: &SharedContainer,
     ) -> Result<()> {
@@ -345,7 +403,7 @@ impl TestKernel {
             "zenstruck_foundry",
             php_array![
                 "persistence" => php_array!["flush_once" => true],
-                "enable_auto_refresh_with_lazy_objects" => use_php84_lazy_objects(),
+                "enable_auto_refresh_with_lazy_objects" => self.features.php84_lazy_objects,
                 "global_state" => PhpArray::list([
                     Value::from(GLOBAL_STORY.name),
                     Value::from(GLOBAL_INVOKABLE_SERVICE),
@@ -359,8 +417,12 @@ impl TestKernel {
 
         register(builder, DOCTRINE_MIDDLEWARE)?;
 
-        if has_orm() {
+        if self.features.orm {
             register(builder, ORM_RESETTER_DECORATOR)?;
+        }
+
+        if self.features.mongo {
+            register(builder, MONGO_RESETTER_DECORATOR)?;
         }
         Ok(())
     }
@@ -405,13 +467,11 @@ const ORM_SERVICES: [&str; 16] = [
     "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\ParentOfListenedEntitiesFactory",
 ];
 
-/// The controllers and the command `TestKernel::configureContainer()`
-/// registers (the controllers tagged `controller.service_arguments`).
-const CONTROLLERS: [&str; 4] = [
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\DeleteGenericModel",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\UpdateGenericModel",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\CreateContact",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\HelloWorld",
+/// The services `TestKernel::configureContainer()` registers with MongoDB.
+const MONGO_SERVICES: [&str; 3] = [
+    "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\MongoDoctrineEventsListener",
+    "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\DocumentForDoctrineEventsFactory",
+    "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\DocumentWithListenedRelationFactory",
 ];
 
 impl MicroKernelSubclass for TestKernel {
@@ -435,8 +495,11 @@ impl MicroKernelSubclass for TestKernel {
     ) -> Result<Vec<Arc<dyn BundleInterface>>> {
         let mut bundles: Vec<Arc<dyn BundleInterface>> =
             vec![Arc::new(FrameworkBundle::new(self.platform()))];
-        if has_orm() {
+        if self.features.orm {
             bundles.push(Arc::new(DoctrineBundle::new()));
+        }
+        if self.features.mongo {
+            bundles.push(Arc::new(DoctrineMongoDBBundle::new()));
         }
         bundles.push(Arc::new(ZenstruckFoundryBundle::bundle()));
         Ok(bundles)
@@ -459,9 +522,9 @@ impl MicroKernelSubclass for TestKernel {
     ) -> Result<()> {
         let options = [
             ("debug", kernel.is_debug()),
-            ("orm", has_orm()),
-            ("mongo", has_mongo()),
-            ("lazy_objects", use_php84_lazy_objects()),
+            ("orm", self.features.orm),
+            ("mongo", self.features.mongo),
+            ("lazy_objects", self.features.php84_lazy_objects),
         ];
         let configuration = container_cache::Configuration {
             class: self.class,
@@ -486,14 +549,14 @@ impl MicroKernelSubclass for TestKernel {
     ) -> Result<()> {
         self.configure_foundry_test_kernel(container, builder)?;
         if self.class == RESET_DATABASE_KERNEL_CLASS {
-            return Self::configure_reset_database_test_kernel(container, builder);
+            return self.configure_reset_database_test_kernel(container, builder);
         }
 
         container.extension(
             "zenstruck_foundry",
             php_array![
                 "persistence" => php_array!["flush_once" => true],
-                "enable_auto_refresh_with_lazy_objects" => use_php84_lazy_objects(),
+                "enable_auto_refresh_with_lazy_objects" => self.features.php84_lazy_objects,
                 "orm" => php_array!["reset" => php_array!["mode" => "schema"]],
             ],
             false,
@@ -514,31 +577,40 @@ impl MicroKernelSubclass for TestKernel {
             register(builder, class)?;
         }
 
-        if has_orm() {
+        if self.features.orm {
             for class in ORM_SERVICES {
                 register(builder, class)?;
             }
         }
 
-        for class in CONTROLLERS {
+        if self.features.mongo {
+            for class in MONGO_SERVICES {
+                register(builder, class)?;
+            }
+        }
+
+        for class in app::CONTROLLER_SERVICES {
             register(builder, class)?;
             lock(builder)
                 .get_definition(class)?
                 .add_tag("controller.service_arguments", PhpArray::new());
         }
-        register(
-            builder,
-            "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Command\\UpdateGenericModelCommand",
-        )?;
+        register(builder, app::UPDATE_GENERIC_MODEL_COMMAND)?;
         Ok(())
     }
 
-    /// Not ported: the `App\Controller` attribute routes.
+    /// `FoundryTestKernel::configureRoutes()`.
     fn configure_routes(
         &self,
         _kernel: &MicroAppKernel<Self>,
-        _routes: &RoutingConfigurator,
+        routes: &RoutingConfigurator,
     ) -> StdResult<(), ConfigError> {
+        routes.import(
+            format!("{}/tests/Fixture/App/Controller/*.php", project_dir()),
+            Some("attribute"),
+            false,
+            &Value::Null,
+        )?;
         Ok(())
     }
 
@@ -565,13 +637,23 @@ fn kernel(
 ) -> Result<BootedKernel> {
     install();
     write_project();
-    declare_orm_classes();
+    declare_fixture_classes();
+    app::declare_controllers();
+    let features = {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a failed test leaves nothing to undo"
+        )]
+        let globals = globals.lock().unwrap_or_else(PoisonError::into_inner);
+        Features::new(&globals)
+    };
     let kernel: BootedKernel = AbstractKernel::with_globals(
         environment,
         debug,
         Kernel::wrap(MicroKernel::new(TestKernel {
             class,
             classes: CLASSES.clone(),
+            features,
         })),
         globals,
     )?;
@@ -581,9 +663,48 @@ fn kernel(
 /// The globals of a test: upstream's `.env`, loaded with `putenv()`
 /// (tests/bootstrap.php), with `MONGO_URL` empty.
 pub fn globals() -> Arc<Mutex<Globals>> {
+    globals_with("")
+}
+
+/// The globals of a test that `use RequiresMongo`: `MONGO_URL` is the
+/// process's.
+pub fn globals_with_mongo() -> Arc<Mutex<Globals>> {
+    globals_with(&mongo_url().unwrap_or_default())
+}
+
+/// `getenv('MONGO_URL')` of the process, when it is set.
+pub fn mongo_url() -> Option<String> {
+    env::var("MONGO_URL").ok().filter(|url| !url.is_empty())
+}
+
+/// `RequiresMongo::_requiresMongo()`: skips the test without a server.
+#[macro_export]
+macro_rules! requires_mongo {
+    () => {
+        if $crate::kernel::mongo_url().is_none() {
+            eprintln!("skipped: MongoDB not available (MONGO_URL is not set)");
+            return;
+        }
+    };
+}
+
+/// Sets the environment variable `name` of `globals`.
+pub fn set_env(globals: &Mutex<Globals>, name: &str, value: &str) {
+    let mut globals = globals.lock().expect("globals");
+    globals.env.insert(name, Value::from(value));
+    globals.server.insert(name, Value::from(value));
+    globals.putenv(format!("{name}={value}").as_bytes());
+}
+
+/// The globals of a test, with this `MONGO_URL`.
+fn globals_with(mongo_url: &str) -> Arc<Mutex<Globals>> {
     let mut php_globals = Globals::new();
     for (name, value) in DATA["env"].as_object().expect("env") {
-        let value = value.as_str().unwrap_or_default();
+        let value = if name == "MONGO_URL" {
+            mongo_url
+        } else {
+            value.as_str().unwrap_or_default()
+        };
         php_globals.env.insert(name.as_str(), Value::from(value));
         php_globals.server.insert(name.as_str(), Value::from(value));
         php_globals.putenv(format!("{name}={value}").as_bytes());

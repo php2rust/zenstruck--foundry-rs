@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php tests/Fixture/DoctrineEvents/MongoDoctrineEventsListener.php
 
 #![expect(
     clippy::disallowed_types,
@@ -17,7 +17,9 @@ use doctrine_bundle::services::orm::ListenerObject;
 use foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
-use foundry::services::{ORM_RESETTER, ResetterService, ServiceObject, container_error};
+use foundry::services::{
+    MONGO_RESETTER, ORM_RESETTER, ResetterService, ServiceObject, container_error,
+};
 use foundry::story::{STORY, Story};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
@@ -31,16 +33,18 @@ use symfony_doctrine_bridge::id_generator;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 
-use super::CASCADE_LISTENER;
+use super::{CASCADE_LISTENER, app};
+use crate::fixture::documents::{MONGO_DOCTRINE_EVENTS_LISTENER, MongoDoctrineEventsListener};
 use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
 use crate::fixture::reset_database::{
-    DOCTRINE_MIDDLEWARE, DoctrineMiddleware, ORM_RESETTER_DECORATOR, OrmResetterDecorator,
+    DOCTRINE_MIDDLEWARE, DoctrineMiddleware, MONGO_RESETTER_DECORATOR, MongoResetterDecorator,
+    ORM_RESETTER_DECORATOR, OrmResetterDecorator,
 };
 use crate::fixture::stories::{
     FIXTURE_STORIES, GLOBAL_INVOKABLE_SERVICE, GlobalInvokableService, SERVICE_STORY, ServiceStory,
 };
-use crate::fixture::{doctrine_events, entity, prop, text};
+use crate::fixture::{doctrine_events, documents, entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
 #[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]
@@ -212,7 +216,7 @@ pub fn register_id_generators() {
 }
 
 /// Sets the constructor of `class`.
-fn add(
+pub(super) fn add(
     registry: &mut ClassRegistry,
     class: &str,
     constructor: impl Fn(&PhpArray) -> Result<Value> + Send + Sync + 'static,
@@ -278,6 +282,15 @@ fn register_reset_database_classes(registry: &mut ClassRegistry) {
             Arc::new(OrmResetterDecorator::service((*decorated).clone())),
         ))
     });
+    add(registry, MONGO_RESETTER_DECORATOR, |arguments| {
+        let decorated = ServiceObject::<ResetterService>::of(&argument(arguments, 0, "decorated"))
+            .ok_or_else(|| container_error(&Thrown::new("TypeError", "$decorated", 0)))?;
+        Ok(ServiceObject::value(
+            MONGO_RESETTER_DECORATOR,
+            &[MONGO_RESETTER],
+            Arc::new(MongoResetterDecorator::service((*decorated).clone())),
+        ))
+    });
 }
 
 /// Adds the constructors of the fixture services to `registry`.
@@ -293,7 +306,10 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             }),
         ))
     });
-    for factory in doctrine_events::services() {
+    for factory in doctrine_events::services()
+        .into_iter()
+        .chain(documents::services())
+    {
         let class = factory.factory_class().to_owned();
         add(registry, &class.clone(), move |_arguments| {
             Ok(factory_service(
@@ -328,6 +344,15 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             listener,
         ))
     });
+    add(registry, MONGO_DOCTRINE_EVENTS_LISTENER, |_| {
+        let listener: Arc<dyn EventListener> = Arc::new(MongoDoctrineEventsListener);
+        Ok(ListenerObject::value(
+            MONGO_DOCTRINE_EVENTS_LISTENER,
+            &[],
+            listener,
+        ))
+    });
+    app::register_services(registry);
     for class in FIXTURE_STORIES {
         add(registry, class.name, move |_| {
             let story: Arc<dyn Story> = (class.new)().map_err(|e| container_error(&e))?.into();
