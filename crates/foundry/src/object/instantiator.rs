@@ -24,6 +24,7 @@
 use std::fmt;
 use std::sync::{Arc, RwLock};
 
+use php_value::object::Closure;
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_persistence::php_reflection::{MethodInfo, ReflectionClass, class_info};
 
@@ -82,9 +83,6 @@ impl Parameter {
     }
 }
 
-/// The body of a function: what it returns for its arguments.
-pub type Body = Arc<dyn Fn(&[Value]) -> Result<Value, Thrown> + Send + Sync>;
-
 /// A PHP function with what reflection reads of it
 /// (`ReflectionFunction` of a closure, `ReflectionMethod` of a static
 /// method): its name, its parameters and its body.
@@ -95,7 +93,7 @@ pub struct Callable {
     /// `getParameters()`.
     pub parameters: Vec<Parameter>,
     /// The body.
-    pub body: Body,
+    pub body: Closure,
 }
 
 impl fmt::Debug for Callable {
@@ -116,7 +114,7 @@ impl Callable {
         Self {
             name: "{closure}".to_owned(),
             parameters,
-            body: Arc::new(body),
+            body: Closure::throwing(body),
         }
     }
 
@@ -137,13 +135,13 @@ struct Method {
     class: String,
     name: String,
     parameters: Vec<Parameter>,
-    body: Option<Body>,
+    body: Option<Closure>,
 }
 
 static METHODS: RwLock<Vec<Method>> = RwLock::new(Vec::new());
 
 /// Declares a method's parameters, and its body for a static method.
-fn register(class: &str, name: &str, parameters: Vec<Parameter>, body: Option<Body>) {
+fn register(class: &str, name: &str, parameters: Vec<Parameter>, body: Option<Closure>) {
     let mut methods = METHODS.write().unwrap_or_else(ignore_poison);
     methods.retain(|known| {
         !(known.class.eq_ignore_ascii_case(class) && known.name.eq_ignore_ascii_case(name))
@@ -182,7 +180,7 @@ pub fn register_static_method(
     parameters: Vec<Parameter>,
     body: impl Fn(&[Value]) -> Result<Value, Thrown> + Send + Sync + 'static,
 ) {
-    register(class, method, parameters, Some(Arc::new(body)));
+    register(class, method, parameters, Some(Closure::throwing(body)));
 }
 
 /// `$class::$method(...)`: the first-class callable of a registered
@@ -426,7 +424,7 @@ impl Instantiator {
             Factory::Function(callable) => callable,
         };
 
-        let object = (callable.body)(&arguments)?;
+        let object = callable.body.call(&arguments)?;
         match object {
             Value::Object(object) if object.instance_of(class) => Ok(object),
             _ => Err(logic(format!(
