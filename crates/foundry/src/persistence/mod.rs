@@ -3,6 +3,7 @@
 //! Upstream: none
 
 pub mod doctrine_events_scope;
+pub mod event;
 pub mod functions;
 pub mod persist_mode;
 pub mod persistence_manager;

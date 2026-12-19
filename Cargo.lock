@@ -2698,6 +2698,7 @@ source = "git+https://github.com/php2rust/compatibility-tools-rs?rev=b28aed5cc2e
 name = "php2rust-fakerphp-faker"
 version = "0.1.0"
 dependencies = [
+ "md-5 0.10.6",
  "rstest",
  "serde_json",
 ]
@@ -2823,6 +2824,7 @@ dependencies = [
  "php2rust-doctrine-orm",
  "php2rust-doctrine-persistence",
  "php2rust-fakerphp-faker",
+ "php2rust-symfony-console",
  "php2rust-symfony-deprecation-contracts",
  "php2rust-value",
  "rand",
@@ -2833,6 +2835,7 @@ dependencies = [
  "symfony-dependency-injection",
  "symfony-doctrine-bridge",
  "symfony-dotenv",
+ "symfony-event-dispatcher",
  "symfony-finder",
  "symfony-framework-bundle",
  "symfony-http-kernel",

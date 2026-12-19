@@ -264,6 +264,12 @@ pub trait FactoryDefinition: Send + Sync + 'static {
     /// `ArrayFactory`).
     fn class(&self) -> &str;
 
+    /// Whether the factory class extends `PersistentProxyObjectFactory`,
+    /// whose `create()` throws with Symfony 8.
+    fn is_proxy_factory(&self) -> bool {
+        false
+    }
+
     /// `defaults()`.
     ///
     /// # Errors
@@ -428,7 +434,7 @@ impl Factory {
 
         let definition = Arc::clone(&factory.definition);
         Ok(definition
-            .initialize(factory.initialize_internal())?
+            .initialize(factory.initialize_internal()?)?
             .with(attributes))
     }
 
@@ -761,9 +767,9 @@ impl Factory {
     }
 
     /// `initializeInternal()`.
-    fn initialize_internal(self) -> Self {
+    fn initialize_internal(self) -> Result<Self, Thrown> {
         match self.kind() {
-            FactoryKind::Array => self,
+            FactoryKind::Array => Ok(self),
             FactoryKind::Object => self.object_initialize_internal(),
             FactoryKind::PersistentObject => self.persistent_initialize_internal(),
         }

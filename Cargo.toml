@@ -19,6 +19,7 @@ php-value = { package = "php2rust-value", git = "https://github.com/php2rust/com
 # pinned to a commit of its main branch.
 symfony-config = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
+symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-string = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-http-kernel = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
@@ -31,6 +32,7 @@ symfony-dotenv = { git = "https://github.com/php2rust/symfony--symfony-rs", rev 
 symfony-yaml = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-routing = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-uid = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
+symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fcb90001b145d75d614e3c13806edd4299353079" }
 
 # The Doctrine crates: doctrine--orm-rs and doctrine--dbal-rs at commits of
