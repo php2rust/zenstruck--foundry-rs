@@ -4,9 +4,6 @@
 //! The registry is the `doctrine` service: a
 //! [`ManagerRegistryObject`], read when the strategy is used.
 //!
-//! The index paths of indexed collections are not read (they serve the
-//! relationship wiring, which is not ported).
-//!
 //! `hasChanges()` does not compute a change set on a clone of the unit of
 //! work (orm-rs's unit of work cannot be cloned): it compares the fields
 //! and to-one associations of the entity with its original data, as
@@ -28,8 +25,15 @@ use std::sync::Arc;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
+use php2rust_doctrine_event_manager::{
+    EventListener, EventListenerIntrospector as _, EventListenerRegistry as _,
+};
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rust_doctrine_orm::events;
 use php2rust_doctrine_orm::exception::from_dbal;
+use php2rust_doctrine_orm::mapping::association_mapping::AssociationMapping;
+use php2rust_doctrine_orm::mapping::class_metadata::{ClassMetadataInfo, EntityListener};
+use php2rust_doctrine_orm::mapping::ordered_map::OrderedMap;
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use php2rust_doctrine_persistence::php_reflection::is_a;
@@ -37,6 +41,7 @@ use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 
 use crate::exception::logic;
+use crate::persistence::doctrine_events_scope::Restorer;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::relationship::RelationshipMetadata;
 
@@ -76,10 +81,6 @@ impl OrmV3PersistenceStrategy {
 
     /// `getAssociationMapping($entityClass, $targetEntity, $field)`: the
     /// target entity and the inverse field of the mapping, with its kind.
-    #[expect(
-        clippy::significant_drop_tightening,
-        reason = "the metadata stays read while the mapping is used"
-    )]
     fn association(
         &self,
         entity_class: &str,
@@ -90,8 +91,8 @@ impl OrmV3PersistenceStrategy {
         let Ok(metadata) = em.get_class_metadata(entity_class) else {
             return Ok(None);
         };
-        let metadata = metadata.read();
-        let Ok(association_mapping) = metadata.get_association_mapping(field) else {
+        let Ok(association_mapping) = metadata.read().get_association_mapping(field).cloned()
+        else {
             return Ok(None);
         };
 
@@ -105,32 +106,189 @@ impl OrmV3PersistenceStrategy {
             association_mapping.mapped_by.clone()
         };
 
-        let relationship = inverse_field.map(|inverse_field| {
-            if association_mapping.is_one_to_many() {
-                Some(RelationshipMetadata::OneToMany {
-                    inverse_field,
-                    collection_index_by_path: None,
-                })
-            } else if association_mapping.is_one_to_one() {
-                Some(RelationshipMetadata::OneToOne {
-                    inverse_field,
-                    is_owning: association_mapping.is_owning_side(),
-                })
-            } else if association_mapping.is_many_to_one() {
-                Some(RelationshipMetadata::ManyToOne {
-                    inverse_field,
-                    collection_index_by_path: None,
-                })
-            } else {
-                None
-            }
-        });
+        let target_entity = association_mapping.target_entity.clone();
+        let Some(inverse_field) = inverse_field else {
+            return Ok(Some((target_entity, None)));
+        };
 
-        Ok(Some((
-            association_mapping.target_entity.clone(),
-            relationship.flatten(),
-        )))
+        let relationship = if association_mapping.is_one_to_many() {
+            Some(RelationshipMetadata::OneToMany {
+                collection_index_by_path: self
+                    .index_by_path(&target_entity, &association_mapping)?,
+                inverse_field,
+            })
+        } else if association_mapping.is_one_to_one() {
+            Some(RelationshipMetadata::OneToOne {
+                inverse_field,
+                is_owning: association_mapping.is_owning_side(),
+            })
+        } else if association_mapping.is_many_to_one() {
+            Some(RelationshipMetadata::ManyToOne {
+                collection_index_by_path: self.inverse_collection_index_by_path(
+                    &target_entity,
+                    entity_class,
+                    &inverse_field,
+                )?,
+                inverse_field,
+            })
+        } else {
+            None
+        };
+
+        Ok(Some((target_entity, relationship)))
     }
+
+    /// `inverseCollectionIndexByPath($entityClass, $elementClass, $field)`.
+    fn inverse_collection_index_by_path(
+        &self,
+        entity_class: &str,
+        element_class: &str,
+        field: &str,
+    ) -> Result<Option<Vec<String>>, Thrown> {
+        let metadata = self
+            .entity_manager_for(entity_class)?
+            .get_class_metadata(entity_class)?;
+        let association_mapping = metadata.read().get_association_mapping(field)?.clone();
+
+        if !association_mapping.is_one_to_many() {
+            return Ok(None);
+        }
+        self.index_by_path(element_class, &association_mapping)
+    }
+
+    /// The index path of an indexed collection of `element_class`
+    /// objects, `None` when the collection is not indexed.
+    fn index_by_path(
+        &self,
+        element_class: &str,
+        association_mapping: &AssociationMapping,
+    ) -> Result<Option<Vec<String>>, Thrown> {
+        if !association_mapping.is_indexed() {
+            return Ok(None);
+        }
+        self.index_by_property_path(element_class, association_mapping.index_by()?)
+            .map(Some)
+    }
+
+    /// `indexByPropertyPath($class, $indexBy)`.
+    ///
+    /// Doctrine accepts as "indexBy" either a field or the join column of a to-one association:
+    /// the latter is resolved to the referenced field of the associated entity.
+    fn index_by_property_path(&self, class: &str, index_by: &str) -> Result<Vec<String>, Thrown> {
+        let metadata = self.entity_manager_for(class)?.get_class_metadata(class)?;
+
+        let Some((association, target_class, referenced_column)) =
+            association_of_join_column(&metadata.read(), index_by)?
+        else {
+            return Ok(vec![index_by.to_owned()]);
+        };
+
+        let target_field = self
+            .entity_manager_for(&target_class)?
+            .get_class_metadata(&target_class)?
+            .read()
+            .get_field_for_column(&referenced_column)?;
+
+        Ok(vec![association, target_field])
+    }
+}
+
+/// The to-one association whose join column is `index_by`, its target
+/// class and its referenced column; `None` when `index_by` is a field, or
+/// no join column.
+fn association_of_join_column(
+    metadata: &ClassMetadataInfo,
+    index_by: &str,
+) -> Result<Option<(String, String, String)>, Thrown> {
+    if metadata.has_field(index_by) {
+        return Ok(None);
+    }
+
+    metadata
+        .get_association_names()
+        .into_iter()
+        .find(|name| {
+            metadata
+                .get_single_association_join_column_name(name)
+                .is_ok_and(|column| column == index_by)
+        })
+        .map(|association| {
+            let target_class = metadata.get_association_target_class(&association)?;
+            let referenced_column =
+                metadata.get_single_association_referenced_join_column_name(&association)?;
+            Ok((association, target_class, referenced_column))
+        })
+        .transpose()
+}
+
+/// `removeGlobalListeners($om, $disabledClasses)`: the listeners removed
+/// from each event.
+fn remove_global_listeners(
+    em: &dyn EntityManagerInterface,
+    disabled_classes: &[String],
+) -> Vec<(String, Arc<dyn EventListener>)> {
+    let mut removed = Vec::new();
+
+    for (event_name, listeners) in em.get_event_manager().get_all_listeners() {
+        // Removing mapping infrastructure listeners (e.g. DoctrineBundle's AttachEntityListenersListener)
+        // would permanently corrupt the metadata of any class loaded for the first time during the
+        // disabling window: its #[AsEntityListener] listeners would be cached away forever.
+        if disabled_classes.is_empty()
+            && matches!(
+                event_name.as_str(),
+                events::LOAD_CLASS_METADATA | events::ON_CLASS_METADATA_NOT_FOUND
+            )
+        {
+            continue;
+        }
+
+        for (_, listener) in listeners {
+            if disabled_classes.is_empty()
+                || disabled_classes
+                    .iter()
+                    .any(|class| class == listener.class())
+            {
+                em.with_event_manager(|event_manager| {
+                    event_manager.remove_event_listener(&[&event_name], &listener);
+                });
+                removed.push((event_name.clone(), listener));
+            }
+        }
+    }
+
+    removed
+}
+
+/// `removeEntityListeners($om, $entityClass, $disabledClasses)`: the
+/// entity listeners the class had.
+fn remove_entity_listeners(
+    em: &dyn EntityManagerInterface,
+    entity_class: &str,
+    disabled_classes: &[String],
+) -> Result<OrderedMap<Vec<EntityListener>>, Thrown> {
+    let metadata = em.get_class_metadata(entity_class)?;
+    let original = metadata.read().entity_listeners.clone();
+
+    if original.is_empty() {
+        return Ok(original);
+    }
+
+    let mut kept = OrderedMap::new();
+    if !disabled_classes.is_empty() {
+        for (event_name, listeners) in original.iter() {
+            let listeners: Vec<EntityListener> = listeners
+                .iter()
+                .filter(|listener| !disabled_classes.contains(&listener.class))
+                .cloned()
+                .collect();
+            if !listeners.is_empty() {
+                kept.insert(event_name, listeners);
+            }
+        }
+    }
+    metadata.write().entity_listeners = kept;
+
+    Ok(original)
 }
 
 impl PersistenceStrategy for OrmV3PersistenceStrategy {
@@ -294,6 +452,35 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         let metadata = em.get_class_metadata(object.class())?;
         let is_embedded_class = metadata.read().is_embedded_class;
         Ok(is_embedded_class)
+    }
+
+    /// `disableDoctrineEvents($entityClass, $disabledClasses)`.
+    fn disable_doctrine_events(
+        &self,
+        entity_class: &str,
+        disabled_classes: &[String],
+    ) -> Result<Restorer, Thrown> {
+        let em = self.entity_manager_for(entity_class)?;
+
+        // Entity listeners first: getClassMetadata() triggers loadClassMetadata which registers
+        // #[AsEntityListener] listeners. Global listeners must still be active at that point.
+        let entity_listeners_backup =
+            remove_entity_listeners(&*em, entity_class, disabled_classes)?;
+        let global_listeners_backup = remove_global_listeners(&*em, disabled_classes);
+
+        let entity_class = entity_class.to_owned();
+        Ok(Box::new(move || {
+            em.with_event_manager(|event_manager| {
+                for (event_name, listener) in global_listeners_backup {
+                    event_manager.add_event_listener(&[&event_name], listener);
+                }
+            });
+            if !entity_listeners_backup.is_empty()
+                && let Ok(metadata) = em.get_class_metadata(&entity_class)
+            {
+                metadata.write().entity_listeners = entity_listeners_backup;
+            }
+        }))
     }
 
     /// `truncate($class)` (`AbstractORMPersistenceStrategy`).
