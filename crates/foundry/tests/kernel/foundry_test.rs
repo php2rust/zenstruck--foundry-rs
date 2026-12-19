@@ -22,7 +22,7 @@ use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
 
-use super::{Hooks, globals, kernel_test_case_with, one_at_a_time};
+use super::{Hooks, globals, kernel_test_case_in, one_at_a_time};
 use crate::fixture;
 
 /// `Zenstruck\Foundry\Configuration`'s service.
@@ -81,13 +81,28 @@ impl KernelTest {
     /// A test of the class `class`, with `globals` (`$_ENV`, `$_SERVER`
     /// and `getenv()`).
     pub fn with_globals(class: &'static str, traits: Traits, globals: Arc<Mutex<Globals>>) -> Self {
+        Self::start(class, traits, globals, None)
+    }
+
+    /// A test of the class `class`, whose `bootKernel()` override boots
+    /// the kernel in `environment`.
+    pub fn in_environment(class: &'static str, traits: Traits, environment: &'static str) -> Self {
+        Self::start(class, traits, globals(), Some(environment))
+    }
+
+    fn start(
+        class: &'static str,
+        traits: Traits,
+        globals: Arc<Mutex<Globals>>,
+        environment: Option<&'static str>,
+    ) -> Self {
         let guard = one_at_a_time();
         super::declare_orm_classes();
         fixture::register();
         if traits == Traits::FactoriesAndResetDatabase {
-            reset_database(class, &globals);
+            reset_database(class, &globals, environment);
         }
-        let case = Rc::new(kernel_test_case_with(class, globals));
+        let case = Rc::new(kernel_test_case_in(class, globals, environment));
         let booted = Rc::clone(&case);
         boot_foundry(move || configuration_service(&booted));
         Self {
@@ -113,8 +128,12 @@ impl Drop for KernelTest {
 
 /// `ResetDatabase`: before the first test and before each test, each on
 /// a kernel of its own.
-fn reset_database(class: &'static str, globals: &Arc<Mutex<Globals>>) {
-    let reset = kernel_test_case_with(class, Arc::clone(globals));
+fn reset_database(
+    class: &'static str,
+    globals: &Arc<Mutex<Globals>>,
+    environment: Option<&'static str>,
+) {
+    let reset = kernel_test_case_in(class, Arc::clone(globals), environment);
     reset_database_before_first_test(
         || configuration_service(&reset),
         || {
@@ -124,7 +143,7 @@ fn reset_database(class: &'static str, globals: &Arc<Mutex<Globals>>) {
         },
     )
     .unwrap_or_else(|e| panic!("{}", fail(&e)));
-    let reset = kernel_test_case_with(class, Arc::clone(globals));
+    let reset = kernel_test_case_in(class, Arc::clone(globals), environment);
     reset_database_before_each_test(
         || configuration_service(&reset),
         || {

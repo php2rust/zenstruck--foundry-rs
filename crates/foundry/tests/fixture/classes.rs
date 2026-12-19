@@ -4,7 +4,7 @@
 //! methods in the instantiator's registry and the bodies of their
 //! methods in the ORM's.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
+//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -31,6 +31,10 @@ pub const GENERIC_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Ge
 pub const CONTACT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Address`.
 pub const ADDRESS: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address";
+/// `Zenstruck\Foundry\Tests\Fixture\Entity\ChildContact`.
+pub const CHILD_CONTACT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\ChildContact";
+/// `Zenstruck\Foundry\Tests\Fixture\Entity\Tag`.
+pub const TAG: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Tag";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Category`.
 pub const CATEGORY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Category";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\EntityForDoctrineEvents`.
@@ -59,6 +63,7 @@ pub fn register() {
     register_contact();
     register_address();
     register_category();
+    register_tag();
     register_relationship_on_interface();
     register_entity_for_doctrine_events();
     register_entity_with_uid();
@@ -264,7 +269,76 @@ fn register_contact() {
     getter(CONTACT, "getAddress", "address");
     setter(CONTACT, "setAddress", "address", false);
     getter(CONTACT, "getTags", "tags");
+    collection_adder(CONTACT, "addTag", "tags");
+    remover(CONTACT, "removeTag", "tags");
     getter(CONTACT, "getSecondaryTags", "secondaryTags");
+    collection_adder(CONTACT, "addSecondaryTag", "secondaryTags");
+    // upstream's `removeSecondaryTag()` removes the tag from `$this->tags`
+    remover(CONTACT, "removeSecondaryTag", "tags");
+}
+
+/// `addX($item)`: adds the item to the collection property when it is not
+/// there.
+fn collection_adder(class: &str, name: &str, property: &'static str) {
+    register_method(
+        class,
+        name,
+        method(move |this, call| {
+            let collection = prop(this, property);
+            let item = call.argument(0);
+            if !run_now(collection::contains(&collection, &item))? {
+                collection::add(&collection, item)?;
+            }
+            Ok(Value::Null)
+        }),
+    );
+}
+
+fn register_tag() {
+    constructor(TAG, vec![Parameter::required("name")], |this, arguments| {
+        set(this, "name", arguments.first().cloned().unwrap_or_default());
+        set(this, "contacts", array_collection());
+        set(this, "secondaryContacts", array_collection());
+        Ok(())
+    });
+    getter(TAG, "getName", "name");
+    setter(TAG, "setName", "name", true);
+    getter(TAG, "getContacts", "contacts");
+    adder(TAG, "addContact", "contacts", "addTag");
+    register_method(
+        TAG,
+        "removeContact",
+        method(|this, call| {
+            let contact = call.argument(0);
+            if run_now(collection::remove_element(&prop(this, "contacts"), &contact))?
+                && let Value::Object(contact) = &contact
+            {
+                invoke(contact, "removeTag", Call::with(&[Value::Object(this.clone())]))?;
+            }
+            Ok(Value::Object(this.clone()))
+        }),
+    );
+    getter(TAG, "getSecondaryContacts", "secondaryContacts");
+    adder(TAG, "addSecondaryContact", "secondaryContacts", "addSecondaryTag");
+    register_method(
+        TAG,
+        "removeSecondaryContact",
+        method(|this, call| {
+            let contacts = prop(this, "secondaryContacts");
+            let contact = call.argument(0);
+            if run_now(collection::contains(&contacts, &contact))? {
+                run_now(collection::remove_element(&contacts, &contact))?;
+                if let Value::Object(contact) = &contact {
+                    invoke(
+                        contact,
+                        "removeSecondaryTag",
+                        Call::with(&[Value::Object(this.clone())]),
+                    )?;
+                }
+            }
+            Ok(Value::Null)
+        }),
+    );
 }
 
 fn register_address() {

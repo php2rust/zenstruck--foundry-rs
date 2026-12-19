@@ -36,7 +36,7 @@ use std::{env, fs, process};
 
 use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
-use php_value::{PhpArray, Value, php_array};
+use php_value::{Key, PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
 use symfony_config::{Error as ConfigError, composer};
@@ -501,6 +501,9 @@ pub fn globals() -> Arc<Mutex<Globals>> {
 pub struct Hooks {
     class: &'static str,
     globals: Arc<Mutex<Globals>>,
+    /// The environment of the class's `bootKernel()` override
+    /// (`['environment' => ...] + $options`).
+    environment: Option<&'static str>,
 }
 
 impl KernelTestCaseHooks for Hooks {
@@ -510,6 +513,16 @@ impl KernelTestCaseHooks for Hooks {
 
     fn get_kernel_class(&self, _test: &KernelTestCase<Self>) -> Result<String> {
         Ok(KERNEL_CLASS.to_owned())
+    }
+
+    fn create_kernel(&self, test: &KernelTestCase<Self>, options: &PhpArray) -> Result<BootedKernel> {
+        let mut options = options.clone();
+        if let Some(environment) = self.environment
+            && !options.contains_key(&Key::from("environment"))
+        {
+            options.insert("environment", Value::from(environment));
+        }
+        test.do_create_kernel(&options)
     }
 
     fn new_kernel(
@@ -522,15 +535,18 @@ impl KernelTestCaseHooks for Hooks {
     }
 }
 
-/// The `KernelTestCase` of the test class `class`, with `globals`.
-pub fn kernel_test_case_with(
+/// The `KernelTestCase` of the test class `class`, with `globals`, whose
+/// `bootKernel()` boots the kernel in `environment` by default.
+pub fn kernel_test_case_in(
     class: &'static str,
     globals: Arc<Mutex<Globals>>,
+    environment: Option<&'static str>,
 ) -> KernelTestCase<Hooks> {
     KernelTestCase::with_globals(
         Hooks {
             class,
             globals: Arc::clone(&globals),
+            environment,
         },
         globals,
     )

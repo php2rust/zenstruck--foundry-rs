@@ -1,7 +1,7 @@
 //! The factories of the fixtures: each PHP factory class is a
 //! [`FactoryDefinition`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Address/WithHooksInInitializeFactory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Contact/ChildContactFactory.php tests/Fixture/Factories/Entity/Tag/TagFactory.php tests/Fixture/Factories/Entity/Address/WithHooksInInitializeFactory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -15,7 +15,7 @@ use foundry::object::instantiator::Parameter;
 use php_value::{Thrown, Value, php_array};
 
 use super::classes::{
-    ADDRESS, CATEGORY, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2,
+    ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, TAG, OBJECT1, OBJECT2,
     SIMPLE_OBJECT,
 };
 use super::{call, new, s, text};
@@ -260,6 +260,78 @@ impl FactoryDefinition for ContactFactory {
             "address" => new::<AddressFactory>().value(),
             "category" => new::<CategoryFactory>().value(),
         ]))
+    }
+}
+
+impl AddressFactory {
+    /// `noRandom()`.
+    pub fn no_random(factory: &Factory) -> Factory {
+        factory.with(Attributes::Array(php_array!["city" => "some city"]))
+    }
+}
+
+impl CategoryFactory {
+    /// `noRandom()`.
+    pub fn no_random(factory: &Factory) -> Factory {
+        factory.with(Attributes::Array(php_array!["name" => "some name"]))
+    }
+}
+
+impl ContactFactory {
+    /// `noRandom()`.
+    pub fn no_random(factory: &Factory) -> Factory {
+        factory.with(Attributes::Array(php_array![
+            "name" => "some_name",
+            "address" => AddressFactory::no_random(&new::<AddressFactory>()).value(),
+            "category" => CategoryFactory::no_random(&new::<CategoryFactory>()).value(),
+        ]))
+    }
+}
+
+/// `...\Factories\Entity\Contact\ChildContactFactory` (with what it
+/// inherits from `ContactFactory`).
+#[derive(Debug, Default)]
+pub struct ChildContactFactory;
+
+impl FactoryDefinition for ChildContactFactory {
+    fn factory_class(&self) -> &'static str {
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\Contact\\ChildContactFactory"
+    }
+
+    fn kind(&self) -> FactoryKind {
+        FactoryKind::PersistentObject
+    }
+
+    fn class(&self) -> &'static str {
+        CHILD_CONTACT
+    }
+
+    fn defaults(&self) -> Result<Attributes, Thrown> {
+        ContactFactory.defaults()
+    }
+}
+
+/// `...\Factories\Entity\Tag\TagFactory`.
+#[derive(Debug, Default)]
+pub struct TagFactory;
+
+impl FactoryDefinition for TagFactory {
+    fn factory_class(&self) -> &'static str {
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\Tag\\TagFactory"
+    }
+
+    fn kind(&self) -> FactoryKind {
+        FactoryKind::PersistentObject
+    }
+
+    fn class(&self) -> &'static str {
+        TAG
+    }
+
+    fn defaults(&self) -> Result<Attributes, Thrown> {
+        Ok(Attributes::Array(
+            php_array!["name" => Factory::faker()?.word()],
+        ))
     }
 }
 

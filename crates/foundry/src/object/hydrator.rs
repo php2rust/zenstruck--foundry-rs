@@ -167,7 +167,8 @@ impl Hydrator {
             return Ok(());
         }
 
-        let all_items = PhpArray::list(current_items.into_iter().chain(new_items.iter().cloned()).collect());
+        let all_items: Vec<Value> = current_items.into_iter().chain(new_items.iter().cloned()).collect();
+        let all_items = PhpArray::list(all_items);
         let written = match set_value(object, property, Value::Array(all_items)) {
             Ok(written) => written,
             Err(e) if e.class == "TypeError" => false,

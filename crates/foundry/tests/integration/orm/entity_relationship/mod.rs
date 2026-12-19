@@ -1,0 +1,6 @@
+//! Upstream: zenstruck/foundry tests/Integration/ORM/EntityRelationship
+
+pub mod entity_factory_relationship_test_case;
+mod polymorphic_entity_factory_relationship_test;
+mod standard_entity_factory_relationship_test;
+mod standard_entity_flush_once_disabled_factory_relationship_test;
