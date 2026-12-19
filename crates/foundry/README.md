@@ -81,8 +81,8 @@ tests are listed in `parity/zenstruck/foundry.tsv`. The unit tests
 factories of `tests/fixture/`, except:
 
 - the proxy tests (`ProxyGeneratorTest`, four of `FactoryTest`,
-  `ReuseEntityTest::it_can_reuse_a_proxy_object`): proxies are not ported,
-  and PHPUnit skips them on the pinned install;
+  `ReuseEntityTest::it_can_reuse_a_proxy_object`): `n/a` in the ledger, see
+  below;
 - `ZenstruckFoundryBundleTest::cannot_enable_auto_refresh_with_lazy_objects_if_not_php84`:
   it requires PHP < 8.4;
 - `AutoDatabaseResetterTest` and `DamaDatabaseResetterTest`: they need
@@ -117,12 +117,9 @@ without DAMA's bundle). Pending:
 
 - every Mongo row (`Mongo/`, the document data providers): `MONGO_URL` is
   unset, so PHPUnit skips them;
-- the proxy rows (`GenericEntityProxyFactoryTest`,
-  `ProxyEntityFactoryRelationshipTest`,
-  `ProxyGenericEntityRepositoryDecoratorTest`, the proxy data providers,
-  `ClassExtendingBaseTestCaseUsingFactoriesTest` and
+- `ClassExtendingBaseTestCaseUsingFactoriesTest` and
   `ClassExtendingBaseTestCaseNotUsingFactoriesTest::using_foundry_should_trigger_deprecation`,
-  which require `LazyProxyTrait::createLazyProxy()`): proxies are not
+  which also require `LazyProxyTrait::createLazyProxy()`: proxies are not
   ported;
 - the tests that require `FoundryExtension`
   (`#[RequiresPhpunitExtension]`): `Attribute/WithStory/*`, `InMemory/*`,
@@ -157,3 +154,13 @@ without DAMA's bundle). Pending:
 - `CascadePersistPermutationsTest::its_events_can_be_serialized`: PHPUnit's
   event objects;
 - the maker tests: symfony/maker-bundle is not ported.
+
+`n/a` in the ledger (197 rows), because symfony/var-exporter 8.2.2 has no
+`LazyProxyTrait::createLazyProxy()` and PHPUnit skips them:
+`GenericEntityProxyFactoryTest`, `GenericDocumentProxyFactoryTest`,
+`ProxyEntityFactoryRelationshipTest`,
+`ProxyGenericEntityRepositoryDecoratorTest`, `ProxyGeneratorTest`,
+`DataProviderWithProxyPersistentEntityFactoryTest`,
+`DataProviderWithProxyPersistentDocumentFactoryTest`, four tests of
+`FactoryTest`, `ReuseEntityTest::it_can_reuse_a_proxy_object` and
+`DataProviderWithInMemoryTest::it_can_create_in_memory_objects_in_data_provider_with_legacy_proxy`.
