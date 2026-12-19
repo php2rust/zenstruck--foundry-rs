@@ -12,8 +12,9 @@
 //! `DATABASE_URL` (`hasORM()`) and an empty `MONGO_URL` (`hasMongo()`), no
 //! DAMA bundle, no PHP 8.4 lazy objects.
 //!
-//! The kernel builds its container at each boot (PHP keeps it in its cache
-//! directory). The project directory is a directory under the system's
+//! The first kernel of a configuration compiles its container and the next
+//! ones reuse it ([`container_cache`]), as PHP keeps it in its cache
+//! directory. The project directory is a directory under the system's
 //! temporary one, with an empty file for each class PHP loaded from the
 //! package (the mapping driver finds the entities by their files) and the
 //! configuration files of `tests/Fixture/config`.
@@ -28,9 +29,11 @@
     reason = "the kernel API shares bundles and the class registry (Arc), as PHP shares objects"
 )]
 
+mod container_cache;
 pub mod foundry_test;
 pub mod own_process;
 pub mod services;
+mod timing;
 
 use std::path::Path;
 use std::result::Result as StdResult;
@@ -56,11 +59,13 @@ use symfony_dotenv::Globals;
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
-use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass};
+use symfony_framework_bundle::kernel::{
+    MicroAppKernel, MicroKernel, MicroKernelSubclass, micro,
+};
 use symfony_framework_bundle::test::{
     KernelTestCase, KernelTestCaseHooks, TestKernel as BootedKernel,
 };
-use symfony_http_kernel::kernel::Kernel;
+use symfony_http_kernel::kernel::{Kernel, KernelMethods as _};
 use symfony_routing::loader::configurator::RoutingConfigurator;
 
 use crate::fixture::reset_database::{DOCTRINE_MIDDLEWARE, ORM_RESETTER_DECORATOR};
@@ -435,6 +440,41 @@ impl MicroKernelSubclass for TestKernel {
         }
         bundles.push(Arc::new(ZenstruckFoundryBundle::bundle()));
         Ok(bundles)
+    }
+
+    fn boot(&self, kernel: &MicroAppKernel<Self>) -> Result<()> {
+        let boot = timing::start(timing::Phase::Boot);
+        kernel.parent_kernel_boot()?;
+        boot.stop();
+        Ok(())
+    }
+
+    /// `$this->container = require $cachePath`, or the configuration of
+    /// the container.
+    fn register_container_configuration(
+        &self,
+        kernel: &MicroAppKernel<Self>,
+        container: &SharedContainer,
+        loader: &Arc<dyn LoaderInterface>,
+    ) -> Result<()> {
+        let options = [
+            ("debug", kernel.is_debug()),
+            ("orm", has_orm()),
+            ("mongo", has_mongo()),
+            ("lazy_objects", use_php84_lazy_objects()),
+        ];
+        let configuration = container_cache::Configuration {
+            class: self.class,
+            environment: kernel.get_environment(),
+            options: options
+                .into_iter()
+                .filter_map(|(option, on)| on.then_some(option))
+                .collect(),
+        };
+        if container_cache::load(&configuration, &mut lock(container))? {
+            return Ok(());
+        }
+        micro::register_container_configuration(kernel, container, loader)
     }
 
     fn configure_container(

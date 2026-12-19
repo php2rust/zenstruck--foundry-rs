@@ -266,3 +266,14 @@ debug = "line-tables-only"
 [profile.test]
 debug = "line-tables-only"
 
+# What the kernel tests spend their CPU time in: compiling containers,
+# PHP values, SQL and JSON. The other dependencies stay unoptimised, which
+# keeps their builds short.
+[profile.dev.package]
+libsqlite3-sys.opt-level = 1
+php2rust-regex.opt-level = 1
+php2rust-value.opt-level = 1
+serde_json.opt-level = 1
+symfony-config.opt-level = 1
+symfony-dependency-injection.opt-level = 1
+

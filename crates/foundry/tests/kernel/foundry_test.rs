@@ -22,6 +22,7 @@ use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
 
+use super::timing::{self, Phase, Timer};
 use super::{Hooks, KERNEL_CLASS, globals, kernel_test_case_in, one_at_a_time};
 use crate::fixture;
 
@@ -141,6 +142,7 @@ impl TestClass {
 pub struct KernelTest {
     /// The test case (`self::getContainer()`, `self::bootKernel()`...).
     pub case: Rc<KernelTestCase<Hooks>>,
+    time: Timer,
     _one_at_a_time: MutexGuard<'static, ()>,
 }
 
@@ -162,16 +164,20 @@ impl KernelTest {
     /// A test of `class`.
     pub fn start(class: &TestClass) -> Self {
         let guard = one_at_a_time();
+        let time = timing::start(Phase::Test);
         super::declare_orm_classes();
         fixture::register();
         if matches!(
             class.traits,
             Traits::ResetDatabase | Traits::FactoriesAndResetDatabase
         ) {
+            let reset = timing::start(Phase::ResetDatabase);
             class.reset_database();
+            reset.stop();
         }
         let test = Self {
             case: Rc::new(class.test_case()),
+            time,
             _one_at_a_time: guard,
         };
         if matches!(
@@ -209,5 +215,7 @@ impl Drop for KernelTest {
     fn drop(&mut self) {
         shutdown_foundry();
         drop(self.case.tear_down());
+        self.time.stop();
+        timing::report();
     }
 }
