@@ -4,7 +4,7 @@
 //! methods in the instantiator's registry and the bodies of their
 //! methods in the ORM's.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
+//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -35,6 +35,13 @@ pub const ADDRESS: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address";
 pub const CHILD_CONTACT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\ChildContact";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Tag`.
 pub const TAG: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Tag";
+/// `Zenstruck\Foundry\Tests\Fixture\Model\Embeddable`.
+pub const EMBEDDABLE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Model\\Embeddable";
+/// `Zenstruck\Foundry\Tests\Fixture\Model\WithEmbeddable`.
+const WITH_EMBEDDABLE: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Model\\WithEmbeddable";
+/// `Zenstruck\Foundry\Tests\Fixture\Entity\WithEmbeddableEntity`.
+pub const WITH_EMBEDDABLE_ENTITY: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\WithEmbeddableEntity";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Category`.
 pub const CATEGORY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Category";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\EntityForDoctrineEvents`.
@@ -64,6 +71,7 @@ pub fn register() {
     register_address();
     register_category();
     register_tag();
+    register_with_embeddable();
     register_relationship_on_interface();
     register_entity_for_doctrine_events();
     register_entity_with_uid();
@@ -293,6 +301,43 @@ fn collection_adder(class: &str, name: &str, property: &'static str) {
             Ok(Value::Null)
         }),
     );
+}
+
+fn register_with_embeddable() {
+    constructor(
+        EMBEDDABLE,
+        vec![Parameter::required("prop1")],
+        |this, arguments| {
+            set(this, "prop1", arguments.first().cloned().unwrap_or_default());
+            Ok(())
+        },
+    );
+    getter(EMBEDDABLE, "getProp1", "prop1");
+
+    constructor(
+        WITH_EMBEDDABLE,
+        vec![Parameter::required("embeddable")],
+        |this, arguments| {
+            set(
+                this,
+                "embeddable",
+                arguments.first().cloned().unwrap_or_default(),
+            );
+            set(this, "embeddables", array_collection());
+            Ok(())
+        },
+    );
+    getter(WITH_EMBEDDABLE, "getEmbeddable", "embeddable");
+    register_method(
+        WITH_EMBEDDABLE,
+        "addEmbeddable",
+        method(|this, call| {
+            collection::add(&prop(this, "embeddables"), call.argument(0))?;
+            Ok(Value::Null)
+        }),
+    );
+    remover(WITH_EMBEDDABLE, "removeEmbeddable", "embeddables");
+    getter(WITH_EMBEDDABLE, "getEmbeddables", "embeddables");
 }
 
 fn register_tag() {

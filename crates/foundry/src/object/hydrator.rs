@@ -7,7 +7,9 @@
 //! what `PropertyAccessor::setValue()` does for them: it calls the
 //! adder and remover of a collection property (`add`/`remove` and a
 //! singular of the camelized name, `writeCollection()`), else the public
-//! setter (`set` and the camelized name), or writes the public property.
+//! setter (`set` and the camelized name), else the method named as the
+//! property (`ReflectionExtractor`'s getter-setter, which
+//! `PropertyAccessor` enables), or writes the public property.
 //! Not ported: `__set()` and `__call()`.
 //!
 //! `hydrateFromSnapshot()` writes the properties of a snapshot (an
@@ -357,6 +359,13 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
         return Ok(true);
     }
 
+    // `enable_getter_setter_extraction`: a jQuery style method, `last($item)`
+    let getsetter = lcfirst(&camelize(property));
+    if find_method(object.class(), &getsetter).is_some() {
+        invoke(object, &getsetter, Call::with(&[value]))?;
+        return Ok(true);
+    }
+
     match property_locator::find(object.class(), property) {
         Some(reflection) if reflection.is_public() && !reflection.is_static() => {
             if let Some(entity) = object.downcast_ref::<EntityObject>() {
@@ -443,6 +452,14 @@ fn write_collection(
         }
     }
     Ok(())
+}
+
+/// `lcfirst($string)`.
+fn lcfirst(string: &str) -> String {
+    let mut chars = string.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_ascii_lowercase().to_string() + chars.as_str()
+    })
 }
 
 /// `PropertyAccessor`'s `camelize()`: `first_name` → `FirstName`.

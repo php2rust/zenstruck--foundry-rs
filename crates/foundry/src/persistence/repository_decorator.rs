@@ -1,11 +1,12 @@
 //! Port of `RepositoryDecorator`: the repository of a class, read through
 //! the persistence manager at each use (so it outlives a kernel reboot).
 //!
-//! PHP's `random_int()`, `shuffle()` and `mt_rand()` are `rand`'s thread
-//! generator here: the objects picked are random in both.
+//! `shuffle()` and `mt_rand()` are php2rust-value's (PHP's engine, per
+//! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
+//! as php2rust-value has none.
 //!
 //! Not ported: the in-memory repositories, the persisted objects tracker
-//! (auto-refresh), proxies and the expansion of embeddables in criteria;
+//! (auto-refresh) and proxies;
 //! `count()` counts the objects `findBy()` finds (PHP asks the
 //! `EntityRepository` for a `COUNT` query: the result is the same).
 //!
@@ -20,10 +21,9 @@
 
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown, Value, php_array};
+use php_value::{Object, PhpArray, Thrown, Value, php_array, random};
 use php2rust_doctrine_persistence::ObjectRepository;
 use rand::Rng;
-use rand::seq::SliceRandom;
 
 use super::repository_assertions::RepositoryAssertions;
 use crate::configuration::Configuration;
@@ -163,7 +163,7 @@ impl RepositoryDecorator {
         offset: Option<i64>,
     ) -> Result<Vec<Object>, Thrown> {
         self.inner()?
-            .find_by(&normalize(criteria)?, order_by, limit, offset)
+            .find_by(&self.normalize(criteria)?, order_by, limit, offset)
     }
 
     /// `findOneBy($criteria)`.
@@ -275,14 +275,15 @@ impl RepositoryDecorator {
         }
 
         let mut all = self.find_by(criteria, None, None, None)?;
-        all.shuffle(&mut rand::thread_rng());
+        random::shuffle(&mut all);
 
         let available = i64::try_from(all.len()).unwrap_or(i64::MAX);
         if available < max {
             return Err(self.not_enough_objects(max, available));
         }
 
-        let length = rand::thread_rng().gen_range(min..=max);
+        let length = random::mt_rand_range(min, max)
+            .map_err(|message| Thrown::new("ValueError", message, 0))?;
         all.truncate(usize::try_from(length).unwrap_or(0));
         Ok(all)
     }
@@ -322,19 +323,39 @@ impl RepositoryDecorator {
     }
 }
 
-/// `normalize($criteria)`: the factories of the criteria are created
-/// (without persisting a persistent object factory).
-fn normalize(criteria: &PhpArray) -> Result<PhpArray, Thrown> {
-    let mut normalized = PhpArray::new();
-    for (key, value) in criteria.iter() {
-        let value = match Factory::of(value) {
-            Some(factory) if factory.kind() == FactoryKind::PersistentObject => {
-                factory.without_persisting().create(Attributes::default())?
+impl RepositoryDecorator {
+    /// `normalize($criteria)`: the factories of the criteria are created
+    /// (without persisting a persistent object factory), the embeddables
+    /// expanded to their fields (`"{$key}.{$subKey}"`).
+    fn normalize(&self, criteria: &PhpArray) -> Result<PhpArray, Thrown> {
+        let mut normalized = PhpArray::new();
+        for (key, value) in criteria.iter() {
+            let value = match Factory::of(value) {
+                Some(factory) if factory.kind() == FactoryKind::PersistentObject => {
+                    factory.without_persisting().create(Attributes::default())?
+                }
+                Some(factory) => factory.create(Attributes::default())?,
+                None => value.clone(),
+            };
+
+            let embeddable_props = match &value {
+                Value::Object(object) => Configuration::instance()?
+                    .persistence()?
+                    .embeddable_properties_for(object, self.get_class_name())?,
+                _ => None,
+            };
+            let Some(embeddable_props) = embeddable_props else {
+                normalized.insert(key.clone(), value);
+                continue;
+            };
+
+            // expand embeddables
+            let key = String::from_utf8_lossy(&key.bytes()).into_owned();
+            for (sub_key, sub_value) in embeddable_props.iter() {
+                let sub_key = String::from_utf8_lossy(&sub_key.bytes()).into_owned();
+                normalized.insert(format!("{key}.{sub_key}").as_str(), sub_value.clone());
             }
-            Some(factory) => factory.create(Attributes::default())?,
-            None => value.clone(),
-        };
-        normalized.insert(key.clone(), value);
+        }
+        Ok(normalized)
     }
-    Ok(normalized)
 }

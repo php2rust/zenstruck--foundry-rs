@@ -36,11 +36,15 @@ pub fn persistence_disabled(message: &str) -> Thrown {
     )
 }
 
+/// `NoPersistenceStrategy::class`.
+pub const NO_PERSISTENCE_STRATEGY: &str =
+    "Zenstruck\\Foundry\\Persistence\\Exception\\NoPersistenceStrategy";
+
 /// `new NoPersistenceStrategy($class)`.
 #[must_use]
 pub fn no_persistence_strategy(class: &str) -> Thrown {
     Thrown::new(
-        "Zenstruck\\Foundry\\Persistence\\Exception\\NoPersistenceStrategy",
+        NO_PERSISTENCE_STRATEGY,
         format!("No persistence strategy found for \"{class}\"."),
         0,
     )

@@ -18,9 +18,8 @@
 use std::sync::Arc;
 
 use php_value::object::EnumCase;
-use php_value::{Key, Object, PhpArray, Thrown, Value};
+use php_value::{Key, Object, PhpArray, Thrown, Value, random};
 use php2rust_doctrine_persistence::php_reflection::PropertyType;
-use rand::Rng;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
 use super::persist_mode::PersistMode;
@@ -246,7 +245,8 @@ impl Factory {
         criteria: PhpArray,
     ) -> Result<Vec<Value>, Thrown> {
         let target_count = if min < max {
-            rand::thread_rng().gen_range(min..=max)
+            random::mt_rand_range(min, max)
+                .map_err(|message| Thrown::new("ValueError", message, 0))?
         } else {
             min
         };

@@ -49,6 +49,14 @@ impl PersistenceStrategy for Strategy {
         Err(unconfigured())
     }
 
+    fn embeddable_properties_for(
+        &self,
+        _object: &Object,
+        _owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown> {
+        Err(unconfigured())
+    }
+
     fn is_scheduled_for_insert(&self, _object: &Object) -> Result<bool, Thrown> {
         Err(unconfigured())
     }

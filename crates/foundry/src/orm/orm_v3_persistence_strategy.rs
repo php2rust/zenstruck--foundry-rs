@@ -234,6 +234,36 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         Ok(values)
     }
 
+    fn embeddable_properties_for(
+        &self,
+        object: &Object,
+        owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown> {
+        let metadata = match self
+            .entity_manager_for(owner)
+            .and_then(|em| em.get_class_metadata(object.class()))
+        {
+            Ok(metadata) => metadata,
+            // `catch (MappingException|ORMMappingException)`
+            Err(e) if e.class.ends_with("MappingException") => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let metadata = metadata.read();
+
+        if !metadata.is_embedded_class {
+            return Ok(None);
+        }
+
+        let mut properties = PhpArray::new();
+
+        for field in metadata.get_field_names() {
+            let value = metadata.get_field_value(object, &field)?;
+            properties.insert(field.as_str(), value);
+        }
+
+        Ok(Some(properties))
+    }
+
     fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown> {
         let em = self.entity_manager_for(object.class())?;
         let metadata = em.get_class_metadata(object.class())?;

@@ -29,9 +29,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use php_value::{Key, Object, PhpArray, Thrown, Value};
-use rand::Rng;
-use rand::seq::SliceRandom;
+use php_value::{Key, Object, PhpArray, Thrown, Value, random};
 
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory};
@@ -317,8 +315,7 @@ impl StoryClass {
 
         let mut values = self.get_pool(pool)?;
 
-        let mut rng = rand::thread_rng();
-        values.shuffle(&mut rng);
+        random::shuffle(&mut values);
 
         let count = i64::try_from(values.len()).unwrap_or(i64::MAX);
         if count < max {
@@ -329,7 +326,9 @@ impl StoryClass {
             ));
         }
 
-        let length = usize::try_from(rng.gen_range(min..=max)).unwrap_or_default();
+        let length = random::mt_rand_range(min, max)
+            .map_err(|message| Thrown::new("ValueError", message, 0))?;
+        let length = usize::try_from(length).unwrap_or_default();
         values.truncate(length);
         Ok(values)
     }

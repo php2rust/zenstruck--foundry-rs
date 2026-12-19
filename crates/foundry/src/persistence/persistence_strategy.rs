@@ -110,6 +110,18 @@ pub trait PersistenceStrategy: Send + Sync {
     /// What the mapping throws.
     fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown>;
 
+    /// `embeddablePropertiesFor($object, $owner)`: the fields of an
+    /// embeddable object, `None` for another object.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    fn embeddable_properties_for(
+        &self,
+        object: &Object,
+        owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown>;
+
     /// `disableDoctrineEvents($entityClass, $disabledClasses)`: disables
     /// the listeners (all of them for an empty list) and gives what
     /// restores them.
