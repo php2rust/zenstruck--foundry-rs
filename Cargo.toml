@@ -54,7 +54,7 @@ doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.
 
 # Doctrine's MongoDB ODM, and its bundle for the test kernel: commits on the
 # same Symfony, persistence and compatibility-tools revisions.
-php2rust-doctrine-mongodb-odm = { git = "https://github.com/php2rust/doctrine--mongodb-odm-rs", rev = "a3e5efb0b827009f0036d8f6ea590fe2a36a599f" }
+php2rust-doctrine-mongodb-odm = { git = "https://github.com/php2rust/doctrine--mongodb-odm-rs", rev = "6d6dba24270c5a053b3688be7cef50cb6384455f" }
 doctrine-mongodb-bundle = { package = "php2rust-doctrine-mongodb-odm-bundle", git = "https://github.com/php2rust/doctrine--DoctrineMongoDBBundle-rs", rev = "3e31005076806fb1910a530fc7604e65b1f8a57a" }
 
 faker = { package = "php2rust-fakerphp-faker", path = "crates/faker" }
