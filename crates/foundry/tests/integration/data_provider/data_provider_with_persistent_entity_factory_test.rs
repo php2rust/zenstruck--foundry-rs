@@ -79,6 +79,13 @@ fn assert_it_can_use_the_same_object_in_several_data_sets(#[case] data_set: usiz
 }
 
 #[rstest]
+#[case::create_one(0)]
+#[case::create(1)]
+fn assert_it_provided_instance_is_the_same_than_returned_by_repository(#[case] data_set: usize) {
+    case::assert_it_provided_instance_is_the_same_than_returned_by_repository::<Test>(data_set);
+}
+
+#[rstest]
 #[case::create_sequence(0)]
 #[case::sequence_create(1)]
 #[case::create_many(2)]
