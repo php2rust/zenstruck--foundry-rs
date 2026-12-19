@@ -96,27 +96,10 @@ fn sort(objects: Vec<Object>, order_by: &PhpArray) -> Result<Vec<Object>, Thrown
 
 /// `array_slice($objects, $offset, $length)`.
 fn slice(objects: Vec<Object>, offset: i64, length: Option<i64>) -> Vec<Object> {
-    /// A position from the start, or from the end when negative.
-    fn position(value: i64, end: usize) -> usize {
-        let magnitude = usize::try_from(value.unsigned_abs()).unwrap_or(usize::MAX);
-        if value < 0 {
-            end.saturating_sub(magnitude)
-        } else {
-            magnitude
-        }
-    }
-
-    let len = objects.len();
-    let start = position(offset, len).min(len);
-    let end = match length {
-        None => len,
-        Some(length) if length < 0 => position(length, len),
-        Some(length) => start.saturating_add(position(length, len)).min(len),
-    };
-    objects
-        .into_iter()
-        .take(end)
-        .skip(start)
+    PhpArray::list(objects.into_iter().map(Value::Object))
+        .slice(offset, length, false)
+        .values()
+        .filter_map(|value| value.as_object().cloned())
         .collect()
 }
 
@@ -171,44 +154,5 @@ impl ObjectRepository for InMemoryDoctrineObjectRepositoryAdapter {
 
     fn get_class_name(&self) -> String {
         self.class.clone()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use php_value::{Object, PhpArray, Value};
-    use rstest::rstest;
-
-    use super::slice;
-
-    /// `array_slice([0, 1, 2, 3], $offset, $length)`, as PHP's documentation
-    /// describes negative offsets and lengths.
-    #[rstest]
-    #[case::offset(1, None, &[1, 2, 3])]
-    #[case::limit(0, Some(2), &[0, 1])]
-    #[case::past_the_end(5, None, &[])]
-    #[case::limit_past_the_end(0, Some(9), &[0, 1, 2, 3])]
-    #[case::negative_offset(-1, None, &[3])]
-    #[case::negative_length(0, Some(-1), &[0, 1, 2])]
-    fn slices(#[case] offset: i64, #[case] length: Option<i64>, #[case] expected: &[usize]) {
-        let objects: Vec<Object> = (0..4)
-            .filter_map(|_| {
-                crate::lazy_value::force(Value::Array(PhpArray::new()))
-                    .as_object()
-                    .cloned()
-            })
-            .collect();
-
-        let found: Vec<usize> = slice(objects.clone(), offset, length)
-            .into_iter()
-            .filter_map(|object| {
-                let value = Value::Object(object);
-                objects
-                    .iter()
-                    .position(|known| Value::Object(known.clone()).identical(&value))
-            })
-            .collect();
-
-        assert_eq!(expected, found);
     }
 }

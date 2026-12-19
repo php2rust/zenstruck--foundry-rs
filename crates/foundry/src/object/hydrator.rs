@@ -20,6 +20,7 @@
 
 use std::slice;
 
+use php_value::string::lcfirst;
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rust_doctrine_orm::run_now::run_now;
@@ -397,7 +398,8 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
     }
 
     // `enable_getter_setter_extraction`: a jQuery style method, `last($item)`
-    let getsetter = lcfirst(&camelize(property));
+    let getsetter = lcfirst(camelize(property).as_bytes());
+    let getsetter = String::from_utf8_lossy(&getsetter);
     if has_method(object.class(), &getsetter) {
         call(object, &getsetter, &[value])?;
         return Ok(true);
@@ -489,14 +491,6 @@ fn write_collection(
         }
     }
     Ok(())
-}
-
-/// `lcfirst($string)`.
-fn lcfirst(string: &str) -> String {
-    let mut chars = string.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_ascii_lowercase().to_string() + chars.as_str()
-    })
 }
 
 /// `PropertyAccessor`'s `camelize()`: `first_name` → `FirstName`.
