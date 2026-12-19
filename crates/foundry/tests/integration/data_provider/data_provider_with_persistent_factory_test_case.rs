@@ -108,9 +108,7 @@ pub(super) fn assert_it_provided_instance_is_the_same_than_returned_by_repositor
 }
 
 /// `assert_it_can_create_multiple_objects_in_data_provider()`.
-pub(super) fn assert_it_can_create_multiple_objects_in_data_provider<C: TestCase>(
-    data_set: usize,
-) {
+pub(super) fn assert_it_can_create_multiple_objects_in_data_provider<C: TestCase>(data_set: usize) {
     let (_test, provided_data) = test::<C, _>(
         "assert_it_can_create_multiple_objects_in_data_provider",
         data_set,
@@ -123,9 +121,7 @@ pub(super) fn assert_it_can_create_multiple_objects_in_data_provider<C: TestCase
                 ))
             };
             let indexed = || {
-                Attributes::Callable(Arc::new(|i| {
-                    Ok(php_array!["prop1" => format!("prop {i}")])
-                }))
+                Attributes::Callable(Arc::new(|i| Ok(php_array!["prop1" => format!("prop {i}")])))
             };
             vec![
                 // 'createSequence()'

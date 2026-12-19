@@ -64,9 +64,7 @@ use symfony_dotenv::Globals;
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
-use symfony_framework_bundle::kernel::{
-    MicroAppKernel, MicroKernel, MicroKernelSubclass, micro,
-};
+use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass, micro};
 use symfony_framework_bundle::test::{
     KernelTestCase, KernelTestCaseHooks, TestKernel as BootedKernel,
 };
@@ -264,6 +262,10 @@ fn platform() -> Platform {
 
 /// What the kernel reads from the environment.
 #[derive(Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one flag per method of FoundryTestKernel"
+)]
 struct Features {
     /// `FoundryTestKernel::hasORM()`.
     orm: bool,
@@ -717,6 +719,7 @@ pub fn set_env(globals: &Mutex<Globals>, name: &str, value: &str) {
     globals.env.insert(name, Value::from(value));
     globals.server.insert(name, Value::from(value));
     globals.putenv(format!("{name}={value}").as_bytes());
+    drop(globals);
 }
 
 /// The globals of a test, with this `MONGO_URL`.

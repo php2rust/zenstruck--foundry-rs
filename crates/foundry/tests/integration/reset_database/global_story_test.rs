@@ -1,7 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ResetDatabase/GlobalStoryTest.php
 
-use super::global_story_test_case as case;
-use super::extension_class;
+use super::{extension_class, global_story_test_case as case};
 use crate::kernel::foundry_test::TestClass;
 
 /// `GlobalStoryTest` (`#[ResetDatabase]`).

@@ -13,10 +13,7 @@ fn test(method: &str, attributes: &[Attribute]) -> KernelTest {
     KernelTest::method(
         &TestClass::with_extension(
             "Zenstruck\\Foundry\\Tests\\Integration\\Attribute\\WithStory\\WithStoryOnClassTest",
-            vec![
-                Attribute::WithStory(ENTITY_STORY),
-                Attribute::ResetDatabase,
-            ],
+            vec![Attribute::WithStory(ENTITY_STORY), Attribute::ResetDatabase],
         ),
         method,
         attributes,

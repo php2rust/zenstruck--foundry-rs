@@ -23,7 +23,8 @@ fn it_can_test_if_object_with_uuid_is_persisted() {
 
     ok(document_manager(&test).persist(&object));
 
-    let persistence = ok(ok(Configuration::instance()).persistence());
+    let configuration = ok(Configuration::instance());
+    let persistence = ok(configuration.persistence());
     assert!(!ok(persistence.is_persisted(&object)));
     drop(test);
 }

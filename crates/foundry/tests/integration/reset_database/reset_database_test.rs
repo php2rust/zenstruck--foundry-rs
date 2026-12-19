@@ -1,7 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ResetDatabase/ResetDatabaseTest.php
 
-use super::reset_database_test_case as case;
-use super::extension_class;
+use super::{extension_class, reset_database_test_case as case};
 use crate::kernel::foundry_test::TestClass;
 use crate::kernel::own_process::in_own_process;
 use crate::requires_mongo;

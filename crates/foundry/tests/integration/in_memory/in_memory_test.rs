@@ -84,6 +84,7 @@ fn object_should_be_accessible_from_in_memory_repository() {
     assert_same_objects(&[address], &address_repository.all());
 
     assert_repository_count::<AddressFactory>(1);
+    drop(test);
 }
 
 #[test]

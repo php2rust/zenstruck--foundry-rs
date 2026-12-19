@@ -128,9 +128,13 @@ fn assert_using_getter_on_persisted_object_created_in_a_data_provider_throws() {
 #[case::object_factory(0)]
 #[case::persistent_factory(1)]
 #[case::persistent_factory_using_many(2)]
-fn assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider(#[case] data_set: usize) {
+fn assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider(
+    #[case] data_set: usize,
+) {
     requires_mongo!();
-    case::assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider::<Test>(data_set);
+    case::assert_it_can_use_getter_on_non_persisted_object_created_in_data_provider::<Test>(
+        data_set,
+    );
 }
 
 #[test]

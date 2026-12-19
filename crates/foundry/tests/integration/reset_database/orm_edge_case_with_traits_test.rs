@@ -1,7 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ResetDatabase/OrmEdgeCaseWithTraitsTest.php
 
-use super::orm_edge_case_test_case as case;
-use super::test_class;
+use super::{orm_edge_case_test_case as case, test_class};
 use crate::kernel::foundry_test::TestClass;
 
 /// `OrmEdgeCaseWithTraitsTest` (`use Factories, ResetDatabase;`).

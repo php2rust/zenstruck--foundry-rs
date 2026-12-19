@@ -5,7 +5,5 @@ use crate::fixture::factories;
 
 #[test]
 fn global_story_is_rebuilt_locally_when_persistence_is_not_available() {
-    case::global_story_is_rebuilt_locally_when_persistence_is_not_available(
-        factories,
-    );
+    case::global_story_is_rebuilt_locally_when_persistence_is_not_available(factories);
 }

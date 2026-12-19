@@ -10,7 +10,7 @@ use std::sync::Arc;
 use foundry::factory::{Attributes, Factory, FactoryDefinition};
 use foundry::persistence::functions::persistent_factory;
 use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_persistence::object_manager::ObjectManager;
+use php2rust_doctrine_persistence::ObjectManager;
 use rstest::rstest;
 
 use super::document_manager;
@@ -141,7 +141,9 @@ fn deleting_an_object_does_not_create_a_refresh_error(
 #[test]
 fn deleting_an_object_declaring_only_private_properties_does_not_create_a_refresh_error() {
     requires_mongo!();
-    case::deleting_an_object_declaring_only_private_properties_does_not_create_a_refresh_error::<AutoRefreshTest>();
+    case::deleting_an_object_declaring_only_private_properties_does_not_create_a_refresh_error::<
+        AutoRefreshTest,
+    >();
 }
 
 #[test]

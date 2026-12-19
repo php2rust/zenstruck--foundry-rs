@@ -31,4 +31,5 @@ fn can_access_objects_created_in_set_up_method() {
     assert_repository_count::<ContactFactory>(1);
 
     assert_same_objects(slice::from_ref(&contact), &contact_repository.all()[..1]);
+    drop(test);
 }

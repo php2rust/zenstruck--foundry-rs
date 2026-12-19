@@ -232,11 +232,7 @@ pub(super) fn add(
 
 /// The constructor of the in-memory repository `class`, and its
 /// `public static function _class(): string { return $target; }`.
-fn in_memory_repository(
-    registry: &mut ClassRegistry,
-    class: &'static str,
-    target: &'static str,
-) {
+fn in_memory_repository(registry: &mut ClassRegistry, class: &'static str, target: &'static str) {
     let Some(metadata) = registry.class(class) else {
         return;
     };

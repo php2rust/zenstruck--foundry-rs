@@ -252,11 +252,7 @@ pub(super) fn register() {
         Vec::new(),
     );
     promoted_constructor(DOCUMENT_FOR_DOCTRINE_EVENTS, &["name"], Vec::new());
-    promoted_constructor(
-        DOCUMENT_WITH_LISTENED_RELATION,
-        &["name"],
-        vec!["listened"],
-    );
+    promoted_constructor(DOCUMENT_WITH_LISTENED_RELATION, &["name"], vec!["listened"]);
     constructor(DOCUMENT_WITH_UID, Vec::new(), |this, _| {
         let uuid = Uuid::v7().map_err(|e| Thrown::new(e.class().name(), e.message(), 0))?;
         set(this, "id", Value::string(uuid.to_binary()));
@@ -274,11 +270,7 @@ pub(super) fn register() {
 
 /// A constructor whose parameters are properties: the `required` ones,
 /// then the `optional` ones (`= null`).
-fn promoted_constructor(
-    class: &str,
-    required: &[&'static str],
-    optional: Vec<&'static str>,
-) {
+fn promoted_constructor(class: &str, required: &[&'static str], optional: Vec<&'static str>) {
     let parameters = required
         .iter()
         .map(|name| Parameter::required(*name))

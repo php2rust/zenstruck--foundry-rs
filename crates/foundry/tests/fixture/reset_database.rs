@@ -78,7 +78,9 @@ impl BeforeFirstTestResetter for OrmResetterDecorator {
         self.decorated
             .before_first_test
             .as_ref()
-            .map_or(Ok(()), |decorated| decorated.reset_before_first_test(kernel))
+            .map_or(Ok(()), |decorated| {
+                decorated.reset_before_first_test(kernel)
+            })
     }
 }
 

@@ -36,8 +36,7 @@ static ENABLED: LazyLock<bool> = LazyLock::new(|| env::var_os("FOUNDRY_TEST_TIMI
 
 /// The microseconds and runs of each phase since the last line. The kernel
 /// tests run one at a time, so they are the current test's.
-static TOTALS: [(AtomicU64, AtomicU64); 4] =
-    [const { (AtomicU64::new(0), AtomicU64::new(0)) }; 4];
+static TOTALS: [(AtomicU64, AtomicU64); 4] = [const { (AtomicU64::new(0), AtomicU64::new(0)) }; 4];
 
 /// A running phase; dropping it without [`Timer::stop()`] counts nothing.
 #[derive(Debug)]
@@ -74,10 +73,6 @@ pub fn report() {
     });
     if *ENABLED {
         let name = thread::current().name().unwrap_or("?").to_owned();
-        drop(writeln!(
-            io::stderr(),
-            "timing {name} {}",
-            totals.join(" ")
-        ));
+        drop(writeln!(io::stderr(), "timing {name} {}", totals.join(" ")));
     }
 }

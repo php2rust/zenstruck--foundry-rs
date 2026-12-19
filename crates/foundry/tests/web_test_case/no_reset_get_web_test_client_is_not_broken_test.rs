@@ -18,6 +18,7 @@ fn boots_kernel_and_get_client() {
     let client = test.create_client();
 
     get_successfully(&client, "/hello-world");
+    drop(test);
 }
 
 #[test]

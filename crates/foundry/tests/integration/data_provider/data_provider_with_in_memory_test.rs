@@ -8,9 +8,7 @@ use crate::fixture::classes::CONTACT;
 use crate::fixture::factories::ContactFactory;
 use crate::fixture::in_memory::IN_MEMORY_CONTACT_REPOSITORY;
 use crate::fixture::{create_one, new, object};
-use crate::integration::in_memory::{
-    assert_same_objects, count_in_database, in_memory_repository,
-};
+use crate::integration::in_memory::{assert_same_objects, count_in_database, in_memory_repository};
 use crate::integration::persistence::generic_factory_test_case::ok;
 use crate::kernel::foundry_test::{KernelTest, ProvidedData, TestClass};
 

@@ -61,7 +61,7 @@ struct KeepCompiledContainer {
 }
 
 impl CompilerPassInterface for KeepCompiledContainer {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\KeepCompiledContainer"
     }
 
@@ -109,7 +109,7 @@ impl CompilerPassInterface for KeepCompiledContainer {
 struct NoPass;
 
 impl CompilerPassInterface for NoPass {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "Zenstruck\\Foundry\\Tests\\NoPass"
     }
 

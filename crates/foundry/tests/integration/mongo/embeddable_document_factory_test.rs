@@ -137,7 +137,9 @@ fn assert_two_embeddables(document: &Object) {
     );
     for (index, expected) in ["value1", "value2"].into_iter().enumerate() {
         let index = Value::Int(i64::try_from(index).expect("an index"));
-        let embeddable = ok(embeddables.offset_get(&index).expect("an ArrayAccess collection"));
+        let embeddable = ok(embeddables
+            .offset_get(&index)
+            .expect("an ArrayAccess collection"));
         assert_eq!(s(expected), call(&object(&embeddable), "getProp1", &[]));
     }
 }

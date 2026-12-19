@@ -247,13 +247,17 @@ fn can_use_after_persist_with_attributes() {
 #[test]
 fn it_actually_calls_post_persist_hook_after_persist_when_in_flush_after() {
     requires_mongo!();
-    case::it_actually_calls_post_persist_hook_after_persist_when_in_flush_after::<GenericDocumentFactoryTest>();
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_flush_after::<
+        GenericDocumentFactoryTest,
+    >();
 }
 
 #[test]
 fn it_actually_calls_post_persist_hook_after_persist_when_in_create_many() {
     requires_mongo!();
-    case::it_actually_calls_post_persist_hook_after_persist_when_in_create_many::<GenericDocumentFactoryTest>();
+    case::it_actually_calls_post_persist_hook_after_persist_when_in_create_many::<
+        GenericDocumentFactoryTest,
+    >();
 }
 
 #[test]

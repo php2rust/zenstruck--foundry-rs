@@ -49,9 +49,7 @@ fn assert_repository_count<D: FactoryDefinition + Default>(count: usize) {
 #[track_caller]
 pub fn assert_same_objects(expected: &[Object], actual: &[Object]) {
     let values = |objects: &[Object]| {
-        Value::Array(PhpArray::list(
-            objects.iter().cloned().map(Value::Object).collect::<Vec<_>>(),
-        ))
+        Value::Array(PhpArray::list(objects.iter().cloned().map(Value::Object)))
     };
     assert!(values(expected).identical(&values(actual)));
 }

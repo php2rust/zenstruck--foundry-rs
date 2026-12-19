@@ -16,6 +16,7 @@ pub(super) fn boots_kernel_and_get_client(test: fn() -> KernelTest) {
     let object = create_one::<GenericEntityFactory>(PhpArray::new());
     let id = text(&prop(&object, "id"));
     get_successfully(&client, &format!("/orm/update/{id}"));
+    drop(test);
 }
 
 /// `assert_test_starts_with_a_non_booted_kernel()`.

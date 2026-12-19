@@ -44,4 +44,5 @@ fn ensure_entity_manager_instance_is_shared() {
     let em = ok(app::entity_manager(&test.get(app::ENTITY_MANAGER)));
 
     assert!(ok(em.contains(&object)));
+    drop(test);
 }

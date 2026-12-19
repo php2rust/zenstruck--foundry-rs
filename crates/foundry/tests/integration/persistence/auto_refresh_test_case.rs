@@ -23,7 +23,7 @@ use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
 use php_value::value::same_object;
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_persistence::object_manager::ObjectManager;
+use php2rust_doctrine_persistence::ObjectManager;
 use symfony_console::application::Application as BaseApplication;
 use symfony_console::exception::ConsoleError;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};
@@ -160,6 +160,7 @@ pub fn it_can_refresh_after_kernel_shutdown<C: AutoRefreshTestCase>() {
     // service reset did clear the EM, thus the object is not managed anymore
     assert!(!C::object_manager(&test).contains(&object));
     assert_eq!(object_id, id(&object));
+    drop(test);
 }
 
 /// `it_can_refresh_many_objects()`.
@@ -195,7 +196,10 @@ pub fn it_can_refresh_after_update_with_browser<C: AutoRefreshTestCase>() {
     assert_prop1("default1", &object);
     assert_not_lazy(&object);
 
-    get_successfully(&client, &format!("/{}/update/{}", C::DBMS, text(&object_id)));
+    get_successfully(
+        &client,
+        &format!("/{}/update/{}", C::DBMS, text(&object_id)),
+    );
 
     assert!(C::object_manager(&test).contains(&object));
 
@@ -205,6 +209,7 @@ pub fn it_can_refresh_after_update_with_browser<C: AutoRefreshTestCase>() {
     assert_not_lazy(&object);
 
     assert_eq!(object_id, id(&object));
+    drop(test);
 }
 
 /// `it_can_refresh_twice_using_http_client()`.
@@ -220,6 +225,7 @@ pub fn it_can_refresh_twice_using_http_client<C: AutoRefreshTestCase>() {
         get_successfully(&client, &format!("/{}/update/{object_id}/{prop1}", C::DBMS));
         assert_prop1(prop1, &object);
     }
+    drop(test);
 }
 
 /// `tracker_is_empty_after_test()`, which depends on
@@ -243,6 +249,7 @@ pub fn it_can_refresh_the_objects_after_kernel_shutdown<C: AutoRefreshTestCase>(
     let object_id = text(&id(&object));
     get_successfully(&client, &format!("/{}/update/{object_id}/foo", C::DBMS));
     assert_prop1("foo", &object);
+    drop(test);
 }
 
 /// `new \DateTimeImmutable()`.
@@ -273,6 +280,10 @@ pub fn it_can_refresh_readonly_object<C: AutoRefreshTestCase>() {
 
 /// `deleting_an_object_does_not_create_a_refresh_error($deleteDirectlyInDb,
 /// $clearOM)`.
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the arguments of upstream's data provider"
+)]
 pub fn deleting_an_object_does_not_create_a_refresh_error<C: AutoRefreshTestCase>(
     delete_directly_in_db: bool,
     clear_om: bool,
@@ -307,6 +318,7 @@ pub fn deleting_an_object_does_not_create_a_refresh_error<C: AutoRefreshTestCase
     assert_lazy(&object);
     assert_eq!(prop1, call(&object, "getProp1", &[]));
     ok(assert_not_persisted(&object, None));
+    drop(test);
 }
 
 /// `deleting_an_object_declaring_only_private_properties_does_not_create_a_refresh_error()`.
@@ -327,6 +339,7 @@ pub fn deleting_an_object_declaring_only_private_properties_does_not_create_a_re
     assert_lazy(&object);
     assert_eq!(prop1, call(&object, "getProp1", &[]));
     ok(assert_not_persisted(&object, None));
+    drop(test);
 }
 
 /// `it_can_refresh_the_same_object_multiple_times()`.
@@ -336,7 +349,10 @@ pub fn it_can_refresh_the_same_object_multiple_times<C: AutoRefreshTestCase>() {
 
     let object = create::<C>();
 
-    get_successfully(&client, &format!("/{}/update/{}", C::DBMS, text(&id(&object))));
+    get_successfully(
+        &client,
+        &format!("/{}/update/{}", C::DBMS, text(&id(&object))),
+    );
 
     for _ in 0..3 {
         ok(PersistedObjectsTracker::refresh());
@@ -345,6 +361,7 @@ pub fn it_can_refresh_the_same_object_multiple_times<C: AutoRefreshTestCase>() {
     assert_lazy(&object);
     assert_prop1("foo", &object);
     assert_not_lazy(&object);
+    drop(test);
 }
 
 /// `it_refreshes_a_detached_object_when_tracked_again()`.
@@ -383,6 +400,7 @@ pub fn it_can_refresh_after_command_terminated<C: AutoRefreshTestCase>() {
 
     assert_not_lazy(&object);
     assert_prop1("foo", &object);
+    drop(test);
 }
 
 /// The rest of `it_can_refresh_all_objects()` and
@@ -556,6 +574,7 @@ pub fn it_can_enable_autorefresh_when_disabled_globally<C: AutoRefreshTestCase>(
     C::update_object(&test, &object_id);
 
     assert_prop1("foo", &object);
+    drop(test);
 }
 
 /// `repository_method_returns_up_to_date_objects()`.
@@ -629,6 +648,7 @@ pub fn saving_another_object_does_not_alter_ghost_objects<C: AutoRefreshTestCase
     // kernel.terminate resets tracked objects as lazy ghosts, but they are still managed
     get_successfully(&client, "/hello-world");
     save_another_object::<C>(&test, &object, object_id);
+    drop(test);
 }
 
 /// `saving_another_object_does_not_alter_ghost_objects_after_refresh_all()`.
@@ -681,4 +701,5 @@ pub fn can_shutdown_kernel_and_still_access_the_object<C: AutoRefreshTestCase>()
     request(&client, "GET", "/hello-world");
 
     assert_prop1("foo", &object);
+    drop(test);
 }

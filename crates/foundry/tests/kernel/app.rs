@@ -18,9 +18,10 @@ use php_value::{Handle, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::ParameterTypes;
 use php2rust_doctrine_mongodb_odm::document_manager::DocumentManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rust_doctrine_orm::exception::from_dbal;
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::object_manager::ObjectManager;
+use php2rust_doctrine_persistence::ObjectManager;
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::{Command, CommandHandler};
 use symfony_console::exception::{ConsoleError, Result as ConsoleResult};
@@ -44,10 +45,9 @@ use super::foundry_test::thrown;
 use super::services::add;
 use crate::fixture::classes::{ADDRESS, CATEGORY, CONTACT, GENERIC_ENTITY};
 use crate::fixture::documents::{self, GENERIC_DOCUMENT};
-use crate::fixture::try_call;
+use crate::fixture::{text, try_call};
 
-const CREATE_CONTACT: &str =
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\CreateContact";
+const CREATE_CONTACT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\CreateContact";
 const CREATE_GENERIC_MODEL: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\CreateGenericModel";
 const DELETE_GENERIC_MODEL: &str =
@@ -116,7 +116,7 @@ fn runtime_exception(message: &str) -> Thrown {
 fn int(value: &Value) -> i64 {
     match value {
         Value::Int(id) => *id,
-        other => crate::fixture::text(other).parse().expect("an int"),
+        other => text(other).parse().expect("an int"),
     }
 }
 
@@ -178,7 +178,8 @@ fn create_contact() -> Class {
             Parameter::new("entityManager").typed(ENTITY_MANAGER),
         ],
         |arguments| {
-            let request = as_request(&arguments[0]).ok_or_else(|| type_error(REQUEST, &arguments[0]))?;
+            let request =
+                as_request(&arguments[0]).ok_or_else(|| type_error(REQUEST, &arguments[0]))?;
             let entity_manager = orm_object_manager(&arguments[1])?;
             let category_id = request
                 .with_mut(|request| request.query().get_int("category_id", 0))
@@ -284,12 +285,13 @@ fn delete_generic_model() -> Class {
             |arguments| {
                 let entity_manager = entity_manager(&arguments[0])?;
                 let criteria = php_array!["id" => int(&arguments[1])];
-                run_now(entity_manager.get_connection().delete(
-                    "generic_entity",
-                    &criteria,
-                    &ParameterTypes::new(),
-                ))
-                .map_err(|e| runtime_exception(&e.to_string()))?;
+                run_now(async {
+                    entity_manager
+                        .get_connection()
+                        .delete("generic_entity", &criteria, &ParameterTypes::new())
+                        .await
+                        .map_err(|e| from_dbal(&e))
+                })?;
                 Ok("")
             },
         ))
@@ -404,8 +406,7 @@ impl UpdateGenericModelCommand {
         };
         match dbms {
             "orm" => {
-                let entity_manager =
-                    orm_object_manager(&self.get("doctrine.orm.entity_manager")?)?;
+                let entity_manager = orm_object_manager(&self.get("doctrine.orm.entity_manager")?)?;
                 set_prop1(entity_manager.find(GENERIC_ENTITY, id)?)?;
                 entity_manager.flush()
             }
@@ -453,7 +454,7 @@ impl CommandHandler for UpdateGenericModelCommand {
         input: &mut Input,
         _output: &mut dyn OutputInterface,
     ) -> ConsoleResult<i64> {
-        let dbms = crate::fixture::text(&input.get_argument("dbms")?);
+        let dbms = text(&input.get_argument("dbms")?);
         let id = input.get_argument("id")?;
         self.update(&dbms, &id).map_err(ConsoleError::Thrown)?;
 
