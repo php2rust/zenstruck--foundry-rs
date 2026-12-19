@@ -101,13 +101,13 @@ fn assert_prop1(prop1: &str, object: &Object) {
 /// `self::assertTrue((new
 /// \ReflectionClass($object))->isUninitializedLazyObject($object))`.
 #[track_caller]
-fn assert_lazy(object: &Object) {
+pub fn assert_lazy(object: &Object) {
     assert!(is_uninitialized_lazy_object(object));
 }
 
 /// The same, with `assertFalse()`.
 #[track_caller]
-fn assert_not_lazy(object: &Object) {
+pub fn assert_not_lazy(object: &Object) {
     assert!(!is_uninitialized_lazy_object(object));
 }
 

@@ -97,7 +97,7 @@ pub fn entity_manager(value: &Value) -> Result<Arc<dyn EntityManagerInterface>, 
 }
 
 /// The same manager as an `ObjectManager`.
-fn orm_object_manager(value: &Value) -> Result<Arc<dyn ObjectManager>, Thrown> {
+pub fn orm_object_manager(value: &Value) -> Result<Arc<dyn ObjectManager>, Thrown> {
     let value = real(value)?;
     ObjectManagerObject::manager_of(&value).ok_or_else(|| type_error(ENTITY_MANAGER, &value))
 }
