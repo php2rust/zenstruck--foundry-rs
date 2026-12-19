@@ -36,15 +36,16 @@ use std::{env, fs, process};
 
 use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
-use php_value::{PhpArray, Value, php_array};
+use php_value::{Key, PhpArray, Value, php_array};
 use serde_json::Value as Json;
-use symfony_config::loader::LoaderInterface;
+use symfony_config::loader::{LoaderInterface, LoaderResolver};
 use symfony_config::{Error as ConfigError, composer};
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::kernel::{
     AbstractKernel, BundleClasses, BundleInterface, KernelInterface as _,
 };
+use symfony_dependency_injection::loader::closure_loader::LoaderClosure;
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{SharedContainer, lock};
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
@@ -53,7 +54,7 @@ use symfony_dotenv::Globals;
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
-use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass};
+use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass, micro};
 use symfony_framework_bundle::test::{
     KernelTestCase, KernelTestCaseHooks, TestKernel as BootedKernel,
 };
@@ -185,6 +186,9 @@ pub fn declare_orm_classes() {
         services::register_id_generators();
     });
 }
+
+/// [`classes()`], read once.
+static CLASSES: LazyLock<Arc<ClassRegistry>> = LazyLock::new(|| Arc::new(classes()));
 
 /// The classes PHP declared, with the Rust constructors of the services
 /// the tests make.
@@ -391,6 +395,18 @@ impl MicroKernelSubclass for TestKernel {
         Ok(bundles)
     }
 
+    /// `registerContainerConfiguration()`, then [`detach_loaders()`].
+    fn register_container_configuration(
+        &self,
+        kernel: &MicroAppKernel<Self>,
+        container: &SharedContainer,
+        loader: &Arc<dyn LoaderInterface>,
+    ) -> Result<()> {
+        let registered = micro::register_container_configuration(kernel, container, loader);
+        detach_loaders(loader);
+        registered
+    }
+
     fn configure_container(
         &self,
         kernel: &MicroAppKernel<Self>,
@@ -467,6 +483,25 @@ impl MicroKernelSubclass for TestKernel {
     }
 }
 
+/// Gives the loaders of the kernel's `LoaderResolver` another, empty
+/// resolver. Each holds its resolver, which holds them: a cycle PHP's
+/// garbage collector frees, but which here would keep the container
+/// builder (and the kernel) of each test alive.
+fn detach_loaders(loader: &Arc<dyn LoaderInterface>) {
+    let Ok(resolver) = loader.get_resolver() else {
+        return;
+    };
+    let empty = LoaderResolver::new(Vec::new());
+    let closure = LoaderClosure::new(|_, _| Ok(Value::Null)).to_value();
+    let loaders = ["yaml", "ini", "php", "glob", "directory"]
+        .map(|r#type| resolver.resolve(&Value::from(""), Some(r#type.as_bytes())))
+        .into_iter()
+        .chain([resolver.resolve(&closure, None)]);
+    for loader in loaders.flatten() {
+        loader.set_resolver(empty.clone());
+    }
+}
+
 /// `new TestKernel($environment, $debug)`.
 fn kernel(environment: &str, debug: bool, globals: Arc<Mutex<Globals>>) -> Result<BootedKernel> {
     install();
@@ -476,7 +511,7 @@ fn kernel(environment: &str, debug: bool, globals: Arc<Mutex<Globals>>) -> Resul
         environment,
         debug,
         Kernel::wrap(MicroKernel::new(TestKernel {
-            classes: Arc::new(classes()),
+            classes: CLASSES.clone(),
         })),
         globals,
     )?;
@@ -501,6 +536,9 @@ pub fn globals() -> Arc<Mutex<Globals>> {
 pub struct Hooks {
     class: &'static str,
     globals: Arc<Mutex<Globals>>,
+    /// The environment of the class's `bootKernel()` override
+    /// (`['environment' => ...] + $options`).
+    environment: Option<&'static str>,
 }
 
 impl KernelTestCaseHooks for Hooks {
@@ -510,6 +548,20 @@ impl KernelTestCaseHooks for Hooks {
 
     fn get_kernel_class(&self, _test: &KernelTestCase<Self>) -> Result<String> {
         Ok(KERNEL_CLASS.to_owned())
+    }
+
+    fn create_kernel(
+        &self,
+        test: &KernelTestCase<Self>,
+        options: &PhpArray,
+    ) -> Result<BootedKernel> {
+        let mut options = options.clone();
+        if let Some(environment) = self.environment
+            && !options.contains_key(&Key::from("environment"))
+        {
+            options.insert("environment", Value::from(environment));
+        }
+        test.do_create_kernel(&options)
     }
 
     fn new_kernel(
@@ -522,15 +574,18 @@ impl KernelTestCaseHooks for Hooks {
     }
 }
 
-/// The `KernelTestCase` of the test class `class`, with `globals`.
-pub fn kernel_test_case_with(
+/// The `KernelTestCase` of the test class `class`, with `globals`, whose
+/// `bootKernel()` boots the kernel in `environment` by default.
+pub fn kernel_test_case_in(
     class: &'static str,
     globals: Arc<Mutex<Globals>>,
+    environment: Option<&'static str>,
 ) -> KernelTestCase<Hooks> {
     KernelTestCase::with_globals(
         Hooks {
             class,
             globals: Arc::clone(&globals),
+            environment,
         },
         globals,
     )

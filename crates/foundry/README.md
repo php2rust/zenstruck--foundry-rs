@@ -42,30 +42,32 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `PersistentObjectFactory` without persistence (`findOrCreate()`, `randomOrCreate()`, `withoutDoctrineEvents()`), `DoctrineEventsScope`, `PersistenceManager::transactional()`, `AbstractORMPersistenceStrategy::transactional()` | `src/Persistence/PersistentObjectFactory.php`, `src/Persistence/DoctrineEventsScope.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | `PersistentObjectFactoryTest`, `WithoutDoctrineEventsUnitTest`, `DoctrineEventsScopeTest`, `PersistenceManagerTransactionalTest`, `OrmTransactionalTest` |
 | The bundle's configuration defaults and `loadExtension()` services (faker, instantiator, reset modes) | `src/ZenstruckFoundryBundle.php` | `ZenstruckFoundryBundleTest` |
 | `RepositoryDecorator` (`find()` by id or criteria, `findOrFail()`, `findAll()`, `findBy()` with factories in the criteria, `findOneBy()`, `first()`, `last()`, `count()`, `truncate()`, `random()`, `randomSet()`, `randomRange()`, iteration), `RepositoryAssertions` (zenstruck/assert's messages, recorded), `PersistentObjectFactory`'s repository helpers (`repository()`, `assert()`, `find()`, `findBy()`, `first()`, `last()`, `random()`, `randomSet()`, `randomRange()`, `count()`, `truncate()`, `all()`, `findOrCreate()`, `randomOrCreate()`, `randomRangeOrCreate()`), `PersistenceManager::flushAfter()`, `repositoryFor()` and `truncate()`, the ORM strategy's `truncate()`, the `save()`, `flush_after()`, `repository()`, `disable_persisting()` and `enable_persisting()` functions | `src/Persistence/RepositoryDecorator.php`, `src/Persistence/RepositoryAssertions.php`, `src/Persistence/PersistentObjectFactory.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php`, `src/Persistence/functions.php` | `tests/integration/orm/` (`GenericEntityFactoryTest`, `GenericEntityRepositoryDecoratorTest`, `PersistenceManagerTest`, `RefreshDirtyCheckTest`) |
+| `FactoryRegistry` (factories taken from the container, `InMemoryFactoryRegistry` delegating to it), `Story` (`load()`, `get()`, states, pools, `getPool()`, `getRandom()`, `getRandomSet()`, `getRandomRange()`, upstream's messages), `StoryRegistry` (story services, then `new $class()`) | `src/FactoryRegistry.php`, `src/InMemory/InMemoryFactoryRegistry.php`, `src/Story.php`, `src/StoryRegistry.php` | `ArrayFactoryTest`, `ObjectFactoryTest`, `ServiceStoryTest`, `FactoryWithHooksInInitializeTest`, `StoryTest` (`tests/integration/`) |
+| `PersistentObjectFactory`'s relationships: the inverse side of a `OneToOne` (nullable checks with `PropertyLocator`, upstream's messages), of a `OneToMany` (`skipInverseWiringFor()`, indexed collections, `Hydrator::addAll()`), `NO_PERSIST_BUT_SCHEDULE_FOR_INSERT`; `Hydrator` with `PropertyAccessor`'s getter-setter methods (`addContact` as an attribute); `RepositoryDecorator` criteria with embeddables expanded (`embeddablePropertiesFor()`) | `src/Persistence/PersistentObjectFactory.php`, `src/Object/Hydrator.php`, `src/Persistence/RepositoryDecorator.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | `ORM/EntityRelationship/` (`Standard*`, `StandardEntityFlushOnceDisabled*`, `Polymorphic*`), `ORM/ReuseEntityTest`, `ORM/AccessorDirectionalityTest`, `ORM/EmbeddableEntityFactoryTest` |
 | Foundry's test kernel (`TestKernel` on `FoundryTestKernel`): FrameworkBundle, DoctrineBundle with `DATABASE_URL` on a SQLite file in a temporary directory, the bundle, the fixture services and the `config/*.yaml` environments; `MONGO_URL` unset | `tests/Fixture/TestKernel.php`, `tests/Fixture/FoundryTestKernel.php`, `tests/Fixture/config/*.yaml` | `tests/kernel/` on `tests/data/kernel.json` (`scripts/record.sh kernel`: the classes PHP declared, the fixture entities' mapping, each environment's public services or compile error) |
 
 ## Known differences from PHP
 
 | Area | PHP | This port | Why |
 |---|---|---|---|
-| Relationships | Inverse sides and collections wired when a factory makes related objects | The inverse side of a `ManyToOne` is wired (after instantiate, as upstream); the inverse side of a `OneToOne` or a `OneToMany`, and `skipInverseWiringFor()`, fail with a `LogicException` ("... is not ported") | symfony--ux-rs's tests use only `ManyToOne` |
 | `Hydrator` | Symfony's `PropertyAccessor` | Its `writeCollection()` with the adder and remover of a singular (`EnglishInflector`), else the public setter (the ORM's registered method body) or the public property; no `__set()` or `__call()` | The entities are php2rust-doctrine-orm `EntityObject`s |
 | `hasChanges()` | `computeChangeSet()` on a clone of the unit of work | The entity's fields and to-one associations compared with its original data | php2rust-doctrine-orm's unit of work cannot be cloned |
 | Database resetters | SQLite, MySQL, PostgreSQL; migrations | SQLite with `SchemaTool` | The ux test kernel's database |
-| Proxies, stories, in-memory repositories, makers, auto-refresh, data providers, the factory registry | Ported | Not ported (stories: `StoryRegistry` only); factories are made from their Rust definition, not taken from the container | No ported test uses them; the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
+| Proxies, in-memory repositories, makers, auto-refresh, data providers, global stories | Ported | Not ported; `InMemoryFactoryRegistry` only delegates to the factory registry | The tests that use them are skipped on the recorded environment (see the pending list); the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
+| Stories | A `Story` subclass with `build()` and its own methods | A `StoryClass` (name and constructor) and a `Story` trait (`build()` on a `StoryObject` that holds the states and pools); the instances are per thread | Rust has no inheritance; PHP's static `$instances` belong to the process, a test thread here |
 | Factory classes | A class hierarchy (`ArrayFactory`, `ObjectFactory`, `PersistentObjectFactory`) with user subclasses | One `Factory` type over a `FactoryDefinition` (the user class: `defaults()`, `initialize()`, its state methods as `FactoryMethod`s) and a `FactoryKind` | Rust has no inheritance; `applyStateMethod()` reflects on the declared methods |
 | `FactoryCollection::range()` | `mt_rand()` | Its own Mersenne Twister, not seeded by Faker | The PHP engine's generator is per process |
 | `transactional()` on the ORM | `Connection` mocked by PHPUnit | `TransactionalConnection` (implemented by php2rust-dbal's `Connection`), so `OrmTransactionalTest` runs `transactional_on()` with counting doubles | php2rust-dbal's `Connection` is a concrete type |
 | `RepositoryDecorator::count()` | A `COUNT` query of the `EntityRepository` | The number of objects `findBy()` finds | The same number; php2rust-doctrine-orm's repository counts asynchronously |
-| `random()`, `randomRange()`, `randomRangeOrCreate()` | `random_int()`, `shuffle()`, `mt_rand()` | `rand`'s thread generator | The objects picked are random in both |
-| Criteria with embeddables | Expanded to `field.subField` | Passed as they are | Embeddables in criteria are not ported |
+| `random()` | `random_int()` | `rand`'s thread generator | php2rust-value has no `random_int()`; the objects picked are random in both (`shuffle()` and `mt_rand()` of `randomRange()`, `randomRangeOrCreate()` and stories are php2rust-value's) |
 | Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
 | `doctrine.orm.*_listeners.attach_entity_listeners` | `addEntityListener()` method calls on `AttachEntityListenersListener` | The test kernel replaces DoctrineBundle-rs's service with one that has `addEntityListener()` | DoctrineBundle-rs's service has no such method |
+| Repositories of single table inheritance classes | The connection opens when the first query needs it | It opens when Foundry asks for the repository (`PersistenceStrategy::prepare_repository()`) | Their queries quote the discriminator values, and doctrine--dbal-rs's synchronous `quote()` fails while the connection is closed |
 | `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
 
 Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
 symfony/maker-bundle or `DoctrineMongoDBBundle` gets an error), the Behat
-extension, stories, proxies and in-memory repositories. The upstream PHPUnit
+extension, global stories, proxies and in-memory repositories. The upstream PHPUnit
 tests are listed in `parity/zenstruck/foundry.tsv`. The unit tests
 (`tests/Unit/`) are ported in `tests/unit/`, on the fixture classes and
 factories of `tests/fixture/`, except:
@@ -84,27 +86,45 @@ factories of `tests/fixture/`, except:
 The integration tests (`tests/Integration/`) run in `tests/integration/` on
 Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and
 `MONGO_URL` unset; each test takes the kernel lock, as PHPUnit runs one test
-at a time. Ported: `ORM/GenericEntityFactoryTest` (all but one),
-`ORM/GenericEntityRepositoryDecoratorTest`, `ORM/PersistenceManagerTest` and
-`ORM/RefreshDirtyCheckTest`. Pending:
+at a time. Ported: `ArrayFactoryTest`, `ObjectFactoryTest`,
+`ServiceStoryTest`, `Persistence/FactoryWithHooksInInitializeTest`,
+`Persistence/GenericFactoryUsingBeforeHooksAndResetDatabaseTraitTest`,
+`Persistence/StoryTest`, `ORM/GenericEntityFactoryTest` (all but one),
+`ORM/GenericEntityRepositoryDecoratorTest`, `ORM/PersistenceManagerTest`,
+`ORM/RefreshDirtyCheckTest`, `ORM/EntityRelationship/` (`Standard*`,
+`StandardEntityFlushOnceDisabled*`, `Polymorphic*`), `ORM/ReuseEntityTest`,
+`ORM/AccessorDirectionalityTest` and `ORM/EmbeddableEntityFactoryTest`.
+`#[UsingRelationships]` gives no data sets: phpunit.xml.dist does not
+register the extension whose parser makes them, so each relationship test
+runs once on the entities' mapping. Pending:
 
 - every Mongo row (`Mongo/`, the document data providers): `MONGO_URL` is
   unset, so PHPUnit skips them;
 - the proxy rows (`GenericEntityProxyFactoryTest`,
+  `ProxyEntityFactoryRelationshipTest`,
   `ProxyGenericEntityRepositoryDecoratorTest`, the proxy data providers,
   `GenericEntityFactoryTest::it_throws_when_proxy_is_used_with_symfony_8`):
   proxies and `PersistentProxyObjectFactory` are not ported;
-- `ArrayFactoryTest`, `ObjectFactoryTest`, `ServiceStoryTest`,
-  `FactoryWithHooksInInitializeTest`: they take factories and stories from
-  the container (the factory registry is not ported);
-- stories (`StoryTest`, `WithStory*`, `GlobalStory*`), `EventsTest`
-  (Foundry's events are not dispatched), the Faker seed tests (per-test seed
-  management in the kernel), the in-memory tests, `AutoRefreshTest`,
-  `DeferredPersistTest`, `ReuseEntityTest`, `EmbeddableEntityFactoryTest`,
-  `WithoutDoctrineEventsTest`, `EdgeCasesRelationshipTest`,
-  `CascadePersistPermutationsTest`, `AccessorDirectionalityTest` (the inverse
-  side of a `OneToMany`), `GenericFactoryUsingBeforeHooks*`, the
-  `ResetDatabase` and `ForceFactoriesTraitUsage` tests, `LoadFixturesCommandTest`
-  and the data provider tests: the Foundry features they test are not ported
-  yet;
+- the tests that require `FoundryExtension`
+  (`#[RequiresPhpunitExtension]`): `Attribute/WithStory/*`, `InMemory/*`,
+  `DataProvider/*`, `GenericFactoryUsingBeforeHooksAndResetDatabaseAttributeTest`,
+  the Faker tests that need it,
+  `WithoutDoctrineEventsTest::deferred_factory_from_data_provider_does_not_leak_disabled_listeners`
+  and `ForceFactoriesTraitUsage/UsingExtension/*`: phpunit.xml.dist
+  does not register the extension (`USE_FOUNDRY_PHPUNIT_EXTENSION=0`), so
+  PHPUnit skips them;
+- `AutoRefreshTest` and `DataProviderWithPersistentEntityFactoryTest`: they
+  require `USE_PHP_84_LAZY_OBJECTS=1` (recorded: `0`), so PHPUnit skips
+  them;
+- `Integration/ResetDatabase/` (`GlobalStory*`, `ResetDatabase*`, ...): the
+  `reset-database` test suite, on its own kernel
+  (`ResetDatabaseTestKernel`, tests/bootstrap-reset-database.php), which
+  the recording does not cover;
+- `EventsTest` (Foundry's events are not dispatched), the remaining Faker
+  seed tests (per-test seed management in the kernel), `DeferredPersistTest`
+  (lifecycle callbacks of the `CascadePersistChain` fixtures),
+  `WithoutDoctrineEventsTest` (the entity listener services),
+  `EdgeCasesRelationshipTest`, `CascadePersistPermutationsTest` (it needs
+  PHPUnit 13.1 for its permutations), the `ForceFactoriesTraitUsage`
+  tests and `LoadFixturesCommandTest`: not ported yet;
 - the maker tests: symfony/maker-bundle is not ported.

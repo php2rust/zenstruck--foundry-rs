@@ -25,8 +25,8 @@ src/Exception/PersistenceDisabled.php	PersistenceDisabled	4	ported	crates/foundr
 src/Exception/PersistenceNotAvailable.php	PersistenceNotAvailable	4	ported	crates/foundry/src/exception.rs
 src/Factory.php	Factory	173	ported	crates/foundry/src/factory.rs
 src/FactoryCollection.php	FactoryCollection	181	ported	crates/foundry/src/factory_collection.rs
-src/FactoryRegistry.php	FactoryRegistry	21	pending	
-src/FactoryRegistryInterface.php	FactoryRegistryInterface	5	pending	
+src/FactoryRegistry.php	FactoryRegistry	21	ported	crates/foundry/src/factory_registry.rs
+src/FactoryRegistryInterface.php	FactoryRegistryInterface	5	ported	crates/foundry/src/factory_registry.rs
 src/FakerAdapter.php	FakerAdapter	60	ported	crates/foundry/src/faker_adapter.rs
 src/ForceValue.php	ForceValue	17	ported	crates/foundry/src/lazy_value.rs
 src/InMemory/AsInMemoryTest.php	AsInMemoryTest	14	pending	

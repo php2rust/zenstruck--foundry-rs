@@ -29,7 +29,7 @@ php2rust-doctrine-orm = { workspace = true }
 php2rust-doctrine-persistence = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 faker = { workspace = true }
-# PHP's random_int(), shuffle() and mt_rand() of the repository helpers.
+# PHP's random_int() of RepositoryDecorator::random() (php2rust-value has none).
 rand = { workspace = true }
 
 [dev-dependencies]

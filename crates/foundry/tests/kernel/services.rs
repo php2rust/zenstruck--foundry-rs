@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -13,6 +13,11 @@ use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use doctrine_bundle::services::orm::ListenerObject;
+use foundry::factory::{
+    ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
+};
+use foundry::services::ServiceObject;
+use foundry::story::{STORY, Story};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
@@ -24,10 +29,13 @@ use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntity
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
 use symfony_doctrine_bridge::id_generator::{UlidGenerator, ulid_generator};
+use symfony_http_kernel::services::argument;
 use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
-use crate::fixture::{entity, prop, text};
+use crate::fixture::factories::{ArrayFactory, Object1Factory};
+use crate::fixture::stories::{SERVICE_STORY, ServiceStory};
+use crate::fixture::{doctrine_events, entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
 #[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]
@@ -282,8 +290,64 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
     registry.add_class(metadata);
 }
 
+/// The `?UrlGeneratorInterface $router` argument of a factory service.
+fn router(arguments: &PhpArray) -> Option<Value> {
+    match argument(arguments, 0, "router") {
+        Value::Null => None,
+        router => Some(router),
+    }
+}
+
+/// A factory service: the factory class `class` (which extends `parents`)
+/// over its definition.
+fn factory_service(
+    class: &str,
+    parents: &'static [&'static str],
+    definition: Arc<dyn FactoryDefinition>,
+) -> Value {
+    ServiceObject::value(class, parents, definition)
+}
+
 /// Adds the constructors of the fixture services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
+    let array_factory = ArrayFactory::default();
+    let class = array_factory.factory_class().to_owned();
+    add(registry, &class.clone(), move |arguments| {
+        Ok(factory_service(
+            &class,
+            &[FACTORY, ARRAY_FACTORY],
+            Arc::new(ArrayFactory {
+                router: router(arguments),
+            }),
+        ))
+    });
+    for factory in doctrine_events::services() {
+        let class = factory.factory_class().to_owned();
+        add(registry, &class.clone(), move |_arguments| {
+            Ok(factory_service(
+                &class,
+                &[FACTORY, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY],
+                Arc::clone(&factory),
+            ))
+        });
+    }
+    add(registry, SERVICE_STORY, |arguments| {
+        let story: Arc<dyn Story> = Arc::new(ServiceStory {
+            router: argument(arguments, 0, "router"),
+        });
+        Ok(ServiceObject::value(SERVICE_STORY, &[STORY], story))
+    });
+    let object1_factory = Object1Factory::default();
+    let class = object1_factory.factory_class().to_owned();
+    add(registry, &class.clone(), move |arguments| {
+        Ok(factory_service(
+            &class,
+            &[FACTORY, OBJECT_FACTORY],
+            Arc::new(Object1Factory {
+                router: router(arguments),
+            }),
+        ))
+    });
     add(registry, DOCTRINE_EVENTS_SUBSCRIBER, |_| {
         let listener: Arc<dyn EventListener> = Arc::new(DoctrineEventsSubscriber);
         Ok(ListenerObject::value(

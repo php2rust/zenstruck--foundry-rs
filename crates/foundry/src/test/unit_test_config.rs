@@ -19,6 +19,7 @@ use std::sync::Arc;
 use faker::Generator;
 
 use crate::configuration::Configuration;
+use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::{Instantiator, InstantiatorCallable};
 use crate::story::StoryRegistry;
@@ -75,6 +76,7 @@ impl UnitTestConfig {
             .and_then(|seed| seed.trim().parse::<i64>().ok());
 
         Configuration::new(
+            Arc::new(FactoryRegistry::default()),
             Arc::new(FakerAdapter::new(
                 faker,
                 None,
@@ -82,7 +84,7 @@ impl UnitTestConfig {
                 manage_faker_seed,
             )),
             instantiator.unwrap_or_else(|| Instantiator::with_constructor().into()),
-            StoryRegistry::new(false),
+            Arc::new(StoryRegistry::without_services(false)),
             None,
             false,
             None,

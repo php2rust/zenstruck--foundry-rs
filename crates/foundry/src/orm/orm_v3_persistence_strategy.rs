@@ -149,6 +149,30 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         })
     }
 
+    /// Opens the connection of a single table inheritance class: its
+    /// queries quote the discriminator values.
+    ///
+    /// Works around a gap of doctrine--dbal-rs: the synchronous
+    /// `ConnectionStandIn::quote()` fails while the connection is closed,
+    /// where PHP's `Connection::quote()` opens it.
+    fn prepare_repository(&self, class: &str) -> Result<(), Thrown> {
+        let em = self.entity_manager_for(class)?;
+        let single_table = em
+            .get_class_metadata(class)?
+            .read()
+            .is_inheritance_type_single_table();
+        if single_table {
+            run_now(async {
+                em.get_connection()
+                    .connect()
+                    .await
+                    .map(drop)
+                    .map_err(|e| from_dbal(&e))
+            })?;
+        }
+        Ok(())
+    }
+
     fn bidirectional_relationship_metadata(
         &self,
         parent: &str,
@@ -232,6 +256,37 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
             values.insert(key.clone(), value);
         }
         Ok(values)
+    }
+
+    fn embeddable_properties_for(
+        &self,
+        object: &Object,
+        owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown> {
+        let metadata = match self
+            .entity_manager_for(owner)
+            .and_then(|em| em.get_class_metadata(object.class()))
+        {
+            Ok(metadata) => metadata,
+            // `catch (MappingException|ORMMappingException)`
+            Err(e) if e.class.ends_with("MappingException") => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let metadata = metadata.read();
+
+        if !metadata.is_embedded_class {
+            return Ok(None);
+        }
+
+        let mut properties = PhpArray::new();
+
+        for field in metadata.get_field_names() {
+            let value = metadata.get_field_value(object, &field)?;
+            properties.insert(field.as_str(), value);
+        }
+        drop(metadata);
+
+        Ok(Some(properties))
     }
 
     fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown> {

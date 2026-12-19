@@ -7,15 +7,16 @@
 //! what `PropertyAccessor::setValue()` does for them: it calls the
 //! adder and remover of a collection property (`add`/`remove` and a
 //! singular of the camelized name, `writeCollection()`), else the public
-//! setter (`set` and the camelized name), or writes the public property.
+//! setter (`set` and the camelized name), else the method named as the
+//! property (`ReflectionExtractor`'s getter-setter, which
+//! `PropertyAccessor` enables), or writes the public property.
 //! Not ported: `__set()` and `__call()`.
 //!
 //! `hydrateFromSnapshot()` writes the properties of a snapshot (an
 //! `(array)` cast, with PHP's mangled names) back, as
 //! symfony/polyfill-deepclone's `deepclone_hydrate()` does.
 //!
-//! Not ported either: `addAll()` and `hydrateFromOtherObject()`
-//! (relationship wiring and auto-refresh).
+//! Not ported either: `hydrateFromOtherObject()` (auto-refresh).
 //!
 //! Upstream: zenstruck/foundry src/Object/Hydrator.php
 
@@ -134,6 +135,61 @@ impl Hydrator {
         let mut clone = self.clone();
         clone.force_properties = Names::of(properties);
         clone
+    }
+
+    /// `addAll($object, $property, $values)`: adds the values to a
+    /// collection property through its adder when one exists (so domain
+    /// logic in adders runs), without ever removing already present
+    /// items. Forced properties and objects without accessors fall back to
+    /// raw reflection.
+    ///
+    /// # Errors
+    ///
+    /// An `InvalidArgumentException` when the class has no such property,
+    /// or what an adder throws.
+    pub fn add_all(&self, object: &Object, property: &str, values: &[Value]) -> Result<(), Thrown> {
+        if self.should_force_property(property) {
+            // `forceSet(..., catchErrors: true)`
+            let _ = force_set(
+                object,
+                property,
+                &Value::Array(PhpArray::list(values.to_vec())),
+            );
+            return Ok(());
+        }
+
+        let current_value = get(object, property)?;
+        let current_items: Vec<Value> = elements(&current_value)?
+            .map_or_else(Vec::new, |items| items.values().cloned().collect());
+
+        let new_items: Vec<Value> = values
+            .iter()
+            .filter(|value| !current_items.iter().any(|item| item.identical(value)))
+            .cloned()
+            .collect();
+
+        if new_items.is_empty() {
+            return Ok(());
+        }
+
+        let all_items: Vec<Value> = current_items
+            .into_iter()
+            .chain(new_items.iter().cloned())
+            .collect();
+        let all_items = PhpArray::list(all_items);
+        let written = match set_value(object, property, Value::Array(all_items)) {
+            Ok(written) => written,
+            Err(e) if e.class == "TypeError" => false,
+            Err(e) => return Err(e),
+        };
+
+        if !written {
+            for new_item in &new_items {
+                add(object, property, new_item, None)?;
+            }
+        }
+
+        Ok(())
     }
 
     /// `shouldForceProperty($property)`.
@@ -310,6 +366,13 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
         return Ok(true);
     }
 
+    // `enable_getter_setter_extraction`: a jQuery style method, `last($item)`
+    let getsetter = lcfirst(&camelize(property));
+    if find_method(object.class(), &getsetter).is_some() {
+        invoke(object, &getsetter, Call::with(&[value]))?;
+        return Ok(true);
+    }
+
     match property_locator::find(object.class(), property) {
         Some(reflection) if reflection.is_public() && !reflection.is_static() => {
             if let Some(entity) = object.downcast_ref::<EntityObject>() {
@@ -396,6 +459,14 @@ fn write_collection(
         }
     }
     Ok(())
+}
+
+/// `lcfirst($string)`.
+fn lcfirst(string: &str) -> String {
+    let mut chars = string.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_ascii_lowercase().to_string() + chars.as_str()
+    })
 }
 
 /// `PropertyAccessor`'s `camelize()`: `first_name` → `FirstName`.

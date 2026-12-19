@@ -26,7 +26,8 @@ use super::persistence_strategy::PersistenceStrategy;
 use super::relationship::RelationshipMetadata;
 use super::reset_database::reset_database_manager::ResetDatabaseManager;
 use crate::exception::{
-    no_persistence_strategy, object_has_unsaved_changes, object_no_longer_exist,
+    NO_PERSISTENCE_STRATEGY, no_persistence_strategy, object_has_unsaved_changes,
+    object_no_longer_exist,
 };
 use crate::poison::ignore_poison;
 
@@ -246,9 +247,9 @@ impl PersistenceManager {
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn repository_for(&self, class: &str) -> Result<Arc<dyn ObjectRepository>, Thrown> {
-        self.strategy_for(class)?
-            .object_manager_for(class)?
-            .get_repository(class)
+        let strategy = self.strategy_for(class)?;
+        strategy.prepare_repository(class)?;
+        strategy.object_manager_for(class)?.get_repository(class)
     }
 
     /// `truncate($class)`.
@@ -436,6 +437,23 @@ impl PersistenceManager {
     pub fn get_identifier_values(&self, object: &Object) -> Result<PhpArray, Thrown> {
         self.strategy_for(object.class())?
             .get_identifier_values(object)
+    }
+
+    /// `embeddablePropertiesFor($object, $owner)`.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    pub fn embeddable_properties_for(
+        &self,
+        object: &Object,
+        owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown> {
+        match self.strategy_for(owner) {
+            Ok(strategy) => strategy.embeddable_properties_for(object, owner),
+            Err(e) if e.class == NO_PERSISTENCE_STRATEGY => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 
     /// The object managers of every strategy.

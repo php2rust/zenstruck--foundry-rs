@@ -110,6 +110,18 @@ pub trait PersistenceStrategy: Send + Sync {
     /// What the mapping throws.
     fn is_embeddable(&self, object: &Object) -> Result<bool, Thrown>;
 
+    /// `embeddablePropertiesFor($object, $owner)`: the fields of an
+    /// embeddable object, `None` for another object.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    fn embeddable_properties_for(
+        &self,
+        object: &Object,
+        owner: &str,
+    ) -> Result<Option<PhpArray>, Thrown>;
+
     /// `disableDoctrineEvents($entityClass, $disabledClasses)`: disables
     /// the listeners (all of them for an empty list) and gives what
     /// restores them.
@@ -136,6 +148,16 @@ pub trait PersistenceStrategy: Send + Sync {
         &self,
         callback: &mut dyn FnMut() -> Result<Value, Thrown>,
     ) -> Result<Value, Thrown>;
+
+    /// Makes the class's repository ready for synchronous calls. Not in
+    /// PHP, where a repository opens its connection when it first needs it.
+    ///
+    /// # Errors
+    ///
+    /// What the object manager or its connection throws.
+    fn prepare_repository(&self, _class: &str) -> Result<(), Thrown> {
+        Ok(())
+    }
 
     /// `truncate($class)`: deletes every object of the class.
     ///

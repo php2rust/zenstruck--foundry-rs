@@ -12,6 +12,7 @@ pub mod dependency_injection;
 pub mod exception;
 pub mod factory;
 pub mod factory_collection;
+pub mod factory_registry;
 pub mod faker_adapter;
 pub mod functions;
 pub mod lazy_value;
