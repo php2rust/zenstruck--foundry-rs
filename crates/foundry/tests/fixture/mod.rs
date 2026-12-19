@@ -7,6 +7,7 @@
 
 pub mod classes;
 pub mod doctrine_events;
+pub mod edge_cases;
 pub mod factories;
 pub mod stories;
 

@@ -154,8 +154,7 @@ impl Hydrator {
 
         let current_value = get(object, property)?;
         let current_items: Vec<Value> = elements(&current_value)?
-            .map(|items| items.values().cloned().collect())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |items| items.values().cloned().collect());
 
         let new_items: Vec<Value> = values
             .iter()

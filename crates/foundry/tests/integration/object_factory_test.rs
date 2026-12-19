@@ -11,7 +11,7 @@ use foundry::factory::{Attributes, Factory};
 use php_value::{Object, Value, php_array};
 
 use crate::fixture::factories::{Object1Factory, Object2Factory};
-use crate::fixture::{call, object, prop, text};
+use crate::fixture::{call, object, object as object_of, prop, text};
 use crate::integration::persistence::generic_factory_test_case::ok;
 use crate::kernel::foundry_test::{KernelTest, Traits};
 
@@ -53,7 +53,7 @@ fn can_create_non_service_factories() {
 
     assert_eq!(
         "router-constructor",
-        text(&get(&crate::fixture::object(&prop(&object, "object")), 1))
+        text(&get(&object_of(&prop(&object, "object")), 1))
     );
 }
 

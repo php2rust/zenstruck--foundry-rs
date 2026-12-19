@@ -346,8 +346,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
                 .map(|value| {
                     let class = value
                         .as_object()
-                        .map(|object| object.class().to_owned())
-                        .unwrap_or_default();
+                        .map_or_else(String::new, |object| object.class().to_owned());
                     ServiceObject::<dyn Story>::of(value)
                         .map(|story| (class, story))
                         .ok_or_else(|| {

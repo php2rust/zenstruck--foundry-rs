@@ -169,18 +169,17 @@ impl StoryObject {
             .borrow()
             .iter()
             .find(|(name, _)| name == pool)
-            .map(|(_, values)| values.clone())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |(_, values)| values.clone());
         values.into_iter().map(normalize_state).collect()
     }
 }
 
 /// `normalizeFactory($value)`.
 fn normalize_factory(value: Value) -> Result<Value, Thrown> {
-    match Factory::of(&value) {
-        Some(factory) => factory.create(Attributes::default()),
-        None => Ok(value),
-    }
+    Factory::of(&value).map_or_else(
+        || Ok(value.clone()),
+        |factory| factory.create(Attributes::default()),
+    )
 }
 
 /// `normalizeState($value)`: stories (especially global ones) can outlive

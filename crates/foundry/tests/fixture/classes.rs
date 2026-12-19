@@ -67,21 +67,22 @@ pub fn register() {
     register_relationship_on_interface();
     register_entity_for_doctrine_events();
     register_entity_with_uid();
+    super::edge_cases::register();
 }
 
 /// `$this->$name = $value`.
-fn set(this: &Object, name: &str, value: Value) {
+pub(super) fn set(this: &Object, name: &str, value: Value) {
     entity(this).set(name, value);
 }
 
 /// A getter: `return $this->$property;`.
-fn getter(class: &str, name: &str, property: &'static str) {
+pub(super) fn getter(class: &str, name: &str, property: &'static str) {
     register_method(class, name, method(move |this, _| Ok(prop(this, property))));
 }
 
 /// A setter: `$this->$property = $value;` (`void`), returning `$this`
 /// when `fluent`.
-fn setter(class: &str, name: &str, property: &'static str, fluent: bool) {
+pub(super) fn setter(class: &str, name: &str, property: &'static str, fluent: bool) {
     register_method(
         class,
         name,
@@ -97,7 +98,7 @@ fn setter(class: &str, name: &str, property: &'static str, fluent: bool) {
 }
 
 /// A constructor: its parameters, and its body.
-fn constructor(
+pub(super) fn constructor(
     class: &str,
     parameters: Vec<Parameter>,
     body: impl Fn(&Object, &[Value]) -> Result<(), Thrown> + Send + Sync + 'static,
@@ -240,7 +241,7 @@ fn register_models() {
 }
 
 /// `new ArrayCollection()`.
-fn array_collection() -> Value {
+pub(super) fn array_collection() -> Value {
     ArrayCollectionObject::value(PhpArray::new())
 }
 

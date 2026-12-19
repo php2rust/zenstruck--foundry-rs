@@ -2,6 +2,7 @@
 //!
 //! Upstream: none
 
+mod accessor_directionality_test;
 mod entity_relationship;
 mod generic_entity_factory_test;
 mod generic_entity_repository_decorator_test;

@@ -156,10 +156,10 @@ struct PersistenceDisabledStory;
 
 impl Story for PersistenceDisabledStory {
     fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
-        let foo = Factory::new(Arc::new(GenericEntityFactory), Attributes::default())?
+        let entity = Factory::new(Arc::new(GenericEntityFactory), Attributes::default())?
             .without_persisting()
             .create(Attributes::default())?;
-        story.add_state("foo", foo, Some("pool"))?;
+        story.add_state("foo", entity, Some("pool"))?;
         Ok(())
     }
 }

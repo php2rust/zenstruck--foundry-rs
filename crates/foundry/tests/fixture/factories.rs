@@ -263,28 +263,10 @@ impl FactoryDefinition for ContactFactory {
     }
 }
 
-impl AddressFactory {
-    /// `noRandom()`.
-    pub fn no_random(factory: &Factory) -> Factory {
-        factory.with(Attributes::Array(php_array!["city" => "some city"]))
-    }
-}
-
 impl CategoryFactory {
     /// `noRandom()`.
     pub fn no_random(factory: &Factory) -> Factory {
         factory.with(Attributes::Array(php_array!["name" => "some name"]))
-    }
-}
-
-impl ContactFactory {
-    /// `noRandom()`.
-    pub fn no_random(factory: &Factory) -> Factory {
-        factory.with(Attributes::Array(php_array![
-            "name" => "some_name",
-            "address" => AddressFactory::no_random(&new::<AddressFactory>()).value(),
-            "category" => CategoryFactory::no_random(&new::<CategoryFactory>()).value(),
-        ]))
     }
 }
 
