@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use faker::Generator;
 
-use crate::configuration::Configuration;
+use crate::configuration::{AutoRefresh, Configuration};
 use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::{Instantiator, InstantiatorCallable};
@@ -87,6 +87,7 @@ impl UnitTestConfig {
             Arc::new(StoryRegistry::without_services(false)),
             None,
             false,
+            AutoRefresh::default(),
             None,
         )
     }

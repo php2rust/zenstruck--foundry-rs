@@ -1,7 +1,7 @@
 //! Port of the functions of `Zenstruck\Foundry\Persistence`:
 //! `persistent_factory()`, `persist()`, `refresh()`, `delete()`, `save()`,
-//! `flush_after()`, `repository()`, `disable_persisting()` and
-//! `enable_persisting()`.
+//! `refresh_all()`, `flush_after()`, `repository()`,
+//! `disable_persisting()` and `enable_persisting()`.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/functions.php
 
@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use php_value::{Object, Thrown};
 
+use super::persisted_objects_tracker::PersistedObjectsTracker;
 use super::repository_decorator::RepositoryDecorator;
 use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;
@@ -52,6 +53,25 @@ pub fn refresh(object: &Object) -> Result<Object, Thrown> {
     Configuration::instance()?
         .persistence()?
         .refresh(object, true)
+}
+
+/// `refresh_all()`: refreshes the objects Foundry persisted that are in
+/// use.
+///
+/// # Errors
+///
+/// A `BadMethodCallException` when auto-refresh with lazy objects is not
+/// enabled, or what resetting an object throws.
+pub fn refresh_all() -> Result<(), Thrown> {
+    if !Configuration::instance()?.has_persisted_objects_tracker() {
+        return Err(Thrown::new(
+            "BadMethodCallException",
+            "Cannot use refresh_all() if auto refresh with lazy objects is not enabled.",
+            0,
+        ));
+    }
+
+    PersistedObjectsTracker::refresh()
 }
 
 /// `delete($object)`.

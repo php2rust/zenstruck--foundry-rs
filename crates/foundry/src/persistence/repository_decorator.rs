@@ -5,8 +5,7 @@
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
 //! as php2rust-value has none.
 //!
-//! Not ported: the in-memory repositories, the persisted objects tracker
-//! (auto-refresh) and proxies.
+//! Not ported: the in-memory repositories and proxies.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -17,6 +16,7 @@
     reason = "the inner repository is shared with the object manager (Arc), as PHP shares objects"
 )]
 
+use std::slice;
 use std::sync::Arc;
 
 use php_value::{Object, PhpArray, Thrown, Value, php_array, random};
@@ -24,12 +24,21 @@ use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_persistence::ObjectRepository;
 use rand::Rng;
 
+use super::persisted_objects_tracker::PersistedObjectsTracker;
 use super::repository_assertions::RepositoryAssertions;
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory, FactoryKind};
 
 /// `Zenstruck\Foundry\Persistence\Exception\NotEnoughObjects`.
 const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\NotEnoughObjects";
+
+/// `Configuration::instance()->persistedObjectsTracker?->add(...$objects)`.
+fn track(objects: &[Object]) -> Result<(), Thrown> {
+    if Configuration::instance()?.has_persisted_objects_tracker() {
+        PersistedObjectsTracker::add(objects)?;
+    }
+    Ok(())
+}
 
 /// `RepositoryDecorator`: the repository of `class`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,7 +127,13 @@ impl RepositoryDecorator {
         {
             return self.find_one_by(criteria);
         }
-        self.inner()?.find(id)
+        let object = self.inner()?.find(id)?;
+
+        if let Some(object) = &object {
+            track(slice::from_ref(object))?;
+        }
+
+        Ok(object)
     }
 
     /// `findOrFail($id)`.
@@ -161,8 +176,11 @@ impl RepositoryDecorator {
         limit: Option<i64>,
         offset: Option<i64>,
     ) -> Result<Vec<Object>, Thrown> {
-        self.inner()?
-            .find_by(&self.normalize(criteria)?, order_by, limit, offset)
+        let criteria = self.normalize(criteria)?;
+        let objects = self.inner()?.find_by(&criteria, order_by, limit, offset)?;
+        track(&objects)?;
+
+        Ok(objects)
     }
 
     /// `findOneBy($criteria)`.

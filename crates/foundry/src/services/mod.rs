@@ -32,7 +32,7 @@ use symfony_http_kernel::services::argument;
 pub use self::object::ServiceObject;
 use crate::command::load_fixtures_command::LoadFixturesCommand;
 pub use crate::config::ORM_RESETTER;
-use crate::configuration::Configuration;
+use crate::configuration::{AutoRefresh, Configuration};
 use crate::factory::FactoryDefinition;
 use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
@@ -43,6 +43,7 @@ use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
+use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::reset_database::reset_database_manager::{
@@ -327,6 +328,20 @@ fn register_configuration(registry: &mut ClassRegistry) {
             ),
         };
         let flush_once = argument(arguments, 5, "flushOnce").is_truthy();
+        let has_tracker = match argument(arguments, 7, "persistedObjectsTracker") {
+            Value::Null => false,
+            Value::Object(tracker) if tracker.class() == PersistedObjectsTracker::CLASS => true,
+            other => {
+                return Err(type_error(
+                    class,
+                    7,
+                    "persistedObjectsTracker",
+                    "?Zenstruck\\Foundry\\Persistence\\PersistedObjectsTracker",
+                    &other,
+                ));
+            }
+        };
+        let enabled = argument(arguments, 8, "enableAutoRefreshWithLazyObjects").is_truthy();
         let event_dispatcher = match argument(arguments, 9, "eventDispatcher") {
             Value::Null => None,
             value => Some(value),
@@ -340,6 +355,10 @@ fn register_configuration(registry: &mut ClassRegistry) {
             stories,
             persistence,
             flush_once,
+            AutoRefresh {
+                has_tracker,
+                enabled,
+            },
             event_dispatcher,
         );
         Ok(ServiceObject::value(class, &[], Arc::new(configuration)))
@@ -540,6 +559,10 @@ fn register_persistence(registry: &mut ClassRegistry) {
             &[],
             Arc::new(PersistenceManager::new(strategies, reset_database_manager)),
         ))
+    });
+
+    add(registry, PersistedObjectsTracker::CLASS, |_arguments| {
+        Ok(PersistedObjectsTracker::service())
     });
 
     add(registry, ResetDatabaseManager::CLASS, |arguments| {

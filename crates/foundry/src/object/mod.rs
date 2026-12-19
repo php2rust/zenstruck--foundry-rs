@@ -3,6 +3,7 @@
 //!
 //! Upstream: none
 
+pub(crate) mod doctrine_object;
 pub mod event;
 pub mod hydrator;
 pub mod instantiator;

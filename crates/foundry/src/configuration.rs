@@ -3,10 +3,7 @@
 //! The static instance of the PHP class is per thread here: each Rust
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
-//! Not ported: the in-memory repositories, the persisted
-//! objects tracker (auto-refresh) and data providers; Foundry's events
-//! (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) are not
-//! dispatched.
+//! Not ported: the in-memory repositories and data providers.
 //!
 //! Upstream: zenstruck/foundry src/Configuration.php
 
@@ -30,8 +27,18 @@ use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not
 use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
 use crate::object::instantiator::InstantiatorCallable;
+use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::story::StoryRegistry;
+
+/// `$persistedObjectsTracker` and `$enableAutoRefreshWithLazyObjects`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AutoRefresh {
+    /// Whether the container has the persisted objects tracker.
+    pub has_tracker: bool,
+    /// `$enableAutoRefreshWithLazyObjects`.
+    pub enabled: bool,
+}
 
 /// `Zenstruck\Foundry\Configuration`.
 pub struct Configuration {
@@ -46,6 +53,7 @@ pub struct Configuration {
     persistence: Option<Arc<PersistenceManager>>,
     /// `$flushOnce`.
     pub flush_once: bool,
+    auto_refresh: AutoRefresh,
     event_dispatcher: Option<Value>,
 }
 
@@ -76,8 +84,10 @@ impl Configuration {
     pub const CLASS: &'static str = "Zenstruck\\Foundry\\Configuration";
 
     /// `new Configuration($factories, $fakerAdapter, $instantiator,
-    /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
+    /// $stories, $persistence, $flushOnce, ..., $persistedObjectsTracker,
+    /// $enableAutoRefreshWithLazyObjects, $eventDispatcher)`.
     #[must_use]
+    #[expect(clippy::too_many_arguments, reason = "upstream's constructor")]
     pub const fn new(
         factories: Arc<FactoryRegistry>,
         faker_adapter: Arc<FakerAdapter>,
@@ -85,6 +95,7 @@ impl Configuration {
         stories: Arc<StoryRegistry>,
         persistence: Option<Arc<PersistenceManager>>,
         flush_once: bool,
+        auto_refresh: AutoRefresh,
         event_dispatcher: Option<Value>,
     ) -> Self {
         Self {
@@ -94,6 +105,7 @@ impl Configuration {
             stories,
             persistence,
             flush_once,
+            auto_refresh,
             event_dispatcher,
         }
     }
@@ -208,6 +220,21 @@ impl Configuration {
         }
     }
 
+    /// `null !== $this->persistedObjectsTracker`.
+    #[must_use]
+    pub const fn has_persisted_objects_tracker(&self) -> bool {
+        self.auto_refresh.has_tracker
+    }
+
+    /// `Configuration::autoRefreshWithLazyObjectsIsEnabled()`.
+    ///
+    /// # Errors
+    ///
+    /// What the boot closure throws.
+    pub fn auto_refresh_with_lazy_objects_is_enabled() -> Result<bool, Thrown> {
+        Ok(Self::is_booted() && Self::instance()?.auto_refresh.enabled)
+    }
+
     /// `Configuration::isBooted()`.
     #[must_use]
     pub fn is_booted() -> bool {
@@ -221,6 +248,7 @@ impl Configuration {
 
     /// `Configuration::shutdown()`.
     pub fn shutdown() {
+        PersistedObjectsTracker::reset();
         StoryRegistry::reset();
         FakerAdapter::reset();
         INSTANCE.with_borrow_mut(|instance| *instance = None);

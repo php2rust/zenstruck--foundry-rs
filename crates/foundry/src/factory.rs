@@ -377,6 +377,8 @@ pub struct Factory {
     pub(crate) inverse_relationship_callbacks: InverseRelationshipCallbacks,
     /// `PersistentObjectFactory::$skipInverseWiringFields`.
     pub(crate) skip_inverse_wiring_fields: Vec<String>,
+    /// `PersistentObjectFactory::$autorefreshEnabled`.
+    pub(crate) autorefresh_enabled: Option<bool>,
 }
 
 impl fmt::Debug for Factory {
@@ -430,6 +432,7 @@ impl Factory {
             disabled_doctrine_event_classes: None,
             inverse_relationship_callbacks: InverseRelationshipCallbacks::default(),
             skip_inverse_wiring_fields: Vec::new(),
+            autorefresh_enabled: None,
         };
 
         let definition = Arc::clone(&factory.definition);

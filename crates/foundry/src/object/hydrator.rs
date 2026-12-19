@@ -2,8 +2,8 @@
 //! take on the new object.
 //!
 //! PHP sets a value with symfony/property-access's `PropertyAccessor`.
-//! The objects of a factory are entities of the port's class registry,
-//! which `PropertyAccessor`'s port cannot read, so [`set_value`] does
+//! The objects of a factory are entities and documents of the Doctrine
+//! ports' class registries, which `PropertyAccessor`'s port cannot read, so [`set_value`] does
 //! what `PropertyAccessor::setValue()` does for them: it calls the
 //! adder and remover of a collection property (`add`/`remove` and a
 //! singular of the camelized name, `writeCollection()`), else the public
@@ -16,19 +16,17 @@
 //! `(array)` cast, with PHP's mangled names) back, as
 //! symfony/polyfill-deepclone's `deepclone_hydrate()` does.
 //!
-//! Not ported either: `hydrateFromOtherObject()` (auto-refresh).
-//!
 //! Upstream: zenstruck/foundry src/Object/Hydrator.php
 
 use std::slice;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
-use php2rust_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
 use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::php_reflection::ReflectionProperty;
+use php2rust_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
 use symfony_string::inflector::{EnglishInflector, Inflector as _};
 
+use super::doctrine_object::{assign, call, has_method};
 use super::property_locator;
 use crate::lazy_value::ForceValue;
 
@@ -322,6 +320,38 @@ fn is_doctrine_collection(class: &str, property: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// `Hydrator::hydrateFromOtherObject($object, $other)`: copies the
+/// initialized properties of `other`, whatever their visibility.
+///
+/// # Errors
+///
+/// What reading a property of `other` throws.
+pub fn hydrate_from_other_object(object: &Object, other: &Object) -> Result<(), Thrown> {
+    let mut properties: Vec<String> = Vec::new();
+    let mut current = class_info(object.class());
+    let mut depth = 0;
+    while let Some(class) = current {
+        for property in class.properties() {
+            if !properties.iter().any(|known| known == property.name()) {
+                properties.push(property.name().to_owned());
+            }
+        }
+        depth += 1;
+        current = class.parent().filter(|_| depth < 64).and_then(class_info);
+    }
+
+    for property in properties {
+        let source = accessible_property(other, &property)?;
+        if !source.is_initialized(other.as_ref()) {
+            continue;
+        }
+
+        // `forceSet(..., catchErrors: true)`
+        let _ = force_set(object, &property, &source.get_value(other.as_ref())?);
+    }
+    Ok(())
+}
+
 /// `Hydrator::hydrateFromSnapshot($object, $snapshot)`: writes each
 /// property of the snapshot back.
 ///
@@ -361,22 +391,22 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
     }
 
     let setter = format!("set{}", camelize(property));
-    if find_method(object.class(), &setter).is_some() {
-        invoke(object, &setter, Call::with(&[value]))?;
+    if has_method(object.class(), &setter) {
+        call(object, &setter, &[value])?;
         return Ok(true);
     }
 
     // `enable_getter_setter_extraction`: a jQuery style method, `last($item)`
     let getsetter = lcfirst(&camelize(property));
-    if find_method(object.class(), &getsetter).is_some() {
-        invoke(object, &getsetter, Call::with(&[value]))?;
+    if has_method(object.class(), &getsetter) {
+        call(object, &getsetter, &[value])?;
         return Ok(true);
     }
 
     match property_locator::find(object.class(), property) {
         Some(reflection) if reflection.is_public() && !reflection.is_static() => {
-            if let Some(entity) = object.downcast_ref::<EntityObject>() {
-                return entity.assign(property, value);
+            if let Some(written) = assign(object, property, &value) {
+                return written;
             }
             reflection.set_value(object.as_ref(), value)?;
             Ok(true)
@@ -396,7 +426,7 @@ fn adder_and_remover(class: &str, property: &str) -> Option<(String, String)> {
         let singular = String::from_utf8_lossy(singular);
         let adder = format!("add{singular}");
         let remover = format!("remove{singular}");
-        (find_method(class, &adder).is_some() && find_method(class, &remover).is_some())
+        (has_method(class, &adder) && has_method(class, &remover))
             .then_some((adder, remover))
     })
 }
@@ -434,8 +464,8 @@ fn write_collection(
         ));
     };
     let getter = format!("get{}", camelize(property));
-    let previous = if find_method(object.class(), &getter).is_some() {
-        elements(&invoke(object, &getter, Call::default())?)?
+    let previous = if has_method(object.class(), &getter) {
+        elements(&call(object, &getter, &[])?)?
     } else {
         None
     };
@@ -446,7 +476,7 @@ fn write_collection(
     if let Some(previous) = &previous {
         for item in previous.values() {
             if !contains(&new_items, item) {
-                invoke(object, remover, Call::with(slice::from_ref(item)))?;
+                call(object, remover, slice::from_ref(item))?;
             }
         }
     }
@@ -455,7 +485,7 @@ fn write_collection(
             .as_ref()
             .is_none_or(|previous| !contains(previous, item))
         {
-            invoke(object, adder, Call::with(slice::from_ref(item)))?;
+            call(object, adder, slice::from_ref(item))?;
         }
     }
     Ok(())

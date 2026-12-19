@@ -3,8 +3,7 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: the in-memory repositories, auto-refresh, data providers
-//! and Foundry's events.
+//! Not ported: the in-memory repositories and data providers.
 //!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
@@ -359,6 +358,34 @@ impl Factory {
         let mut clone = self.clone();
         clone.doctrine_events_scope = scope;
         clone
+    }
+
+    /// `withAutorefresh()`.
+    #[must_use]
+    pub fn with_autorefresh(&self) -> Self {
+        let mut clone = self.clone();
+        clone.autorefresh_enabled = Some(true);
+        clone
+    }
+
+    /// `withoutAutorefresh()`.
+    #[must_use]
+    pub fn without_autorefresh(&self) -> Self {
+        let mut clone = self.clone();
+        clone.autorefresh_enabled = Some(false);
+        clone
+    }
+
+    /// `isAutorefreshEnabled()`.
+    ///
+    /// # Errors
+    ///
+    /// What booting Foundry throws.
+    pub fn is_autorefresh_enabled(&self) -> Result<bool, Thrown> {
+        self.autorefresh_enabled.map_or_else(
+            Configuration::auto_refresh_with_lazy_objects_is_enabled,
+            Ok,
+        )
     }
 
     /// `withPersistMode($persistMode)`.

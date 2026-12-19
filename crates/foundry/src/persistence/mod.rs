@@ -6,6 +6,7 @@ pub mod doctrine_events_scope;
 pub mod event;
 pub mod functions;
 pub mod persist_mode;
+pub mod persisted_objects_tracker;
 pub mod persistence_manager;
 pub mod persistence_strategy;
 pub mod persistent_object_factory;

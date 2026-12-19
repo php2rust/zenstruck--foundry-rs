@@ -25,9 +25,9 @@ use std::fmt;
 use std::sync::{Arc, RwLock};
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::object::{construct, find_method};
 use php2rust_doctrine_persistence::php_reflection::{MethodInfo, ReflectionClass, class_info};
 
+use super::doctrine_object::{construct, has_method};
 use super::hydrator::Hydrator;
 use crate::exception::{logic, not_ported};
 use crate::lazy_value::ForceValue;
@@ -383,7 +383,7 @@ impl Instantiator {
         }
 
         let Some(factory) = self.factory_for(&ref_class)? else {
-            return construct(ref_class.get_name(), &[]);
+            return construct(&ref_class, &[]);
         };
 
         let mut arguments: Vec<Value> = Vec::new();
@@ -422,7 +422,7 @@ impl Instantiator {
         let arguments: Vec<Value> = arguments.iter().map(ForceValue::unwrap).collect();
 
         let callable = match factory {
-            Factory::Constructor(_) => return construct(ref_class.get_name(), &arguments),
+            Factory::Constructor(_) => return construct(&ref_class, &arguments),
             Factory::Function(callable) => callable,
         };
 
@@ -507,7 +507,7 @@ fn constructor_for(class: &str) -> Result<Option<Vec<Parameter>>, Thrown> {
     }
     // A body registered without a declared method still runs as the
     // constructor: its parameters must be known too.
-    if find_method(class, "__construct").is_some() {
+    if has_method(class, "__construct") {
         return Err(not_ported(&format!(
             "Reading the parameters of \"{class}::__construct()\" (they are not registered)"
         )));
