@@ -17,6 +17,7 @@ use foundry::exception::factories_trait_not_used::{
     KernelTestCaseClass, set_running_kernel_test_case,
 };
 use foundry::factory::Factory;
+use foundry::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
 use foundry::phpunit::foundry_extension::FoundryExtension;
 use foundry::phpunit::{Attribute, KernelTestCaseHelper, TestMethod};
 use foundry::test::factories::{boot_foundry, shutdown_foundry};
@@ -33,9 +34,7 @@ use symfony_framework_bundle::test::web_test_case::{SharedClient, WebTestCase};
 use symfony_http_kernel::kernel::KernelInterface;
 
 use super::timing::{self, Phase, Timer};
-use super::{
-    Hooks, KERNEL_CLASS, globals, globals_with_mongo, kernel_test_case_in, one_at_a_time,
-};
+use super::{Hooks, KERNEL_CLASS, globals, globals_with_mongo, kernel_test_case_in, one_at_a_time};
 use crate::fixture;
 
 /// `Zenstruck\Foundry\Configuration`'s service.
@@ -96,13 +95,13 @@ impl KernelTestCaseHelper for Helper {
     }
 
     fn boot_kernel(&self) -> Result<Arc<dyn KernelInterface>, Thrown> {
-        self.0
-            .boot_kernel(&PhpArray::new())
-            .map_err(|e| thrown(&e))
+        self.0.boot_kernel(&PhpArray::new()).map_err(|e| thrown(&e))
     }
 
     fn ensure_kernel_shutdown(&self) -> Result<(), Thrown> {
-        self.0.ensure_kernel_shutdown().map_err(|e| thrown(&e))
+        // It also sets `static::$class` and `static::$kernel` to null, as
+        // `KernelTestCase::tearDown()` does.
+        self.0.tear_down().map_err(|e| thrown(&e))
     }
 }
 
@@ -400,6 +399,13 @@ impl KernelTest {
         let mut test = Self::declare(class);
         let mut all = class.extension.clone().unwrap_or_default();
         all.extend_from_slice(attributes);
+        if !ResetDatabaseManager::database_has_been_reset_before_first_test()
+            && all
+                .iter()
+                .any(|attribute| matches!(attribute, Attribute::ResetDatabase))
+        {
+            test.warm_up();
+        }
         test.extension = Some(ExtensionTest::new(
             class.class,
             method,
@@ -407,6 +413,19 @@ impl KernelTest {
             all,
         ));
         test
+    }
+
+    /// Boots the kernel once, so that its container is in the cache. The
+    /// extension's first database reset fails on a cold cache, in PHP too
+    /// (`The "kernel" service is synthetic`): `bootKernel()` reboots the
+    /// kernel after the warm-up, and Foundry keeps the configuration of the
+    /// first container, which was reset.
+    fn warm_up(&self) {
+        self.case
+            .boot_kernel(&PhpArray::new())
+            .expect("bootKernel()");
+        self.case.tear_down().expect("tearDown()");
+        shutdown_foundry();
     }
 
     /// PHPUnit's events and hooks before `setUp()`.
@@ -450,6 +469,10 @@ impl KernelTest {
 
     /// The test `method` (with `attributes`) of a class with Foundry's
     /// extension, with the data set `data_set` of `provider`.
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the caller gets the running test"
+    )]
     pub fn with_data<T: ProvidedData>(
         class: &TestClass,
         method: &str,
