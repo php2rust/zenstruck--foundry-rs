@@ -25,9 +25,6 @@ use std::sync::Arc;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_event_manager::{
-    EventListener, EventListenerIntrospector as _, EventListenerRegistry as _,
-};
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::events;
 use php2rust_doctrine_orm::exception::from_dbal;
@@ -41,7 +38,7 @@ use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 
 use crate::exception::logic;
-use crate::persistence::doctrine_events_scope::Restorer;
+use crate::persistence::doctrine_events_scope::{Restorer, remove_listeners, restore_listeners};
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::relationship::RelationshipMetadata;
 
@@ -221,42 +218,20 @@ fn association_of_join_column(
         .transpose()
 }
 
-/// `removeGlobalListeners($om, $disabledClasses)`: the listeners removed
-/// from each event.
-fn remove_global_listeners(
-    em: &dyn EntityManagerInterface,
-    disabled_classes: &[String],
-) -> Vec<(String, Arc<dyn EventListener>)> {
-    let mut removed = Vec::new();
-
-    for (event_name, listeners) in em.get_event_manager().get_all_listeners() {
-        // Removing mapping infrastructure listeners (e.g. DoctrineBundle's AttachEntityListenersListener)
-        // would permanently corrupt the metadata of any class loaded for the first time during the
-        // disabling window: its #[AsEntityListener] listeners would be cached away forever.
-        if disabled_classes.is_empty()
-            && matches!(
-                event_name.as_str(),
-                events::LOAD_CLASS_METADATA | events::ON_CLASS_METADATA_NOT_FOUND
-            )
-        {
-            continue;
-        }
-
-        for (_, listener) in listeners {
-            if disabled_classes.is_empty()
-                || disabled_classes
-                    .iter()
-                    .any(|class| class == listener.class())
-            {
-                em.with_event_manager(|event_manager| {
-                    event_manager.remove_event_listener(&[&event_name], &listener);
-                });
-                removed.push((event_name.clone(), listener));
-            }
-        }
+/// The events whose listeners `removeGlobalListeners($om,
+/// $disabledClasses)` keeps.
+const fn kept_events(disabled_classes: &[String]) -> &'static [&'static str] {
+    // Removing mapping infrastructure listeners (e.g. DoctrineBundle's AttachEntityListenersListener)
+    // would permanently corrupt the metadata of any class loaded for the first time during the
+    // disabling window: its #[AsEntityListener] listeners would be cached away forever.
+    if disabled_classes.is_empty() {
+        &[
+            events::LOAD_CLASS_METADATA,
+            events::ON_CLASS_METADATA_NOT_FOUND,
+        ]
+    } else {
+        &[]
     }
-
-    removed
 }
 
 /// `removeEntityListeners($om, $entityClass, $disabledClasses)`: the
@@ -442,15 +417,16 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         // #[AsEntityListener] listeners. Global listeners must still be active at that point.
         let entity_listeners_backup =
             remove_entity_listeners(&*em, entity_class, disabled_classes)?;
-        let global_listeners_backup = remove_global_listeners(&*em, disabled_classes);
+        let event_manager = em.get_event_manager();
+        let global_listeners_backup = remove_listeners(
+            &*event_manager,
+            disabled_classes,
+            kept_events(disabled_classes),
+        );
 
         let entity_class = entity_class.to_owned();
         Ok(Box::new(move || {
-            em.with_event_manager(|event_manager| {
-                for (event_name, listener) in global_listeners_backup {
-                    event_manager.add_event_listener(&[&event_name], listener);
-                }
-            });
+            restore_listeners(&*event_manager, global_listeners_backup);
             if !entity_listeners_backup.is_empty()
                 && let Ok(metadata) = em.get_class_metadata(&entity_class)
             {

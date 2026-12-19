@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::{fmt, mem};
 
 use php_value::Thrown;
+use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface};
 
 use crate::poison::ignore_poison;
 
@@ -37,6 +38,48 @@ pub trait DisableDoctrineEvents: Send + Sync {
         entity_class: &str,
         disabled_classes: &[String],
     ) -> Result<Restorer, Thrown>;
+}
+
+/// The listeners removed from each event, in order.
+pub(crate) type RemovedListeners = Vec<(String, Arc<dyn EventListener>)>;
+
+/// Removes the listeners of the classes `disabled_classes` (all of them
+/// for an empty list) from every event but `kept_events`.
+pub(crate) fn remove_listeners(
+    event_manager: &dyn EventManagerInterface,
+    disabled_classes: &[String],
+    kept_events: &[&str],
+) -> RemovedListeners {
+    let mut removed = Vec::new();
+
+    for (event_name, listeners) in event_manager.get_all_listeners() {
+        if kept_events.contains(&event_name.as_str()) {
+            continue;
+        }
+
+        for (_, listener) in listeners {
+            if disabled_classes.is_empty()
+                || disabled_classes
+                    .iter()
+                    .any(|class| class == listener.class())
+            {
+                event_manager.remove_event_listener(&[&event_name], &listener);
+                removed.push((event_name.clone(), listener));
+            }
+        }
+    }
+
+    removed
+}
+
+/// Adds the listeners [`remove_listeners`] removed again.
+pub(crate) fn restore_listeners(
+    event_manager: &dyn EventManagerInterface,
+    removed: RemovedListeners,
+) {
+    for (event_name, listener) in removed {
+        event_manager.add_event_listener(&[&event_name], listener);
+    }
 }
 
 /// The scope's properties.
