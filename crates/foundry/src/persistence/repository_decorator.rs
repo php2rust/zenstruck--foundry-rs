@@ -6,9 +6,7 @@
 //! as php2rust-value has none.
 //!
 //! Not ported: the in-memory repositories, the persisted objects tracker
-//! (auto-refresh) and proxies;
-//! `count()` counts the objects `findBy()` finds (PHP asks the
-//! `EntityRepository` for a `COUNT` query: the result is the same).
+//! (auto-refresh) and proxies.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -22,6 +20,7 @@
 use std::sync::Arc;
 
 use php_value::{Object, PhpArray, Thrown, Value, php_array, random};
+use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_persistence::ObjectRepository;
 use rand::Rng;
 
@@ -190,7 +189,19 @@ impl RepositoryDecorator {
     ///
     /// What the repository throws.
     pub fn count(&self, criteria: &PhpArray) -> Result<usize, Thrown> {
-        Ok(self.find_by(criteria, None, None, None)?.len())
+        let om = Configuration::instance()?
+            .persistence()?
+            .object_manager_for(&self.class)?;
+        // The repositories of an entity manager are `EntityRepository`s.
+        if let Some(em) = entity_manager_of(om) {
+            // use query to avoid loading all entities
+            let count = em
+                .get_repository(&self.class)?
+                .count_now(&self.normalize(criteria)?)?;
+            return Ok(usize::try_from(count).unwrap_or_default());
+        }
+
+        Ok(self.inner()?.find_by(criteria, None, None, None)?.len())
     }
 
     /// `truncate()`.

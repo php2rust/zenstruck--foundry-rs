@@ -29,6 +29,7 @@ use crate::fixture::doctrine_events::{
 use crate::fixture::{assert_throws, call, create_one, new, object, objects, prop, text};
 use crate::integration::persistence::generic_factory_test_case::ok;
 use crate::kernel::foundry_test::{KernelTest, Traits};
+use crate::kernel::services::DOCTRINE_EVENTS_SUBSCRIBER;
 
 /// `WithoutDoctrineEventsTest` (`use Factories, RequiresORM, ResetDatabase;`).
 fn test() -> KernelTest {
@@ -93,6 +94,19 @@ fn it_can_disable_all_doctrine_events() {
 
     let entity = create_named(
         &new::<EntityForDoctrineEventsFactory>().without_doctrine_events(&[]),
+        "test",
+    );
+
+    assert_eq!("test", name(&entity));
+}
+
+#[test]
+fn it_can_disable_specific_doctrine_event_listener() {
+    let _test = test();
+
+    let entity = create_named(
+        &new::<EntityForDoctrineEventsFactory>()
+            .without_doctrine_events(&[DOCTRINE_EVENTS_SUBSCRIBER]),
         "test",
     );
 
