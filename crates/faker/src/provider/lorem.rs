@@ -3,7 +3,7 @@
 //! Upstream: fakerphp/faker src/Faker/Provider/Lorem.php
 
 use crate::mt_rand::MtRand;
-use crate::provider::base::random_element;
+use crate::provider::base::{number_between, random_element};
 
 /// `Lorem::$wordList`.
 pub const WORD_LIST: &[&str] = &[
@@ -261,4 +261,33 @@ pub const WORD_LIST: &[&str] = &[
 /// `Lorem::word()`.
 pub fn word(mt: &mut MtRand) -> &'static str {
     random_element(mt, WORD_LIST).unwrap_or_default()
+}
+
+/// `Lorem::sentence($nbWords, $variableNbWords)`: around `nb_words`
+/// words (+/-40% with a minimum of 1), or exactly `nb_words` when they do
+/// not vary.
+pub fn sentence(mt: &mut MtRand, nb_words: i64, variable_nb_words: bool) -> String {
+    if nb_words <= 0 {
+        return String::new();
+    }
+
+    let nb_words = if variable_nb_words {
+        randomize_nb_elements(mt, nb_words)
+    } else {
+        nb_words
+    };
+
+    let words: Vec<&str> = (0..nb_words).map(|_| word(mt)).collect();
+    let mut sentence = words.join(" ");
+    // ucwords($words[0])
+    if let Some(first) = sentence.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    sentence.push('.');
+    sentence
+}
+
+/// `Lorem::randomizeNbElements($nbElements)`.
+fn randomize_nb_elements(mt: &mut MtRand, nb_elements: i64) -> i64 {
+    nb_elements.saturating_mul(number_between(mt, 60, 140)) / 100 + 1
 }

@@ -22,6 +22,7 @@ use php_value::{Key, Object, PhpArray, Thrown, Value, random};
 use php2rust_doctrine_persistence::php_reflection::PropertyType;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
+use super::event;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
 use super::relationship::RelationshipMetadata;
@@ -276,6 +277,13 @@ impl Factory {
 
     /// `PersistentObjectFactory::create($attributes)`.
     pub(crate) fn persistent_create(&self, attributes: Attributes) -> Result<Object, Thrown> {
+        // `PersistentProxyObjectFactory::create()`: Symfony 8 has no `LazyProxyTrait`
+        if self.definition.is_proxy_factory() {
+            return Err(logic(
+                "PersistentProxyObjectFactory can no longer be used with Symfony 8. See https://github.com/zenstruck/foundry/blob/2.x/UPGRADE-2.7.md to get rid of Foundry's proxy mechanism, and upgrade to Symfony 8.",
+            ));
+        }
+
         let configuration = Configuration::instance()?;
 
         if !configuration.is_persistence_available() {
@@ -720,8 +728,9 @@ impl Factory {
 
     /// `PersistentObjectFactory::initializeInternal()`: schedules every new
     /// object for insert right after instantiation.
-    pub(crate) fn persistent_initialize_internal(self) -> Self {
-        self.object_initialize_internal()
+    pub(crate) fn persistent_initialize_internal(self) -> Result<Self, Thrown> {
+        let factory = self
+            .object_initialize_internal()?
             .after_instantiate(Arc::new(schedule_for_insert), PRIORITY_SCHEDULE_FOR_INSERT)
             // Always register the callback that executes inverse relationship callbacks.
             // This is needed even when Foundry is not booted (e.g., when factories are created in data providers
@@ -736,7 +745,24 @@ impl Factory {
                     Ok(())
                 }),
                 PRIORITY_INVERSE_RELATIONSHIP_CALLBACKS,
-            )
+            );
+
+        if !Configuration::is_booted() || !Configuration::instance()?.has_event_dispatcher() {
+            return Ok(factory);
+        }
+
+        Ok(factory.after_persist(
+            Arc::new(|object, parameters, factory_used| {
+                Configuration::dispatch(&mut event::AfterPersist {
+                    object: object.clone(),
+                    parameters: parameters.clone(),
+                    factory: factory_used.clone(),
+                })?;
+
+                Ok(Value::Bool(false)) // don't perform a flush after the hook
+            }),
+            0,
+        ))
     }
 
     /// `$this->inverseRelationshipCallbacks[] = $callback`.

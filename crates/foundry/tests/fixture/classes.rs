@@ -4,7 +4,7 @@
 //! methods in the instantiator's registry and the bodies of their
 //! methods in the ORM's.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php
+//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php tests/Fixture/Entity/WithUniqueColumn.php tests/Fixture/Entity/EdgeCases/RelationshipWithGlobalEntity/RelationshipWithGlobalEntity.php
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -25,6 +25,10 @@ pub const OBJECT2: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Object2";
 pub const SIMPLE_OBJECT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\SimpleObject";
 /// `Zenstruck\Foundry\Tests\Fixture\Model\GenericModel`.
 pub const GENERIC_MODEL: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Model\\GenericModel";
+/// `Zenstruck\Foundry\Tests\Fixture\Entity\WithUniqueColumn`.
+pub const WITH_UNIQUE_COLUMN: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\WithUniqueColumn";
+/// `...\EdgeCases\RelationshipWithGlobalEntity\RelationshipWithGlobalEntity`.
+pub const RELATIONSHIP_WITH_GLOBAL_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipWithGlobalEntity\\RelationshipWithGlobalEntity";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\GenericEntity`.
 pub const GENERIC_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\GenericEntity";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Contact`.
@@ -44,9 +48,6 @@ pub const WITH_EMBEDDABLE_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\WithEmbeddableEntity";
 /// `Zenstruck\Foundry\Tests\Fixture\Entity\Category`.
 pub const CATEGORY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Category";
-/// `Zenstruck\Foundry\Tests\Fixture\Entity\EntityForDoctrineEvents`.
-pub const ENTITY_FOR_DOCTRINE_EVENTS: &str =
-    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityForDoctrineEvents";
 /// `...\RelationshipOnInterface\Entity`.
 pub const INTERFACE_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\Entity";
@@ -73,9 +74,23 @@ pub fn register() {
     register_tag();
     register_with_embeddable();
     register_relationship_on_interface();
-    register_entity_for_doctrine_events();
     register_entity_with_uid();
+    register_with_unique_column();
+    getter(
+        RELATIONSHIP_WITH_GLOBAL_ENTITY,
+        "getGlobalEntity",
+        "globalEntity",
+    );
+    setter(
+        RELATIONSHIP_WITH_GLOBAL_ENTITY,
+        "setGlobalEntity",
+        "globalEntity",
+        false,
+    );
     super::edge_cases::register();
+    super::doctrine_events::register();
+    super::events::register();
+    super::stories::register();
 }
 
 /// `$this->$name = $value`.
@@ -344,6 +359,23 @@ fn register_with_embeddable() {
     getter(WITH_EMBEDDABLE, "getEmbeddables", "embeddables");
 }
 
+fn register_with_unique_column() {
+    constructor(
+        WITH_UNIQUE_COLUMN,
+        vec![Parameter::required("uniqueCol")],
+        |this, arguments| {
+            set(
+                this,
+                "uniqueCol",
+                arguments.first().cloned().unwrap_or_default(),
+            );
+            Ok(())
+        },
+    );
+    getter(WITH_UNIQUE_COLUMN, "getUniqueCol", "uniqueCol");
+    setter(WITH_UNIQUE_COLUMN, "setUniqueCol", "uniqueCol", true);
+}
+
 fn register_tag() {
     constructor(TAG, vec![Parameter::required("name")], |this, arguments| {
         set(this, "name", arguments.first().cloned().unwrap_or_default());
@@ -493,22 +525,16 @@ fn register_relationship_on_interface() {
     );
 }
 
-fn register_entity_for_doctrine_events() {
-    constructor(
-        ENTITY_FOR_DOCTRINE_EVENTS,
-        vec![Parameter::required("name")],
-        |this, arguments| {
-            set(this, "name", arguments.first().cloned().unwrap_or_default());
-            Ok(())
-        },
-    );
-}
-
 /// `EntityWithUid`: `$this->id = Uuid::v7();`.
 fn register_entity_with_uid() {
     constructor(ENTITY_WITH_UID, Vec::new(), |this, _| {
-        let id = Uuid::v7().map_err(|e| Thrown::new(e.class().name(), e.message(), 0))?;
-        set(this, "id", UidValue::value(Uid::Uuid(id)));
+        set(this, "id", uuid_v7()?);
         Ok(())
     });
+}
+
+/// `Uuid::v7()`.
+pub(super) fn uuid_v7() -> Result<Value, Thrown> {
+    let uuid = Uuid::v7().map_err(|e| Thrown::new(e.class().name(), e.message(), 0))?;
+    Ok(UidValue::value(Uid::Uuid(uuid)))
 }

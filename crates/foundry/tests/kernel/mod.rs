@@ -4,7 +4,9 @@
 //! classes PHP declared when `data/kernel.json` was recorded
 //! (`scripts/record.sh kernel`), with the Rust constructors of the
 //! services the tests make. [`kernel_test_case()`] is a `KernelTestCase`
-//! (`KERNEL_CLASS` is `TestKernel`, upstream's phpunit.xml.dist).
+//! (`KERNEL_CLASS` is `TestKernel`, upstream's phpunit.xml.dist). The
+//! reset-database suite has a kernel of its own
+//! ([`RESET_DATABASE_KERNEL_CLASS`]), on the same base.
 //!
 //! The environment is upstream's `.env` with MongoDB disabled: an SQLite
 //! `DATABASE_URL` (`hasORM()`) and an empty `MONGO_URL` (`hasMongo()`), no
@@ -19,7 +21,7 @@
 //! Not ported: `configureRoutes()` (the `App\Controller` attribute routes);
 //! no ported test makes a request.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/FoundryTestKernel.php tests/Fixture/TestKernel.php
+//! Upstream: zenstruck/foundry tests/Fixture/FoundryTestKernel.php tests/Fixture/TestKernel.php tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php
 
 #![expect(
     clippy::disallowed_types,
@@ -27,6 +29,7 @@
 )]
 
 pub mod foundry_test;
+pub mod own_process;
 pub mod services;
 
 use std::path::Path;
@@ -61,6 +64,9 @@ use symfony_framework_bundle::test::{
 use symfony_http_kernel::kernel::Kernel;
 use symfony_routing::loader::configurator::RoutingConfigurator;
 
+use crate::fixture::reset_database::{DOCTRINE_MIDDLEWARE, ORM_RESETTER_DECORATOR};
+use crate::fixture::stories::{GLOBAL_INVOKABLE_SERVICE, GLOBAL_STORY};
+
 /// `data/kernel.json`.
 pub static DATA: LazyLock<Json> = LazyLock::new(|| {
     let text = fs::read_to_string(concat!(
@@ -86,6 +92,10 @@ pub fn project_dir() -> String {
 
 /// `TestKernel::class`.
 pub const KERNEL_CLASS: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\TestKernel";
+
+/// `ResetDatabaseTestKernel::class`.
+pub const RESET_DATABASE_KERNEL_CLASS: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\ResetDatabase\\ResetDatabaseTestKernel";
 
 /// `ChangeCascadePersistOnLoadClassMetadataListener::class`.
 pub const CASCADE_LISTENER: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineCascadeRelationship\\ChangeCascadePersistOnLoadClassMetadataListener";
@@ -246,8 +256,11 @@ fn use_php84_lazy_objects() -> bool {
     !matches!(env_var("USE_PHP_84_LAZY_OBJECTS").as_str(), "" | "0")
 }
 
-/// `final class TestKernel extends FoundryTestKernel`.
+/// `final class TestKernel extends FoundryTestKernel`, or
+/// `final class ResetDatabaseTestKernel extends FoundryTestKernel`.
 pub struct TestKernel {
+    /// [`KERNEL_CLASS`] or [`RESET_DATABASE_KERNEL_CLASS`].
+    class: &'static str,
     classes: Arc<ClassRegistry>,
 }
 
@@ -317,6 +330,36 @@ impl TestKernel {
         lock(builder).register("logger", Some("Psr\\Log\\NullLogger"))?;
         Ok(())
     }
+
+    /// `ResetDatabaseTestKernel::configureContainer()`, after its
+    /// parent's (no migrations: `DATABASE_RESET_MODE` is `schema`).
+    fn configure_reset_database_test_kernel(
+        container: &ContainerConfigurator,
+        builder: &SharedContainer,
+    ) -> Result<()> {
+        container.extension(
+            "zenstruck_foundry",
+            php_array![
+                "persistence" => php_array!["flush_once" => true],
+                "enable_auto_refresh_with_lazy_objects" => use_php84_lazy_objects(),
+                "global_state" => PhpArray::list([
+                    Value::from(GLOBAL_STORY.name),
+                    Value::from(GLOBAL_INVOKABLE_SERVICE),
+                ]),
+                "orm" => php_array!["reset" => php_array!["mode" => "schema"]],
+            ],
+            false,
+        )?;
+
+        lock(builder).register(GLOBAL_INVOKABLE_SERVICE, Some(GLOBAL_INVOKABLE_SERVICE))?;
+
+        register(builder, DOCTRINE_MIDDLEWARE)?;
+
+        if has_orm() {
+            register(builder, ORM_RESETTER_DECORATOR)?;
+        }
+        Ok(())
+    }
 }
 
 /// `$c->register($class)->setAutowired(true)->setAutoconfigured(true)`.
@@ -369,7 +412,7 @@ const CONTROLLERS: [&str; 4] = [
 
 impl MicroKernelSubclass for TestKernel {
     fn class(&self) -> &'static str {
-        KERNEL_CLASS
+        self.class
     }
 
     fn platform(&self) -> Platform {
@@ -415,6 +458,9 @@ impl MicroKernelSubclass for TestKernel {
         builder: &SharedContainer,
     ) -> Result<()> {
         self.configure_foundry_test_kernel(container, builder)?;
+        if self.class == RESET_DATABASE_KERNEL_CLASS {
+            return Self::configure_reset_database_test_kernel(container, builder);
+        }
 
         container.extension(
             "zenstruck_foundry",
@@ -502,8 +548,13 @@ fn detach_loaders(loader: &Arc<dyn LoaderInterface>) {
     }
 }
 
-/// `new TestKernel($environment, $debug)`.
-fn kernel(environment: &str, debug: bool, globals: Arc<Mutex<Globals>>) -> Result<BootedKernel> {
+/// `new $class($environment, $debug)`, of one of the two kernel classes.
+fn kernel(
+    class: &'static str,
+    environment: &str,
+    debug: bool,
+    globals: Arc<Mutex<Globals>>,
+) -> Result<BootedKernel> {
     install();
     write_project();
     declare_orm_classes();
@@ -511,6 +562,7 @@ fn kernel(environment: &str, debug: bool, globals: Arc<Mutex<Globals>>) -> Resul
         environment,
         debug,
         Kernel::wrap(MicroKernel::new(TestKernel {
+            class,
             classes: CLASSES.clone(),
         })),
         globals,
@@ -531,10 +583,11 @@ pub fn globals() -> Arc<Mutex<Globals>> {
     Arc::new(Mutex::new(php_globals))
 }
 
-/// A test class that extends `KernelTestCase`, with `KERNEL_CLASS` set to
-/// `TestKernel`.
+/// A test class that extends `KernelTestCase`.
 pub struct Hooks {
     class: &'static str,
+    /// `getKernelClass()`.
+    kernel_class: &'static str,
     globals: Arc<Mutex<Globals>>,
     /// The environment of the class's `bootKernel()` override
     /// (`['environment' => ...] + $options`).
@@ -547,7 +600,7 @@ impl KernelTestCaseHooks for Hooks {
     }
 
     fn get_kernel_class(&self, _test: &KernelTestCase<Self>) -> Result<String> {
-        Ok(KERNEL_CLASS.to_owned())
+        Ok(self.kernel_class.to_owned())
     }
 
     fn create_kernel(
@@ -570,20 +623,26 @@ impl KernelTestCaseHooks for Hooks {
         environment: &str,
         debug: bool,
     ) -> Option<Result<BootedKernel>> {
-        (class == KERNEL_CLASS).then(|| kernel(environment, debug, Arc::clone(&self.globals)))
+        [KERNEL_CLASS, RESET_DATABASE_KERNEL_CLASS]
+            .into_iter()
+            .find(|kernel_class| *kernel_class == class)
+            .map(|class| kernel(class, environment, debug, Arc::clone(&self.globals)))
     }
 }
 
 /// The `KernelTestCase` of the test class `class`, with `globals`, whose
-/// `bootKernel()` boots the kernel in `environment` by default.
+/// `bootKernel()` boots the kernel `kernel_class` in `environment` by
+/// default.
 pub fn kernel_test_case_in(
     class: &'static str,
+    kernel_class: &'static str,
     globals: Arc<Mutex<Globals>>,
     environment: Option<&'static str>,
 ) -> KernelTestCase<Hooks> {
     KernelTestCase::with_globals(
         Hooks {
             class,
+            kernel_class,
             globals: Arc::clone(&globals),
             environment,
         },

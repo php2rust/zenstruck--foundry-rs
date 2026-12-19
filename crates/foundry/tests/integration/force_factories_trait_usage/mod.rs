@@ -1,0 +1,13 @@
+//! `tests/Integration/ForceFactoriesTraitUsage/`.
+//!
+//! Upstream: none
+
+mod class_extending_base_test_case_not_using_factories_test;
+mod kernel_test_case_with_both_traits_test;
+mod kernel_test_case_with_factories_trait_test;
+mod kernel_test_case_with_only_reset_database_trait_test_without_factories_test;
+mod kernel_test_case_without_factories_trait;
+mod kernel_test_without_factories_test;
+mod unit_test_case_with_factories_trait_test;
+mod unit_test_case_without_factories_trait_test;
+mod web_test_case_with_both_traits_in_wrong_order_test;

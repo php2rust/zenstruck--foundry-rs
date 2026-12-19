@@ -1,0 +1,32 @@
+//! Upstream: zenstruck/foundry tests/Integration/Faker/FakerSeedIsNotResetDuringRunKernelTest.php
+
+use foundry::faker_adapter::FakerAdapter;
+use php_value::PhpArray;
+
+use crate::fixture::factories::WithUniqueColumnFactory;
+use crate::fixture::{call, create_one, text};
+use crate::kernel::foundry_test::{KernelTest, Traits};
+
+/// `WithUniqueColumnFactory::createOne()->getUniqueCol()`.
+fn unique_col() -> String {
+    let object = create_one::<WithUniqueColumnFactory>(PhpArray::new());
+    text(&call(&object, "getUniqueCol", &[]))
+}
+
+#[test]
+fn faker_seed_is_not_reset_with_kernel_shutdown() {
+    let test = KernelTest::new(
+        "Zenstruck\\Foundry\\Tests\\Integration\\Faker\\FakerSeedIsNotResetDuringRunKernelTest",
+        Traits::FactoriesAndResetDatabase,
+    );
+    let e1 = unique_col();
+    assert_eq!(Some(1234), FakerAdapter::faker_seed());
+
+    test.ensure_kernel_shutdown();
+
+    let e2 = unique_col();
+
+    assert_eq!(Some(1234), FakerAdapter::faker_seed());
+    assert_ne!(e1, e2);
+    drop(test);
+}

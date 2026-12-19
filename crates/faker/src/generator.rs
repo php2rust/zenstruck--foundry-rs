@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::{Mutex, PoisonError};
 
 use crate::mt_rand::MtRand;
-use crate::provider::{address, base, lorem, person};
+use crate::provider::{address, base, lorem, person, uuid};
 
 /// An unknown formatter: `InvalidArgumentException`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl fmt::Display for UnknownFormat {
 impl Error for UnknownFormat {}
 
 /// `Faker\Generator` with the ported `en_US` providers (person,
-/// address's `city()`, lorem's `word()`).
+/// address's `city()`, lorem's `word()` and `sentence()`, `uuid()`).
 #[derive(Debug, Default)]
 pub struct Generator {
     mt: Mutex<MtRand>,
@@ -83,6 +83,8 @@ impl Generator {
             "titleFemale" => self.with_mt(person::title_female).to_owned(),
             "suffix" => self.with_mt(person::suffix).to_owned(),
             "word" => self.word(),
+            "sentence" => self.sentence(6, true),
+            "uuid" => self.uuid(),
             "city" => self.city(),
             "cityPrefix" => self.with_mt(address::city_prefix).to_owned(),
             "citySuffix" => self.with_mt(address::city_suffix).to_owned(),
@@ -124,6 +126,16 @@ impl Generator {
     /// `word()`.
     pub fn word(&self) -> String {
         self.with_mt(lorem::word).to_owned()
+    }
+
+    /// `sentence($nbWords, $variableNbWords)` (by default 6 and `true`).
+    pub fn sentence(&self, nb_words: i64, variable_nb_words: bool) -> String {
+        self.with_mt(|mt| lorem::sentence(mt, nb_words, variable_nb_words))
+    }
+
+    /// `uuid()`.
+    pub fn uuid(&self) -> String {
+        self.with_mt(uuid::uuid)
     }
 
     /// `city()`.

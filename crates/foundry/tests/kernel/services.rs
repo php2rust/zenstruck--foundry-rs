@@ -12,11 +12,13 @@ use std::any::Any;
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use doctrine_bundle::services::ServiceObject as BundleServiceObject;
+use doctrine_bundle::services::dbal::{MIDDLEWARE_INTERFACES, MiddlewareService};
 use doctrine_bundle::services::orm::ListenerObject;
 use foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
-use foundry::services::ServiceObject;
+use foundry::services::{ORM_RESETTER, ResetterService, ServiceObject, container_error};
 use foundry::story::{STORY, Story};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
@@ -25,16 +27,24 @@ use php2rust_doctrine_orm::event::{
     LifecycleEventArgs, LoadClassMetadataEventArgs, PreUpdateEventArgs,
 };
 use php2rust_doctrine_orm::id::register_custom_generator;
+use php2rust_doctrine_orm::object::EntityObject;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
 use symfony_doctrine_bridge::id_generator::{UlidGenerator, ulid_generator};
+use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
+use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
-use crate::fixture::stories::{SERVICE_STORY, ServiceStory};
+use crate::fixture::reset_database::{
+    DOCTRINE_MIDDLEWARE, DoctrineMiddleware, ORM_RESETTER_DECORATOR, OrmResetterDecorator,
+};
+use crate::fixture::stories::{
+    FIXTURE_STORIES, GLOBAL_INVOKABLE_SERVICE, GlobalInvokableService, SERVICE_STORY, ServiceStory,
+};
 use crate::fixture::{doctrine_events, entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
@@ -94,9 +104,36 @@ impl ChangeCascadePersistOnLoadClassMetadataListener {
     }
 }
 
+/// The argument of `withMetadata()`, passed to the listener through
+/// [`EventListener::call`] (as [`AddEntityListener`]).
+struct WithMetadata(Vec<DoctrineCascadeRelationshipMetadata>);
+
+impl EventArgs for WithMetadata {}
+
+/// `$changeCascadePersistListener->withMetadata($metadata)`.
+pub fn with_metadata(
+    listener: &Value,
+    metadata: Vec<DoctrineCascadeRelationshipMetadata>,
+) -> Result<(), ListenerError> {
+    ListenerObject::of(listener)
+        .ok_or_else(|| undefined_method(CASCADE_LISTENER, "withMetadata"))?
+        .call("withMetadata", &WithMetadata(metadata))
+}
+
 impl EventListener for ChangeCascadePersistOnLoadClassMetadataListener {
     fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
         match event_name {
+            "withMetadata" => {
+                if let Some(WithMetadata(metadata)) =
+                    (event_args as &dyn Any).downcast_ref::<WithMetadata>()
+                {
+                    self.metadata
+                        .lock()
+                        .unwrap_or_else(ignore_poison)
+                        .clone_from(metadata);
+                }
+                Ok(())
+            }
             "loadClassMetadata" => {
                 if let Some(event_args) =
                     (event_args as &dyn Any).downcast_ref::<LoadClassMetadataEventArgs>()
@@ -115,7 +152,7 @@ impl EventListener for ChangeCascadePersistOnLoadClassMetadataListener {
 }
 
 /// `...\\Fixture\\DoctrineEvents\\DoctrineEventsSubscriber`.
-const DOCTRINE_EVENTS_SUBSCRIBER: &str =
+pub const DOCTRINE_EVENTS_SUBSCRIBER: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\DoctrineEventsSubscriber";
 
 /// The entities `DoctrineEventsSubscriber::prePersist()` renames.
@@ -308,6 +345,29 @@ fn factory_service(
     ServiceObject::value(class, parents, definition)
 }
 
+/// The constructors of `ResetDatabaseTestKernel`'s services.
+fn register_reset_database_classes(registry: &mut ClassRegistry) {
+    add(registry, GLOBAL_INVOKABLE_SERVICE, |_| {
+        Ok(Value::new_object(GlobalInvokableService))
+    });
+    add(registry, DOCTRINE_MIDDLEWARE, |_| {
+        Ok(BundleServiceObject::value(
+            DOCTRINE_MIDDLEWARE,
+            MIDDLEWARE_INTERFACES,
+            Arc::new(MiddlewareService::Other(Arc::new(DoctrineMiddleware))),
+        ))
+    });
+    add(registry, ORM_RESETTER_DECORATOR, |arguments| {
+        let decorated = ServiceObject::<ResetterService>::of(&argument(arguments, 0, "decorated"))
+            .ok_or_else(|| container_error(&Thrown::new("TypeError", "$decorated", 0)))?;
+        Ok(ServiceObject::value(
+            ORM_RESETTER_DECORATOR,
+            &[ORM_RESETTER],
+            Arc::new(OrmResetterDecorator::service((*decorated).clone())),
+        ))
+    });
+}
+
 /// Adds the constructors of the fixture services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     let array_factory = ArrayFactory::default();
@@ -356,6 +416,20 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             listener,
         ))
     });
+    for class in FIXTURE_STORIES {
+        add(registry, class.name, move |_| {
+            let story: Arc<dyn Story> = (class.new)().map_err(|e| container_error(&e))?.into();
+            Ok(ServiceObject::value(class.name, &[STORY], story))
+        });
+    }
+    add(registry, FOUNDRY_EVENT_LISTENER, |_| {
+        Ok(CallableObject::new(Arc::new(FoundryEventListener)).into_value())
+    });
+    for class in doctrine_events::ENTITY_LISTENERS {
+        add(registry, class, move |_| {
+            Ok(EntityObject::object(class).map_or(Value::Null, Value::Object))
+        });
+    }
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {
         let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(
             AttachEntityListenersListener::new(),
@@ -377,6 +451,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
         "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryContactRepository",
         "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact",
     );
+    register_reset_database_classes(registry);
     add(registry, CASCADE_LISTENER, |_| {
         let listener: Arc<dyn EventListener> =
             Arc::new(ChangeCascadePersistOnLoadClassMetadataListener::default());

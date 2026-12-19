@@ -21,6 +21,10 @@ use std::sync::Arc;
 
 use faker::Generator;
 use php_value::{Thrown, Value};
+use symfony_event_dispatcher::dependency_injection::dispatcher_of;
+use symfony_event_dispatcher::{
+    ContractsEventDispatcherInterface as EventDispatcherInterface, EventObject,
+};
 
 use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not_available};
 use crate::factory_registry::FactoryRegistry;
@@ -145,6 +149,34 @@ impl Configuration {
     #[must_use]
     pub const fn has_event_dispatcher(&self) -> bool {
         self.event_dispatcher.is_some()
+    }
+
+    /// `eventDispatcher()`.
+    ///
+    /// # Errors
+    ///
+    /// A `RuntimeException` when no event dispatcher is configured.
+    pub fn event_dispatcher(&self) -> Result<Arc<dyn EventDispatcherInterface>, Thrown> {
+        self.event_dispatcher
+            .as_ref()
+            .and_then(dispatcher_of)
+            .ok_or_else(|| Thrown::new("RuntimeException", "No event dispatcher configured.", 0))
+    }
+
+    /// `Configuration::instance()->eventDispatcher()->dispatch($event)`.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::instance()`], [`Self::event_dispatcher()`] or a
+    /// listener throws.
+    pub(crate) fn dispatch(event: &mut dyn EventObject) -> Result<(), Thrown> {
+        Self::instance()?
+            .event_dispatcher()?
+            .dispatch(event, None)
+            .map_err(|e| match e.downcast::<Thrown>() {
+                Ok(thrown) => *thrown,
+                Err(e) => Thrown::new("Error", e.to_string(), 0),
+            })
     }
 
     /// `inADataProvider()`: data providers are not ported.

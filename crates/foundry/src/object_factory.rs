@@ -2,13 +2,19 @@
 //! ([`FactoryKind::Object`], and what `PersistentObjectFactory`
 //! inherits): instantiation with hooks, the instantiator, reused objects.
 //!
-//! Not ported: Foundry's events (`BeforeInstantiate`, `AfterInstantiate`):
-//! `initializeInternal()` registers no hook for them. Proxies are not
-//! ported: `ProxyGenerator::unwrap()` leaves an object as it is.
+//! Not ported: proxies (`ProxyGenerator::unwrap()` leaves an object as it
+//! is).
 //!
 //! [`FactoryKind::Object`]: crate::factory::FactoryKind::Object
 //!
 //! Upstream: zenstruck/foundry src/ObjectFactory.php
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "hooks are shared by a factory's clones (Arc), as PHP clones share them"
+)]
+
+use std::sync::Arc;
 
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
@@ -17,6 +23,7 @@ use crate::configuration::Configuration;
 use crate::factory::{
     AfterInstantiate, Attributes, BeforeInstantiate, Factory, OBJECT_FACTORY, debug_type, ordered,
 };
+use crate::object::event;
 use crate::object::hydrator::Hydrator;
 use crate::object::instantiator::InstantiatorCallable;
 
@@ -228,10 +235,37 @@ impl Factory {
         attributes
     }
 
-    /// `ObjectFactory::initializeInternal()`: Foundry's events are not
-    /// dispatched (not ported), so it registers no hook.
-    pub(crate) const fn object_initialize_internal(self) -> Self {
-        self
+    /// `ObjectFactory::initializeInternal()`: dispatches Foundry's events,
+    /// when there is an event dispatcher.
+    pub(crate) fn object_initialize_internal(self) -> Result<Self, Thrown> {
+        if !Configuration::is_booted() || !Configuration::instance()?.has_event_dispatcher() {
+            return Ok(self);
+        }
+
+        Ok(self
+            .before_instantiate(
+                Arc::new(|parameters, object_class, used_factory| {
+                    let mut hook = event::BeforeInstantiate {
+                        parameters,
+                        object_class: object_class.to_owned(),
+                        factory: used_factory.clone(),
+                    };
+                    Configuration::dispatch(&mut hook)?;
+
+                    Ok(hook.parameters)
+                }),
+                0,
+            )
+            .after_instantiate(
+                Arc::new(|object, parameters, used_factory| {
+                    Configuration::dispatch(&mut event::AfterInstantiate {
+                        object: object.clone(),
+                        parameters: parameters.clone(),
+                        factory: used_factory.clone(),
+                    })
+                }),
+                0,
+            ))
     }
 
     /// `reusedObjects()`.
