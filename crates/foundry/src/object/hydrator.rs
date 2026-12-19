@@ -428,8 +428,7 @@ fn adder_and_remover(class: &str, property: &str) -> Option<(String, String)> {
         let singular = String::from_utf8_lossy(singular);
         let adder = format!("add{singular}");
         let remover = format!("remove{singular}");
-        (has_method(class, &adder) && has_method(class, &remover))
-            .then_some((adder, remover))
+        (has_method(class, &adder) && has_method(class, &remover)).then_some((adder, remover))
     })
 }
 

@@ -136,6 +136,10 @@ impl TestMethod {
 }
 
 /// The closure the subscribers boot Foundry with for a kernel test case.
+#[expect(
+    clippy::arc_with_non_send_sync,
+    reason = "the configuration is per thread, as the test case is"
+)]
 fn container_configuration(kernel_test_case: Rc<dyn KernelTestCaseHelper>) -> Instance {
     Instance::Closure(Arc::new(move || {
         let Some(configuration) = kernel_test_case.configuration()? else {

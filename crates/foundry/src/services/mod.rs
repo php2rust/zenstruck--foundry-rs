@@ -320,24 +320,21 @@ fn register_configuration(registry: &mut ClassRegistry) {
             ),
         };
         let flush_once = argument(arguments, 5, "flushOnce").is_truthy();
-        let in_memory_repository_registry = match argument(
-            arguments,
-            6,
-            "inMemoryRepositoryRegistry",
-        ) {
-            Value::Null => None,
-            value => Some(
-                ServiceObject::<InMemoryRepositoryRegistry>::of(&value).ok_or_else(|| {
-                    type_error(
-                        class,
-                        6,
-                        "inMemoryRepositoryRegistry",
-                        "?Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry",
-                        &value,
-                    )
-                })?,
-            ),
-        };
+        let in_memory_repository_registry =
+            match argument(arguments, 6, "inMemoryRepositoryRegistry") {
+                Value::Null => None,
+                value => Some(
+                    ServiceObject::<InMemoryRepositoryRegistry>::of(&value).ok_or_else(|| {
+                        type_error(
+                            class,
+                            6,
+                            "inMemoryRepositoryRegistry",
+                            "?Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry",
+                            &value,
+                        )
+                    })?,
+                ),
+            };
         let has_tracker = match argument(arguments, 7, "persistedObjectsTracker") {
             Value::Null => false,
             Value::Object(tracker) if tracker.class() == PersistedObjectsTracker::CLASS => true,

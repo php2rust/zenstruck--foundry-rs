@@ -1,5 +1,6 @@
-//! Port of the functions of `Zenstruck\Foundry\Persistence`:
-//! `persistent_factory()`, `persist()`, `refresh()`, `delete()`, `save()`,
+//! Port of the functions of `Zenstruck\Foundry\Persistence`.
+//!
+//! They are `persistent_factory()`, `persist()`, `refresh()`, `delete()`, `save()`,
 //! `refresh_all()`, `flush_after()`, `repository()`,
 //! `disable_persisting()`, `enable_persisting()`, `assert_persisted()` and
 //! `assert_not_persisted()`.
@@ -112,8 +113,8 @@ pub fn flush_after<T>(callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T,
 /// repository does.
 #[must_use]
 pub fn repository(class: &str) -> RepositoryDecorator {
-    let in_memory = Configuration::instance()
-        .is_ok_and(|configuration| configuration.is_in_memory_enabled());
+    let in_memory =
+        Configuration::instance().is_ok_and(|configuration| configuration.is_in_memory_enabled());
     RepositoryDecorator::new(class).with_in_memory(in_memory)
 }
 
@@ -147,12 +148,12 @@ pub fn enable_persisting() -> Result<(), Thrown> {
 /// # Errors
 ///
 /// `AssertionFailed`, `PersistenceDisabled`, or what Doctrine throws.
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "zenstruck/assert's placeholder, not a format argument"
-)]
 pub fn assert_persisted(object: &Object, message: Option<&str>) -> Result<Object, Thrown> {
-    assert_is_persisted(object, true, message.unwrap_or("{entity} is not persisted."))
+    assert_is_persisted(
+        object,
+        true,
+        message.unwrap_or("{entity} is not persisted."),
+    )
 }
 
 /// `assert_not_persisted($object, $message)`: `message` defaults to
@@ -161,20 +162,12 @@ pub fn assert_persisted(object: &Object, message: Option<&str>) -> Result<Object
 /// # Errors
 ///
 /// `AssertionFailed`, `PersistenceDisabled`, or what Doctrine throws.
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "zenstruck/assert's placeholder, not a format argument"
-)]
 pub fn assert_not_persisted(object: &Object, message: Option<&str>) -> Result<Object, Thrown> {
     assert_is_persisted(object, false, message.unwrap_or("{entity} is persisted."))
 }
 
 /// `Assert::that($persistence->isPersisted($object))`, true or false as
 /// `expected`.
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "zenstruck/assert's placeholder, not a format argument"
-)]
 fn assert_is_persisted(object: &Object, expected: bool, message: &str) -> Result<Object, Thrown> {
     let configuration = Configuration::instance()?;
     configuration.assert_persistence_enabled()?;

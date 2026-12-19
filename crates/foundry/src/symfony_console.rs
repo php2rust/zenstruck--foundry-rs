@@ -2,6 +2,7 @@
 //!
 //! Upstream: zenstruck/foundry src/symfony_console.php
 
+#![expect(clippy::doc_markdown, reason = "the name of the PHP file")]
 #![expect(
     clippy::disallowed_types,
     reason = "the kernel is a shared object (Arc), as PHP shares objects"

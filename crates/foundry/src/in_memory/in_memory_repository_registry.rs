@@ -61,14 +61,14 @@ impl InMemoryRepositoryRegistry {
             .filter(|locator| locator.has(class));
 
         let Some(locator) = locator else {
-            let mut repositories = self
-                .generic_in_memory_repositories
-                .lock()
-                .unwrap_or_else(ignore_poison);
-            let repository = repositories
-                .entry(class.to_owned())
-                .or_insert_with(|| Arc::new(GenericInMemoryRepository::new(class)));
-            return Ok(Arc::clone(repository) as Arc<dyn InMemoryRepository>);
+            let repository = Arc::clone(
+                self.generic_in_memory_repositories
+                    .lock()
+                    .unwrap_or_else(ignore_poison)
+                    .entry(class.to_owned())
+                    .or_insert_with(|| Arc::new(GenericInMemoryRepository::new(class))),
+            );
+            return Ok(repository);
         };
 
         let repository = locator.get(class).map_err(|e| thrown(&e))?;

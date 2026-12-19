@@ -19,13 +19,12 @@ use php_value::{Key, Object, PhpArray, Thrown, Value, random};
 use php2rust_doctrine_persistence::php_reflection::PropertyType;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
-use super::event;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
-use super::proxy_generator;
 use super::relationship::RelationshipMetadata;
 use super::repository_assertions::RepositoryAssertions;
 use super::repository_decorator::RepositoryDecorator;
+use super::{event, proxy_generator};
 use crate::configuration::Configuration;
 use crate::exception::logic;
 use crate::factory::{
@@ -383,10 +382,8 @@ impl Factory {
     ///
     /// What booting Foundry throws.
     pub fn is_autorefresh_enabled(&self) -> Result<bool, Thrown> {
-        self.autorefresh_enabled.map_or_else(
-            Configuration::auto_refresh_with_lazy_objects_is_enabled,
-            Ok,
-        )
+        self.autorefresh_enabled
+            .map_or_else(Configuration::auto_refresh_with_lazy_objects_is_enabled, Ok)
     }
 
     /// `withPersistMode($persistMode)`.

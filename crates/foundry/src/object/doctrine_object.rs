@@ -17,7 +17,7 @@ use crate::exception::not_ported;
 
 /// `method_exists($class, $method)`, for a method whose body one of the
 /// ports has.
-pub(crate) fn has_method(class: &str, method: &str) -> bool {
+pub fn has_method(class: &str, method: &str) -> bool {
     entity::find_method(class, method).is_some() || document::find_method(class, method).is_some()
 }
 
@@ -26,7 +26,7 @@ pub(crate) fn has_method(class: &str, method: &str) -> bool {
 /// # Errors
 ///
 /// What the method throws, or PHP's `Error` for an undefined method.
-pub(crate) fn call(object: &Object, method: &str, arguments: &[Value]) -> Result<Value, Thrown> {
+pub fn call(object: &Object, method: &str, arguments: &[Value]) -> Result<Value, Thrown> {
     if entity::find_method(object.class(), method).is_none()
         && let Some(body) = document::find_method(object.class(), method)
     {
@@ -40,7 +40,7 @@ pub(crate) fn call(object: &Object, method: &str, arguments: &[Value]) -> Result
 /// # Errors
 ///
 /// What the constructor throws.
-pub(crate) fn construct(class: &ReflectionClass, arguments: &[Value]) -> Result<Object, Thrown> {
+pub fn construct(class: &ReflectionClass, arguments: &[Value]) -> Result<Object, Thrown> {
     if let Ok(object) = class.new_instance_without_constructor()
         && DocumentObject::of(&*object).is_some()
     {
@@ -59,11 +59,7 @@ pub(crate) fn construct(class: &ReflectionClass, arguments: &[Value]) -> Result<
 ///
 /// PHP's `Error` for a `readonly` property, or what the initializer of a
 /// lazy ghost throws.
-pub(crate) fn assign(
-    object: &Object,
-    property: &str,
-    value: &Value,
-) -> Option<Result<bool, Thrown>> {
+pub fn assign(object: &Object, property: &str, value: &Value) -> Option<Result<bool, Thrown>> {
     if let Some(entity) = object.downcast_ref::<EntityObject>() {
         return Some(entity.assign(property, value.clone()));
     }
@@ -71,7 +67,7 @@ pub(crate) fn assign(
 }
 
 /// `ReflectionClass::isUninitializedLazyObject($object)`.
-pub(crate) fn is_uninitialized_lazy_object(object: &Object) -> bool {
+pub fn is_uninitialized_lazy_object(object: &Object) -> bool {
     object
         .downcast_ref::<EntityObject>()
         .is_some_and(EntityObject::is_uninitialized_lazy_object)
@@ -84,7 +80,7 @@ pub(crate) fn is_uninitialized_lazy_object(object: &Object) -> bool {
 /// # Errors
 ///
 /// What the initializer throws.
-pub(crate) fn initialize_lazy_object(object: &Object) -> Result<(), Thrown> {
+pub fn initialize_lazy_object(object: &Object) -> Result<(), Thrown> {
     if let Some(entity) = object.downcast_ref::<EntityObject>() {
         return entity.initialize();
     }
@@ -96,7 +92,7 @@ pub(crate) fn initialize_lazy_object(object: &Object) -> Result<(), Thrown> {
 /// # Errors
 ///
 /// A `ReflectionException` for a class that is not declared.
-pub(crate) fn new_lazy_ghost(
+pub fn new_lazy_ghost(
     class: &str,
     initializer: impl Fn(&Object) -> Result<(), Thrown> + Send + Sync + 'static,
 ) -> Result<Object, Thrown> {
@@ -128,7 +124,7 @@ pub(crate) fn new_lazy_ghost(
 ///
 /// A `LogicException` for an entity: the ORM port's objects cannot become
 /// lazy again. PHP's error for an object that is lazy already.
-pub(crate) fn reset_as_lazy_ghost(
+pub fn reset_as_lazy_ghost(
     object: &Object,
     initializer: impl Fn(&Object) -> Result<(), Thrown> + Send + Sync + 'static,
 ) -> Result<(), Thrown> {

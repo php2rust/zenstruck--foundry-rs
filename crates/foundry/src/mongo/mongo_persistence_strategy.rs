@@ -149,7 +149,9 @@ impl PersistenceStrategy for MongoPersistenceStrategy {
         let event_manager = self.document_manager_for(entity_class)?.get_event_manager();
         let removed = remove_listeners(&*event_manager, disabled_classes, &[]);
 
-        Ok(Box::new(move || restore_listeners(&*event_manager, removed)))
+        Ok(Box::new(move || {
+            restore_listeners(&*event_manager, removed);
+        }))
     }
 
     fn transactional(

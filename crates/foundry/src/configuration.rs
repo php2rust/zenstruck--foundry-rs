@@ -36,6 +36,7 @@ use crate::phpunit::foundry_extension::FoundryExtension;
 use crate::story::StoryRegistry;
 
 /// `$persistedObjectsTracker` and `$enableAutoRefreshWithLazyObjects`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's two arguments")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AutoRefresh {
     /// Whether the container has the persisted objects tracker.

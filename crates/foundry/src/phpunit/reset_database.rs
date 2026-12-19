@@ -1,5 +1,6 @@
-//! Port of the subscribers of the `ResetDatabase` namespace: the database
-//! is reset before the first test of the process and before each test of
+//! Port of the subscribers of the `ResetDatabase` namespace.
+//!
+//! The database is reset before the first test of the process and before each test of
 //! a class with the attribute `#[ResetDatabase]` (of each kernel test
 //! case with `enabled-auto-reset`).
 //!

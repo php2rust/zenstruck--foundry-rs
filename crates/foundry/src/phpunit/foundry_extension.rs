@@ -1,4 +1,5 @@
-//! Port of `FoundryExtension` and its subscribers to the events of a test:
+//! Port of `FoundryExtension` and its subscribers to the events of a test.
+//!
 //! Foundry is booted, the database reset, the in-memory repositories
 //! enabled and the stories of `#[WithStory]` loaded before the test, and
 //! Foundry is shut down after it.
@@ -62,6 +63,10 @@ pub struct FoundryExtension {
     auto_reset_enabled: bool,
 }
 
+#[expect(
+    clippy::unused_self,
+    reason = "the events go to an extension that is enabled"
+)]
 impl FoundryExtension {
     /// `bootstrap()`, with the parameter `enabled-auto-reset`.
     #[must_use = "dropping the extension disables it"]
