@@ -97,7 +97,7 @@ impl StoryObject {
     ///
     /// What creating the factory `$value` is throws.
     pub fn add_state(&self, name: &str, value: Value, pool: Option<&str>) -> Result<&Self, Thrown> {
-        let value = normalize_factory(&value)?;
+        let value = normalize_factory(value)?;
 
         self.state.borrow_mut().insert(name, value.clone());
 
@@ -148,7 +148,7 @@ impl StoryObject {
         };
 
         for item in items {
-            let item = normalize_factory(&item)?;
+            let item = normalize_factory(item)?;
             let mut pools = self.pools.borrow_mut();
             if let Some((_, values)) = pools.iter_mut().find(|(name, _)| name == pool) {
                 values.push(item);
@@ -173,11 +173,11 @@ impl StoryObject {
 }
 
 /// `normalizeFactory($value)`.
-fn normalize_factory(value: &Value) -> Result<Value, Thrown> {
-    Factory::of(value).map_or_else(
-        || Ok(value.clone()),
-        |factory| factory.create(Attributes::default()),
-    )
+fn normalize_factory(value: Value) -> Result<Value, Thrown> {
+    match Factory::of(&value) {
+        Some(factory) => factory.create(Attributes::default()),
+        None => Ok(value),
+    }
 }
 
 /// `normalizeState($value)`: stories (especially global ones) can outlive
