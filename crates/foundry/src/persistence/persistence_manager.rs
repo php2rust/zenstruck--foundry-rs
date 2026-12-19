@@ -4,7 +4,7 @@
 //! The strategies are a tagged iterator in the container: they are read
 //! at each use, as PHP iterates them ([`Strategies`]).
 //!
-//! Not ported: proxies and the metadata helpers.
+//! Not ported: proxies.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
 
@@ -18,6 +18,7 @@ use std::{fmt, mem};
 
 use php_value::value::same_object;
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::{ObjectManager, ObjectRepository};
 
 use super::doctrine_events_scope::{DisableDoctrineEvents, Restorer};
@@ -249,6 +250,58 @@ impl PersistenceManager {
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn repository_for(&self, class: &str) -> Result<Arc<dyn ObjectRepository>, Thrown> {
         self.object_manager_for(class)?.get_repository(class)
+    }
+
+    /// `(new \ReflectionClass($this->repositoryFor($class)))->getName()`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn repository_class_for(&self, class: &str) -> Result<String, Thrown> {
+        let strategy = self.strategy_for(class)?;
+        strategy.object_manager_for(class)?.get_repository(class)?;
+        strategy.repository_class(class)
+    }
+
+    /// `metadataFor($class)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what the mapping throws.
+    pub fn metadata_for(&self, class: &str) -> Result<Arc<dyn ClassMetadata>, Thrown> {
+        self.strategy_for(class)?.class_metadata(class)
+    }
+
+    /// `allMetadata()`: the metadata of every object manager.
+    ///
+    /// # Errors
+    ///
+    /// What the registries or the mapping throw.
+    pub fn all_metadata(&self) -> Result<Vec<Arc<dyn ClassMetadata>>, Thrown> {
+        let mut all_metadata = Vec::new();
+        for strategy in (self.strategies)()? {
+            for object_manager in strategy.object_managers()? {
+                all_metadata.extend(object_manager.get_metadata_factory().get_all_metadata()?);
+            }
+        }
+        Ok(all_metadata)
+    }
+
+    /// `managedNamespaces()`.
+    ///
+    /// # Errors
+    ///
+    /// What the registries throw.
+    pub fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        let mut namespaces = Vec::new();
+        for strategy in (self.strategies)()? {
+            for namespace in strategy.managed_namespaces()? {
+                if !namespaces.contains(&namespace) {
+                    namespaces.push(namespace);
+                }
+            }
+        }
+        Ok(namespaces)
     }
 
     /// The object manager of `$class`, from its strategy.

@@ -79,6 +79,20 @@ impl PersistenceStrategy for MongoPersistenceStrategy {
         })
     }
 
+    fn repository_class(&self, class: &str) -> Result<String, Thrown> {
+        let dm = self.document_manager_for(class)?;
+        let custom = dm
+            .get_class_metadata(class)?
+            .read()
+            .custom_repository_class_name
+            .clone();
+        Ok(custom.unwrap_or_else(|| {
+            dm.get_configuration()
+                .get_default_document_repository_class_name()
+                .to_owned()
+        }))
+    }
+
     fn contains(&self, object: &Object) -> Result<bool, Thrown> {
         let dm = self.document_manager_for(object.class())?;
 

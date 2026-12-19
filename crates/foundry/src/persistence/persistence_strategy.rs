@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 use php_value::{Object, PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
 use super::doctrine_events_scope::Restorer;
@@ -59,6 +60,36 @@ pub trait PersistenceStrategy: Send + Sync {
             .into_iter()
             .map(|(_, manager)| manager)
             .collect())
+    }
+
+    /// `classMetadata($class)`.
+    ///
+    /// # Errors
+    ///
+    /// A `LogicException` when no manager manages the class, or what the
+    /// mapping throws.
+    fn class_metadata(&self, class: &str) -> Result<Arc<dyn ClassMetadata>, Thrown> {
+        self.object_manager_for(class)?.get_class_metadata(class)
+    }
+
+    /// The class of the repository `getRepository($class)` gives. Rust
+    /// only: an [`ObjectRepository`](php2rust_doctrine_persistence::ObjectRepository)
+    /// does not name its class, which PHP reads with `\ReflectionClass`.
+    ///
+    /// # Errors
+    ///
+    /// What the mapping throws.
+    fn repository_class(&self, _class: &str) -> Result<String, Thrown> {
+        Err(not_ported("getRepository()"))
+    }
+
+    /// `managedNamespaces()`.
+    ///
+    /// # Errors
+    ///
+    /// What the registry throws.
+    fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        Ok(Vec::new())
     }
 
     /// `bidirectionalRelationshipMetadata($parent, $child, $field)`.

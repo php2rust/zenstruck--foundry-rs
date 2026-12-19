@@ -282,6 +282,29 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         })
     }
 
+    fn repository_class(&self, class: &str) -> Result<String, Thrown> {
+        let em = self.entity_manager_for(class)?;
+        let custom = em
+            .get_class_metadata(class)?
+            .read()
+            .custom_repository_class_name
+            .clone();
+        Ok(custom
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| em.get_configuration().get_default_repository_class_name()))
+    }
+
+    fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        // array_merge(): by alias, the last manager's namespace wins
+        let mut namespaces: OrderedMap<String> = OrderedMap::new();
+        for em in self.object_managers()?.into_iter().filter_map(entity_manager_of) {
+            for (alias, namespace) in em.get_configuration().get_entity_namespaces() {
+                namespaces.insert(alias, namespace);
+            }
+        }
+        Ok(namespaces.values().cloned().collect())
+    }
+
     fn bidirectional_relationship_metadata(
         &self,
         parent: &str,
