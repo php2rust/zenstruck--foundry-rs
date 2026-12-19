@@ -1,7 +1,7 @@
 //! The factories of the fixtures: each PHP factory class is a
 //! [`FactoryDefinition`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/DoctrineEvents/EntityForDoctrineEventsFactory.php tests/Fixture/Factories/Entity/Address/WithHooksInInitializeFactory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Address/WithHooksInInitializeFactory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -15,7 +15,7 @@ use foundry::object::instantiator::Parameter;
 use php_value::{Thrown, Value, php_array};
 
 use super::classes::{
-    ADDRESS, CATEGORY, CONTACT, ENTITY_FOR_DOCTRINE_EVENTS, GENERIC_ENTITY, OBJECT1, OBJECT2,
+    ADDRESS, CATEGORY, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2,
     SIMPLE_OBJECT,
 };
 use super::{call, new, s, text};
@@ -260,30 +260,6 @@ impl FactoryDefinition for ContactFactory {
             "address" => new::<AddressFactory>().value(),
             "category" => new::<CategoryFactory>().value(),
         ]))
-    }
-}
-
-/// `...\DoctrineEvents\EntityForDoctrineEventsFactory`.
-#[derive(Debug, Default)]
-pub struct EntityForDoctrineEventsFactory;
-
-impl FactoryDefinition for EntityForDoctrineEventsFactory {
-    fn factory_class(&self) -> &'static str {
-        "Zenstruck\\Foundry\\Tests\\Fixture\\DoctrineEvents\\EntityForDoctrineEventsFactory"
-    }
-
-    fn kind(&self) -> FactoryKind {
-        FactoryKind::PersistentObject
-    }
-
-    fn class(&self) -> &'static str {
-        ENTITY_FOR_DOCTRINE_EVENTS
-    }
-
-    fn defaults(&self) -> Result<Attributes, Thrown> {
-        Ok(Attributes::Array(
-            php_array!["name" => Factory::faker()?.word()],
-        ))
     }
 }
 

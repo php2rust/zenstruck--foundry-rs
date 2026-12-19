@@ -2,7 +2,7 @@
 
 use php_value::php_array;
 
-use crate::fixture::factories::EntityForDoctrineEventsFactory;
+use crate::fixture::doctrine_events::EntityForDoctrineEventsFactory;
 use crate::fixture::{attributes, factories, new, prop, s};
 
 /// `Zenstruck\Foundry\Tests\Fixture\DoctrineEvents\DoctrineEventsSubscriber`.

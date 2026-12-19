@@ -38,7 +38,7 @@ pub struct Configuration {
     /// `$instantiator`.
     pub instantiator: InstantiatorCallable,
     /// `$stories`.
-    pub stories: StoryRegistry,
+    pub stories: Arc<StoryRegistry>,
     persistence: Option<Arc<PersistenceManager>>,
     /// `$flushOnce`.
     pub flush_once: bool,
@@ -78,7 +78,7 @@ impl Configuration {
         factories: Arc<FactoryRegistry>,
         faker_adapter: Arc<FakerAdapter>,
         instantiator: InstantiatorCallable,
-        stories: StoryRegistry,
+        stories: Arc<StoryRegistry>,
         persistence: Option<Arc<PersistenceManager>>,
         flush_once: bool,
         event_dispatcher: Option<Value>,

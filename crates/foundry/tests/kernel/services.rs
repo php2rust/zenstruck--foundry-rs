@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -13,7 +13,10 @@ use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use doctrine_bundle::services::orm::ListenerObject;
-use foundry::factory::{ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY};
+use foundry::factory::{
+    ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
+};
+use foundry::story::{STORY, Story};
 use foundry::services::ServiceObject;
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
@@ -30,7 +33,9 @@ use symfony_http_kernel::services::argument;
 use symfony_uid::value::{Uid, UidValue};
 
 use super::CASCADE_LISTENER;
+use crate::fixture::doctrine_events;
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
+use crate::fixture::stories::{SERVICE_STORY, ServiceStory};
 use crate::fixture::{entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
@@ -316,6 +321,22 @@ pub fn register_classes(registry: &mut ClassRegistry) {
                 router: router(arguments),
             }),
         ))
+    });
+    for factory in doctrine_events::services() {
+        let class = factory.factory_class().to_owned();
+        add(registry, &class.clone(), move |_arguments| {
+            Ok(factory_service(
+                &class,
+                &[FACTORY, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY],
+                Arc::clone(&factory),
+            ))
+        });
+    }
+    add(registry, SERVICE_STORY, |arguments| {
+        let story: Arc<dyn Story> = Arc::new(ServiceStory {
+            router: argument(arguments, 0, "router"),
+        });
+        Ok(ServiceObject::value(SERVICE_STORY, &[STORY], story))
     });
     let object1_factory = Object1Factory::default();
     let class = object1_factory.factory_class().to_owned();

@@ -84,7 +84,7 @@ impl UnitTestConfig {
                 manage_faker_seed,
             )),
             instantiator.unwrap_or_else(|| Instantiator::with_constructor().into()),
-            StoryRegistry::new(false),
+            Arc::new(StoryRegistry::without_services(false)),
             None,
             false,
             None,

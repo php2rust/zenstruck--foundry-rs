@@ -40,11 +40,10 @@ use crate::persistence::reset_database::reset_database_manager::ResetDatabaseMan
 use crate::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
-use crate::story::StoryRegistry;
+use crate::story::{STORY, Story, StoryRegistry, StoryServices};
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
-const STORY_REGISTRY: &str = "Zenstruck\\Foundry\\StoryRegistry";
 const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
 const IN_MEMORY_REPOSITORY_REGISTRY: &str =
     "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
@@ -261,11 +260,13 @@ fn register_configuration(registry: &mut ClassRegistry) {
             Value::Null => None,
             value => Some(value),
         };
+        let stories =
+            required::<StoryRegistry>(arguments, class, 3, "stories", StoryRegistry::CLASS)?;
         let configuration = Configuration::new(
             factories,
             faker_adapter,
             (*instantiator).clone().into(),
-            StoryRegistry::new(true),
+            stories,
             persistence,
             flush_once,
             event_dispatcher,
@@ -336,11 +337,45 @@ fn register_configuration(registry: &mut ClassRegistry) {
         },
     );
 
-    for class in [STORY_REGISTRY, IN_MEMORY_REPOSITORY_REGISTRY] {
-        add(registry, class, move |_arguments| {
-            Ok(ServiceObject::value(class, &[], Arc::new(NotUsed)))
+    add(registry, StoryRegistry::CLASS, |arguments| {
+        let stories = argument(arguments, 0, "stories");
+        let bundle_enabled = argument(arguments, 2, "bundleEnabled").is_truthy();
+        let services: StoryServices = Box::new(move || {
+            iterable_values(&stories)?
+                .iter()
+                .map(|value| {
+                    let class = value
+                        .as_object()
+                        .map(|object| object.class().to_owned())
+                        .unwrap_or_default();
+                    ServiceObject::<dyn Story>::of(value)
+                        .map(|story| (class, story))
+                        .ok_or_else(|| {
+                            Thrown::new(
+                                "TypeError",
+                                format!(
+                                    "A {STORY} was expected, {} given.",
+                                    value.debug_type()
+                                ),
+                                0,
+                            )
+                        })
+                })
+                .collect()
         });
-    }
+        Ok(ServiceObject::value(
+            StoryRegistry::CLASS,
+            &[],
+            Arc::new(StoryRegistry::new(services, bundle_enabled)),
+        ))
+    });
+    add(registry, IN_MEMORY_REPOSITORY_REGISTRY, |_arguments| {
+        Ok(ServiceObject::value(
+            IN_MEMORY_REPOSITORY_REGISTRY,
+            &[],
+            Arc::new(NotUsed),
+        ))
+    });
     add(registry, FactoryRegistry::CLASS, |arguments| {
         let factories = lazy_services(
             argument(arguments, 0, "factories"),
