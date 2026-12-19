@@ -14,9 +14,9 @@ use std::{env, thread};
 /// A part of a test.
 #[derive(Debug, Clone, Copy)]
 pub enum Phase {
-    /// Configuring and compiling a container (the first of its
-    /// configuration).
-    Compile,
+    /// Configuring a container before it is compiled: its runs are the
+    /// compiled containers.
+    Configure,
     /// Booting a kernel, with its container's configuration and compilation.
     Boot,
     /// `ResetDatabase`'s hooks, with their kernels' boots.
@@ -26,7 +26,7 @@ pub enum Phase {
 }
 
 const PHASES: [(Phase, &str); 4] = [
-    (Phase::Compile, "compile"),
+    (Phase::Configure, "configure"),
     (Phase::Boot, "boot"),
     (Phase::ResetDatabase, "reset"),
     (Phase::Test, "test"),

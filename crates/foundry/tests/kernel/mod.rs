@@ -15,13 +15,17 @@
 //! other tests need no server.
 //!
 //! The first kernel of a configuration compiles its container and the next
-//! ones reuse it ([`container_cache`]), as PHP keeps it in its cache
-//! directory. The project directory is a directory under the system's
-//! temporary one, with an empty file for each class PHP loaded from the
-//! package (the mapping drivers find the entities and documents by their
-//! files; a controller's file declares its class, for the attribute routes)
-//! and the configuration files of `tests/Fixture/config`. The controllers
-//! and the command are in [`app`].
+//! ones load it from the process's [`ContainerCache`], as PHP loads the
+//! file it dumped to the cache directory. PHP's tests have one
+//! configuration per environment and process; here the cache directory
+//! also names the features the test's variables turn on.
+//!
+//! The project directory is a directory under the system's temporary one,
+//! with an empty file for each class PHP loaded from the package (the
+//! mapping drivers find the entities and documents by their files; a
+//! controller's file declares its class, for the attribute routes) and the
+//! configuration files of `tests/Fixture/config`. The controllers and the
+//! command are in [`app`].
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/FoundryTestKernel.php tests/Fixture/TestKernel.php tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php
 
@@ -32,7 +36,6 @@
 
 pub mod app;
 pub mod browser;
-mod container_cache;
 pub mod foundry_test;
 pub mod own_process;
 pub mod services;
@@ -54,7 +57,7 @@ use symfony_config::{Error as ConfigError, composer};
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::kernel::{
-    AbstractKernel, BundleClasses, BundleInterface, KernelInterface as _,
+    AbstractKernel, BundleClasses, BundleInterface, ContainerCache, KernelInterface as _,
 };
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{SharedContainer, lock};
@@ -260,6 +263,9 @@ fn platform() -> Platform {
     }
 }
 
+/// The compiled containers of the process's kernels.
+static CONTAINERS: LazyLock<ContainerCache> = LazyLock::new(ContainerCache::new);
+
 /// What the kernel reads from the environment.
 #[derive(Debug, Clone, Copy)]
 #[expect(
@@ -288,6 +294,18 @@ impl Features {
             mongo: is_set("MONGO_URL"),
             php84_lazy_objects: is_set("USE_PHP_84_LAZY_OBJECTS"),
         }
+    }
+
+    /// The features that are on, for the name of a directory.
+    fn suffix(self) -> String {
+        [
+            (self.orm, "-orm"),
+            (self.mongo, "-mongo"),
+            (self.php84_lazy_objects, "-lazy_objects"),
+        ]
+        .into_iter()
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect()
     }
 }
 
@@ -490,6 +508,20 @@ impl MicroKernelSubclass for TestKernel {
         Ok(project_dir())
     }
 
+    /// `getCacheDir()`, one for each set of features: they change the
+    /// container, which the cache finds by its path.
+    fn get_cache_dir(&self, kernel: &MicroAppKernel<Self>) -> Result<String> {
+        Ok(format!(
+            "{}{}",
+            kernel.do_get_cache_dir()?,
+            self.features.suffix()
+        ))
+    }
+
+    fn container_cache(&self) -> Option<&ContainerCache> {
+        Some(&CONTAINERS)
+    }
+
     /// `FoundryTestKernel::registerBundles()`, then `TestKernel`'s
     /// (`MakerBundle`, which is not ported).
     fn register_bundles(
@@ -515,32 +547,18 @@ impl MicroKernelSubclass for TestKernel {
         Ok(())
     }
 
-    /// `$this->container = require $cachePath`, or the configuration of
-    /// the container.
+    /// `registerContainerConfiguration($loader)`, which a kernel calls
+    /// when it compiles its container.
     fn register_container_configuration(
         &self,
         kernel: &MicroAppKernel<Self>,
         container: &SharedContainer,
         loader: &Arc<dyn LoaderInterface>,
     ) -> Result<()> {
-        let options = [
-            ("debug", kernel.is_debug()),
-            ("orm", self.features.orm),
-            ("mongo", self.features.mongo),
-            ("lazy_objects", self.features.php84_lazy_objects),
-        ];
-        let configuration = container_cache::Configuration {
-            class: self.class,
-            environment: kernel.get_environment(),
-            options: options
-                .into_iter()
-                .filter_map(|(option, on)| on.then_some(option))
-                .collect(),
-        };
-        if container_cache::load(&configuration, &mut lock(container))? {
-            return Ok(());
-        }
-        micro::register_container_configuration(kernel, container, loader)
+        let configure = timing::start(timing::Phase::Configure);
+        micro::register_container_configuration(kernel, container, loader)?;
+        configure.stop();
+        Ok(())
     }
 
     fn configure_container(
@@ -735,6 +753,12 @@ fn globals_with(mongo_url: &str) -> Arc<Mutex<Globals>> {
         php_globals.server.insert(name.as_str(), Value::from(value));
         php_globals.putenv(format!("{name}={value}").as_bytes());
     }
+    // The classes cannot change while the process runs, and not every class
+    // a container names has a file here: a debug kernel would find the
+    // compiled container stale.
+    php_globals
+        .server
+        .insert("SYMFONY_DISABLE_RESOURCE_TRACKING", Value::from("1"));
     Arc::new(Mutex::new(php_globals))
 }
 
