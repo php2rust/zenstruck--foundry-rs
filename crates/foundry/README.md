@@ -66,11 +66,8 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | Factory classes | A class hierarchy (`ArrayFactory`, `ObjectFactory`, `PersistentObjectFactory`) with user subclasses | One `Factory` type over a `FactoryDefinition` (the user class: `defaults()`, `initialize()`, its state methods as `FactoryMethod`s) and a `FactoryKind` | Rust has no inheritance; `applyStateMethod()` reflects on the declared methods |
 | `FactoryCollection::range()` | `mt_rand()` | Its own Mersenne Twister, not seeded by Faker | The PHP engine's generator is per process |
 | `transactional()` on the ORM | `Connection` mocked by PHPUnit | `TransactionalConnection` (implemented by php2rust-dbal's `Connection`), so `OrmTransactionalTest` runs `transactional_on()` with counting doubles | php2rust-dbal's `Connection` is a concrete type |
-| `RepositoryDecorator::count()` | A `COUNT` query of the `EntityRepository` | The number of objects `findBy()` finds | The same number; php2rust-doctrine-orm's repository counts asynchronously |
 | `random()` | `random_int()` | `rand`'s thread generator | php2rust-value has no `random_int()`; the objects picked are random in both (`shuffle()` and `mt_rand()` of `randomRange()`, `randomRangeOrCreate()` and stories are php2rust-value's) |
 | Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
-| `doctrine.orm.*_listeners.attach_entity_listeners` | `addEntityListener()` method calls on `AttachEntityListenersListener` | The test kernel replaces DoctrineBundle-rs's service with one that has `addEntityListener()` | DoctrineBundle-rs's service has no such method |
-| Repositories of single table inheritance classes | The connection opens when the first query needs it | It opens when Foundry asks for the repository (`PersistenceStrategy::prepare_repository()`) | Their queries quote the discriminator values, and doctrine--dbal-rs's synchronous `quote()` fails while the connection is closed |
 | `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
 
 Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
@@ -139,10 +136,6 @@ without DAMA's bundle). Pending:
   upstream skips them on this environment;
 - `EdgeCasesRelationshipTest::inversed_multiple_mandatory_relationship_to_same_entity`:
   upstream marks it incomplete;
-- `WithoutDoctrineEventsTest::it_can_disable_specific_doctrine_event_listener`:
-  the entity manager of doctrine--DoctrineBundle-rs has one listener that
-  forwards to the container's event manager, so `getAllListeners()` does not
-  give the listeners' classes;
 - `ForceFactoriesTraitUsage`'s `using_foundry_without_trait_should_throw*`:
   see `Configuration::instance()` above;
 - `WebTestCaseWithBothTraitsInWrongOrderTest::ensure_entity_manager_instance_is_shared`
