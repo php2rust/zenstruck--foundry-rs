@@ -26,7 +26,7 @@ use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_persistence::php_reflection;
 
 use crate::fixture::{call, object as to_object, objects, prop, s, text};
-use crate::kernel::foundry_test::{KernelTest, Traits, fail};
+use crate::kernel::foundry_test::{KernelTest, TestClass, Traits, fail};
 
 /// `NotEnoughObjects`.
 const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\NotEnoughObjects";
@@ -44,11 +44,16 @@ pub trait GenericFactoryTestCase {
 
     /// `modelClass()`.
     const MODEL_CLASS: &'static str;
+
+    /// The test class (`use Factories, ResetDatabase;`).
+    fn test_class() -> TestClass {
+        TestClass::new(Self::CLASS, Traits::FactoriesAndResetDatabase)
+    }
 }
 
 /// The running test (`use Factories, ResetDatabase;`).
 pub fn test<C: GenericFactoryTestCase>() -> KernelTest {
-    KernelTest::new(C::CLASS, Traits::FactoriesAndResetDatabase)
+    KernelTest::start(&C::test_class())
 }
 
 /// The value of a result, or the test failure of what it threw.

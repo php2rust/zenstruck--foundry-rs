@@ -15,19 +15,24 @@ use symfony_framework_bundle::console::application::Application;
 use super::test_class;
 use crate::fixture::factories::GenericEntityFactory;
 use crate::fixture::reset_database::{
-    CALLED_BEFORE_EACH_TEST, CALLED_BEFORE_FIRST_TEST, OrmResetterDecorator,
+    CALLED_BEFORE_EACH_TEST, CALLED_BEFORE_FIRST_TEST, MONGO_CALLED_BEFORE_EACH_TEST,
+    OrmResetterDecorator,
 };
 use crate::fixture::{create_one, new};
 use crate::integration::orm::edge_case::entity_manager;
 use crate::integration::persistence::generic_factory_test_case::ok;
-use crate::kernel::foundry_test::KernelTest;
+use crate::kernel::foundry_test::{KernelTest, TestClass};
+use crate::kernel::globals_with_mongo;
 use crate::kernel::own_process::in_own_process;
+use crate::requires_mongo;
+
+/// `ResetDatabaseWithTraitsTest::class`.
+const CLASS: &str =
+    "Zenstruck\\Foundry\\Tests\\Integration\\ResetDatabase\\ResetDatabaseWithTraitsTest";
 
 /// `ResetDatabaseWithTraitsTest` (`use Factories, ResetDatabase;`).
 fn test() -> KernelTest {
-    KernelTest::start(&test_class(
-        "Zenstruck\\Foundry\\Tests\\Integration\\ResetDatabase\\ResetDatabaseWithTraitsTest",
-    ))
+    KernelTest::start(&test_class(CLASS))
 }
 
 /// `GenericEntityFactory::assert()->count($count)`.
@@ -150,4 +155,15 @@ fn can_extend_orm_reset_mechanism_second() {
             assert!(CALLED_BEFORE_EACH_TEST.load(Ordering::SeqCst));
         },
     );
+}
+
+#[test]
+fn can_extend_mongo_reset_mechanism_first() {
+    requires_mongo!();
+    let _test = KernelTest::start(&TestClass {
+        globals: globals_with_mongo(),
+        ..test_class(CLASS)
+    });
+
+    assert!(MONGO_CALLED_BEFORE_EACH_TEST.load(Ordering::SeqCst));
 }
