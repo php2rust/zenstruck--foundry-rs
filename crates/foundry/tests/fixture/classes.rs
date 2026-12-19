@@ -4,13 +4,14 @@
 //! methods in the instantiator's registry and the bodies of their
 //! methods in the ORM's.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php tests/Fixture/Entity/WithUniqueColumn.php tests/Fixture/Entity/EdgeCases/RelationshipWithGlobalEntity/RelationshipWithGlobalEntity.php
+//! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php tests/Fixture/Entity/WithUniqueColumn.php tests/Fixture/Entity/EdgeCases/RelationshipWithGlobalEntity/RelationshipWithGlobalEntity.php tests/Fixture/Entity/EntityWithOnlyPrivateProperties.php tests/Fixture/SnapshotParent.php tests/Fixture/SnapshotChild.php
 
 use foundry::object::instantiator::{Parameter, register_constructor, register_static_method};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rust_doctrine_orm::object::{Call, construct, invoke, method, register_method};
 use php2rust_doctrine_orm::run_now::run_now;
+use php2rust_doctrine_persistence::php_reflection::ReflectionProperty;
 use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
 
@@ -56,6 +57,13 @@ pub const OTHER_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\OtherEntity";
 /// `...\Entity\EntityWithUid`.
 pub const ENTITY_WITH_UID: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityWithUid";
+/// `...\Entity\EntityWithOnlyPrivateProperties`.
+pub const ENTITY_WITH_ONLY_PRIVATE_PROPERTIES: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityWithOnlyPrivateProperties";
+/// `Zenstruck\Foundry\Tests\Fixture\SnapshotParent`.
+const SNAPSHOT_PARENT: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\SnapshotParent";
+/// `Zenstruck\Foundry\Tests\Fixture\SnapshotChild`.
+pub const SNAPSHOT_CHILD: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\SnapshotChild";
 /// `Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator`.
 pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\ExtendedGenerator";
 
@@ -76,6 +84,8 @@ pub fn register() {
     register_relationship_on_interface();
     register_entity_with_uid();
     register_with_unique_column();
+    register_entity_with_only_private_properties();
+    register_snapshot_classes();
     getter(
         RELATIONSHIP_WITH_GLOBAL_ENTITY,
         "getGlobalEntity",
@@ -142,6 +152,32 @@ pub(super) fn constructor(
 /// The argument at `index`, or the parameter's default.
 fn argument(arguments: &[Value], index: usize, default: &str) -> Value {
     arguments.get(index).cloned().unwrap_or_else(|| s(default))
+}
+
+fn register_entity_with_only_private_properties() {
+    const CLASS: &str = ENTITY_WITH_ONLY_PRIVATE_PROPERTIES;
+
+    getter(CLASS, "getId", "id");
+    getter(CLASS, "getProp1", "prop1");
+    setter(CLASS, "setProp1", "prop1", false);
+}
+
+/// `SnapshotParent` and `SnapshotChild`.
+fn register_snapshot_classes() {
+    for (class, name, property) in [
+        (SNAPSHOT_PARENT, "parentPrivate", "parentPrivate"),
+        (SNAPSHOT_PARENT, "parentProtected", "parentProtected"),
+        (SNAPSHOT_PARENT, "parentShadowed", "shadowed"),
+        (SNAPSHOT_CHILD, "childPrivate", "childPrivate"),
+        (SNAPSHOT_CHILD, "childShadowed", "shadowed"),
+    ] {
+        // `$this->shadowed` is the property of the method's own class
+        register_method(
+            class,
+            name,
+            method(move |this, _| ReflectionProperty::new(class, property)?.get_value(&**this)),
+        );
+    }
 }
 
 fn register_object1() {
