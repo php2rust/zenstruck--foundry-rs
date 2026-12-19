@@ -150,8 +150,11 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
     }
 
     /// Opens the connection of a single table inheritance class: its
-    /// queries quote the discriminator values, which DBAL's synchronous
-    /// `quote()` only does once the connection is open (PHP's opens it).
+    /// queries quote the discriminator values.
+    ///
+    /// Works around a gap of doctrine--dbal-rs: the synchronous
+    /// `ConnectionStandIn::quote()` fails while the connection is closed,
+    /// where PHP's `Connection::quote()` opens it.
     fn prepare_repository(&self, class: &str) -> Result<(), Thrown> {
         let em = self.entity_manager_for(class)?;
         let single_table = em
