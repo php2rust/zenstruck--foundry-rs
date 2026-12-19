@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use php_value::Thrown;
+use symfony_http_kernel::kernel::KernelInterface;
 
 use super::resetter::{BeforeEachTestResetter, BeforeFirstTestResetter};
 use crate::configuration::Configuration;
@@ -73,7 +74,7 @@ impl ResetDatabaseManager {
     ///
     /// `FoundryNotBooted`, `PersistenceNotAvailable`, or what a resetter
     /// throws.
-    pub fn reset_before_first_test() -> Result<(), Thrown> {
+    pub fn reset_before_first_test(kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         if HAS_DATABASE_BEEN_RESET.load(Ordering::SeqCst) {
             return Ok(());
         }
@@ -86,7 +87,7 @@ impl ResetDatabaseManager {
             .before_first_test_resetters)()?;
 
         for database_resetter in database_resetters {
-            database_resetter.reset_before_first_test()?;
+            database_resetter.reset_before_first_test(kernel)?;
         }
 
         HAS_DATABASE_BEEN_RESET.store(true, Ordering::SeqCst);
@@ -99,7 +100,7 @@ impl ResetDatabaseManager {
     ///
     /// `FoundryNotBooted`, `PersistenceNotAvailable`, or what a resetter
     /// throws.
-    pub fn reset_before_each_test() -> Result<(), Thrown> {
+    pub fn reset_before_each_test(kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         let configuration = Configuration::instance()?;
 
         let before_each_test_resetters = (configuration
@@ -108,7 +109,7 @@ impl ResetDatabaseManager {
             .before_each_test_resetter)()?;
 
         for before_each_test_resetter in before_each_test_resetters {
-            before_each_test_resetter.reset_before_each_test()?;
+            before_each_test_resetter.reset_before_each_test(kernel)?;
         }
 
         configuration.stories.load_global_stories()

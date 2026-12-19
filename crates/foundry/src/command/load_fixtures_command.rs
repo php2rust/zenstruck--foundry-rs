@@ -16,7 +16,7 @@
 use std::collections::HashSet;
 use std::fmt;
 use std::result::Result as StdResult;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use php_value::{PhpArray, Thrown, Value};
 use symfony_console::command::command::{Command, CommandHandler};
@@ -25,6 +25,7 @@ use symfony_console::input::input::Input;
 use symfony_console::input::{SuggestedValues, input_argument, input_option};
 use symfony_console::output::output::OutputInterface;
 use symfony_console::style::symfony_style::SymfonyStyle;
+use symfony_http_kernel::kernel::KernelInterface;
 
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::reset_database::reset_database_manager::BeforeFirstTestResetters;
@@ -35,6 +36,8 @@ use crate::story::fixture_story_resolver::FixtureStoryResolver;
 pub struct LoadFixturesCommand {
     fixture_story_resolver: Arc<FixtureStoryResolver>,
     database_resetters: BeforeFirstTestResetters,
+    /// The kernel's container holds the command.
+    kernel: Weak<dyn KernelInterface>,
     persistence_manager: Arc<PersistenceManager>,
 }
 
@@ -59,12 +62,14 @@ impl LoadFixturesCommand {
     pub fn command(
         fixture_story_resolver: Arc<FixtureStoryResolver>,
         database_resetters: BeforeFirstTestResetters,
+        kernel: Weak<dyn KernelInterface>,
         persistence_manager: Arc<PersistenceManager>,
     ) -> Result<Command> {
         Command::with_handler(
             Self {
                 fixture_story_resolver,
                 database_resetters,
+                kernel,
                 persistence_manager,
             },
             None,
@@ -116,8 +121,12 @@ impl LoadFixturesCommand {
 
     /// `resetDatabase()`.
     fn reset_database(&self) -> StdResult<(), Thrown> {
+        let kernel = self
+            .kernel
+            .upgrade()
+            .ok_or_else(|| Thrown::new("LogicException", "The kernel no longer exists.", 0))?;
         for database_resetter in (self.database_resetters)()? {
-            database_resetter.reset_before_first_test()?;
+            database_resetter.reset_before_first_test(&kernel)?;
         }
         Ok(())
     }

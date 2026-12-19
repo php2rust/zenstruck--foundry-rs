@@ -17,6 +17,7 @@ use foundry::services::ResetterService;
 use php_value::Thrown;
 use php2rust_doctrine_dbal::driver::Driver;
 use php2rust_doctrine_dbal::driver::middleware::Middleware;
+use symfony_http_kernel::kernel::KernelInterface;
 
 /// `DoctrineMiddleware::class`.
 pub const DOCTRINE_MIDDLEWARE: &str =
@@ -71,23 +72,23 @@ impl OrmResetterDecorator {
 }
 
 impl BeforeFirstTestResetter for OrmResetterDecorator {
-    fn reset_before_first_test(&self) -> Result<(), Thrown> {
+    fn reset_before_first_test(&self, kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         CALLED_BEFORE_FIRST_TEST.store(true, Ordering::SeqCst);
 
         self.decorated
             .before_first_test
             .as_ref()
-            .map_or(Ok(()), |decorated| decorated.reset_before_first_test())
+            .map_or(Ok(()), |decorated| decorated.reset_before_first_test(kernel))
     }
 }
 
 impl BeforeEachTestResetter for OrmResetterDecorator {
-    fn reset_before_each_test(&self) -> Result<(), Thrown> {
+    fn reset_before_each_test(&self, kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         CALLED_BEFORE_EACH_TEST.store(true, Ordering::SeqCst);
 
         self.decorated
             .before_each_test
             .as_ref()
-            .map_or(Ok(()), |decorated| decorated.reset_before_each_test())
+            .map_or(Ok(()), |decorated| decorated.reset_before_each_test(kernel))
     }
 }

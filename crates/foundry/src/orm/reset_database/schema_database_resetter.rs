@@ -34,6 +34,7 @@ use php2rust_doctrine_persistence::ManagerRegistry;
 use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
+use symfony_http_kernel::kernel::KernelInterface;
 
 use crate::exception::not_ported;
 use crate::persistence::reset_database::resetter::{
@@ -188,14 +189,14 @@ fn entity_manager(
 }
 
 impl BeforeFirstTestResetter for SchemaDatabaseResetter {
-    fn reset_before_first_test(&self) -> Result<(), Thrown> {
+    fn reset_before_first_test(&self, _kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         self.drop_and_reset_database()?;
         self.create_schema()
     }
 }
 
 impl BeforeEachTestResetter for SchemaDatabaseResetter {
-    fn reset_before_each_test(&self) -> Result<(), Thrown> {
+    fn reset_before_each_test(&self, _kernel: &Arc<dyn KernelInterface>) -> Result<(), Thrown> {
         if IN_FIRST_TEST.swap(false, Ordering::SeqCst) {
             return Ok(());
         }

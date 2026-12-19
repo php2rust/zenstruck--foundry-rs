@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use foundry::test::factories::{boot_foundry, shutdown_foundry};
 use foundry::test::reset_database::{
-    reset_database_before_each_test, reset_database_before_first_test,
+    BootedKernel, reset_database_before_each_test, reset_database_before_first_test,
 };
 use php_value::{PhpArray, Thrown, Value};
 use symfony_dependency_injection::container_interface::InvalidBehavior;
@@ -51,6 +51,15 @@ fn configuration_service(case: &KernelTestCase<Hooks>) -> Result<Option<Value>, 
     container
         .get(CONFIGURATION, InvalidBehavior::Exception)
         .map_err(|e| thrown(&e))
+}
+
+/// The kernel `getContainer()` boots, with its configuration service.
+fn booted_kernel(case: &KernelTestCase<Hooks>) -> Result<BootedKernel, Thrown> {
+    let configuration = configuration_service(case)?;
+    let kernel = case
+        .kernel()
+        .ok_or_else(|| Thrown::new("LogicException", "The kernel is not booted.", 0))?;
+    Ok((kernel, configuration))
 }
 
 /// Which of Foundry's traits a test class uses.
@@ -113,7 +122,7 @@ impl TestClass {
             reset.boot_kernel(&PhpArray::new()).expect("bootKernel()");
         }
         reset_database_before_first_test(
-            || configuration_service(&reset),
+            || booted_kernel(&reset),
             || {
                 reset
                     .ensure_kernel_shutdown()
@@ -123,7 +132,7 @@ impl TestClass {
         .unwrap_or_else(|e| panic!("{}", fail(&e)));
         let reset = self.test_case();
         reset_database_before_each_test(
-            || configuration_service(&reset),
+            || booted_kernel(&reset),
             || {
                 reset
                     .ensure_kernel_shutdown()
