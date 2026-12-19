@@ -54,6 +54,7 @@ fn embed_one() {
     let entity = ok(Factory::first(factory.definition(), "id"));
 
     assert_eq!(s("value1"), embeddable_prop1(&entity));
+    drop(test);
 }
 
 #[test]

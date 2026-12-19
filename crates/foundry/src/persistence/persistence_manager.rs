@@ -246,9 +246,9 @@ impl PersistenceManager {
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn repository_for(&self, class: &str) -> Result<Arc<dyn ObjectRepository>, Thrown> {
-        self.strategy_for(class)?
-            .object_manager_for(class)?
-            .get_repository(class)
+        let strategy = self.strategy_for(class)?;
+        strategy.prepare_repository(class)?;
+        strategy.object_manager_for(class)?.get_repository(class)
     }
 
     /// `truncate($class)`.

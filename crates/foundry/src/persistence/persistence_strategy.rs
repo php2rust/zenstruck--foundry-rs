@@ -149,6 +149,16 @@ pub trait PersistenceStrategy: Send + Sync {
         callback: &mut dyn FnMut() -> Result<Value, Thrown>,
     ) -> Result<Value, Thrown>;
 
+    /// Makes the class's repository ready for synchronous calls. Not in
+    /// PHP, where a repository opens its connection when it first needs it.
+    ///
+    /// # Errors
+    ///
+    /// What the object manager or its connection throws.
+    fn prepare_repository(&self, _class: &str) -> Result<(), Thrown> {
+        Ok(())
+    }
+
     /// `truncate($class)`: deletes every object of the class.
     ///
     /// # Errors
