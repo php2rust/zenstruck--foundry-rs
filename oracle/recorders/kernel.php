@@ -22,6 +22,8 @@
 //   the compilation throws;
 // - "reset_database": the same for the kernel of the reset-database test
 //   suite (tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php);
+// - "mongo": the same for both kernels with MONGO_URL set (no server is
+//   needed to compile them, nor to boot them and load the mapping);
 // - "classes": every class PHP declared once the containers were
 //   compiled and the fixture classes loaded (lib/declared_classes.php);
 // - "orm_classes": the fixture classes (tests/Fixture/Entity, Model and
@@ -171,11 +173,32 @@ namespace {
 
     // The kernel booted, as KernelTestCase boots it, with every mapping
     // loaded.
-    $kernel = new TestKernel('test', true);
-    $kernel->boot();
-    $kernel->getContainer()->get('test.service_container')->get('doctrine')->getManager()->getMetadataFactory()->getAllMetadata();
-    $kernel->shutdown();
-    restore_exception_handler();
+    $boot = static function (string $environment, array $registries): void {
+        $kernel = new TestKernel($environment, true);
+        $kernel->boot();
+        foreach ($registries as $registry) {
+            $kernel->getContainer()->get('test.service_container')->get($registry)->getManager()->getMetadataFactory()->getAllMetadata();
+        }
+        $kernel->shutdown();
+        restore_exception_handler();
+    };
+    $boot('test', ['doctrine']);
+
+    // The same with MongoDB.
+    $_SERVER['MONGO_URL'] = $_ENV['MONGO_URL'] = 'mongodb://127.0.0.1:27017/';
+    putenv('MONGO_URL=mongodb://127.0.0.1:27017/');
+    $mongo = [
+        'test' => $record(new TestKernel('test', true)),
+        'enable_auto_refresh_with_lazy_objects' => $record(new TestKernel('enable_auto_refresh_with_lazy_objects', true)),
+        'reset_database' => $record(new ResetDatabaseTestKernel('test', true)),
+    ];
+    $boot('enable_auto_refresh_with_lazy_objects', ['doctrine', 'doctrine_mongodb']);
+
+    // The controllers, whose attribute routes the router loads at the first
+    // request.
+    foreach (glob(PROJECT.'/tests/Fixture/App/Controller/*.php') as $file) {
+        class_exists('Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\'.basename($file, '.php'));
+    }
 
     // The fixture classes the ORM maps and Foundry makes, and the id
     // generator their mapping names.
@@ -211,6 +234,7 @@ namespace {
         'legacy_proxy' => FoundryTestKernel::canUseLegacyProxy(),
         'environments' => $compiled,
         'reset_database' => $resetDatabase,
+        'mongo' => $mongo,
     ] as $key => $value) {
         echo $json($key), ': ', $json($value, JSON_PRETTY_PRINT), ",\n";
     }

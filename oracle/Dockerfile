@@ -3,8 +3,10 @@
 FROM php:8.4.27-cli-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu-dev \
+    && apt-get install -y --no-install-recommends libicu-dev libssl-dev pkg-config \
     && docker-php-ext-install intl \
+    && pecl install mongodb-2.6.0 \
+    && docker-php-ext-enable mongodb \
     && rm -rf /var/lib/apt/lists/*
 
 # /work is this repository (read-only); recorders load the packages from

@@ -1,5 +1,5 @@
 {
-    "description": "The recorders' Composer install: zenstruck/foundry with doctrine/doctrine-bundle and the packages symfony/ux-live-component's test kernel installs, at the versions the Rust ports pin (symfony--symfony-rs parity/packages.tsv, doctrine--DoctrineBundle-rs oracle/composer.json); symfony/uid and symfony/routing, which Foundry's test kernel (tests/Fixture/TestKernel.php) needs.",
+    "description": "The recorders' Composer install: zenstruck/foundry with doctrine/doctrine-bundle and the packages symfony/ux-live-component's test kernel installs, at the versions the Rust ports pin (symfony--symfony-rs parity/packages.tsv, doctrine--DoctrineBundle-rs oracle/composer.json); symfony/uid and symfony/routing, which Foundry's test kernel (tests/Fixture/TestKernel.php) needs; symfony/browser-kit and symfony/dom-crawler for its WebTestCase tests; the MongoDB packages at the versions doctrine--DoctrineMongoDBBundle-rs pins.",
     "require": {
         "zenstruck/foundry": "2.17.1",
         "doctrine/doctrine-bundle": "3.4.2",
@@ -27,7 +27,12 @@
         "symfony/options-resolver": "8.1.0",
         "symfony/security-core": "8.1.9",
         "symfony/uid": "8.1.9",
-        "symfony/routing": "8.1.11"
+        "symfony/routing": "8.1.11",
+        "symfony/browser-kit": "8.1.9",
+        "symfony/dom-crawler": "8.1.5",
+        "doctrine/mongodb-odm-bundle": "5.6.3",
+        "doctrine/mongodb-odm": "2.17.5",
+        "mongodb/mongodb": "2.6.0"
     },
     "config": {
         "allow-plugins": false,

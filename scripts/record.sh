@@ -4,7 +4,8 @@
 #   scripts/record.sh TARGET
 #
 # Each target runs oracle/recorders/<target>.php in the oracle image
-# (php:8.4.27-cli-bookworm) and writes its JSON under the crate's
+# (oracle/Dockerfile: PHP 8.4.27 with ext-intl and ext-mongodb, which
+# mongodb/mongodb needs) and writes its JSON under the crate's
 # tests/data/. The recorders load zenstruck/foundry and its
 # dependencies from a Composer install of oracle/composer.json, made in
 # upstream/oracle-vendor/ with the composer:2 image on first use
@@ -18,6 +19,7 @@ cd "$root"
 
 docker=${DOCKER:-docker}
 data=crates/foundry/tests/data
+image=foundry-oracle:8.4.27
 
 install() {
     local dir=upstream/oracle-vendor
@@ -32,8 +34,9 @@ install() {
 }
 
 oracle() { # recorder
-    $docker run --rm -v "$root:/work:ro" -v "$root/upstream/oracle-vendor:/oracle:ro" \
-        -w /work php:8.4.27-cli-bookworm php -d display_errors=stderr -d memory_limit=2G "$@"
+    $docker build --quiet --tag "$image" oracle >&2
+    $docker run --rm --name oracle-foundry-recorder -v "$root:/work:ro" -v "$root/upstream/oracle-vendor:/oracle:ro" \
+        -w /work "$image" -d memory_limit=2G "$@"
 }
 
 record() { # target output
