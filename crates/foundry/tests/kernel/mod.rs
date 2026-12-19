@@ -41,14 +41,13 @@ use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
 use php_value::{Key, PhpArray, Value, php_array};
 use serde_json::Value as Json;
-use symfony_config::loader::{LoaderInterface, LoaderResolver};
+use symfony_config::loader::LoaderInterface;
 use symfony_config::{Error as ConfigError, composer};
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::kernel::{
     AbstractKernel, BundleClasses, BundleInterface, KernelInterface as _,
 };
-use symfony_dependency_injection::loader::closure_loader::LoaderClosure;
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{SharedContainer, lock};
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
@@ -57,7 +56,7 @@ use symfony_dotenv::Globals;
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
-use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass, micro};
+use symfony_framework_bundle::kernel::{MicroAppKernel, MicroKernel, MicroKernelSubclass};
 use symfony_framework_bundle::test::{
     KernelTestCase, KernelTestCaseHooks, TestKernel as BootedKernel,
 };
@@ -438,18 +437,6 @@ impl MicroKernelSubclass for TestKernel {
         Ok(bundles)
     }
 
-    /// `registerContainerConfiguration()`, then [`detach_loaders()`].
-    fn register_container_configuration(
-        &self,
-        kernel: &MicroAppKernel<Self>,
-        container: &SharedContainer,
-        loader: &Arc<dyn LoaderInterface>,
-    ) -> Result<()> {
-        let registered = micro::register_container_configuration(kernel, container, loader);
-        detach_loaders(loader);
-        registered
-    }
-
     fn configure_container(
         &self,
         kernel: &MicroAppKernel<Self>,
@@ -526,25 +513,6 @@ impl MicroKernelSubclass for TestKernel {
 
     fn class_registry(&self) -> Option<Arc<ClassRegistry>> {
         Some(self.classes.clone())
-    }
-}
-
-/// Gives the loaders of the kernel's `LoaderResolver` another, empty
-/// resolver. Each holds its resolver, which holds them: a cycle PHP's
-/// garbage collector frees, but which here would keep the container
-/// builder (and the kernel) of each test alive.
-fn detach_loaders(loader: &Arc<dyn LoaderInterface>) {
-    let Ok(resolver) = loader.get_resolver() else {
-        return;
-    };
-    let empty = LoaderResolver::new(Vec::new());
-    let closure = LoaderClosure::new(|_, _| Ok(Value::Null)).to_value();
-    let loaders = ["yaml", "ini", "php", "glob", "directory"]
-        .map(|r#type| resolver.resolve(&Value::from(""), Some(r#type.as_bytes())))
-        .into_iter()
-        .chain([resolver.resolve(&closure, None)]);
-    for loader in loaders.flatten() {
-        loader.set_resolver(empty.clone());
     }
 }
 

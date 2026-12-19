@@ -307,30 +307,6 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
         })
     }
 
-    /// Opens the connection of a single table inheritance class: its
-    /// queries quote the discriminator values.
-    ///
-    /// Works around a gap of doctrine--dbal-rs: the synchronous
-    /// `ConnectionStandIn::quote()` fails while the connection is closed,
-    /// where PHP's `Connection::quote()` opens it.
-    fn prepare_repository(&self, class: &str) -> Result<(), Thrown> {
-        let em = self.entity_manager_for(class)?;
-        let single_table = em
-            .get_class_metadata(class)?
-            .read()
-            .is_inheritance_type_single_table();
-        if single_table {
-            run_now(async {
-                em.get_connection()
-                    .connect()
-                    .await
-                    .map(drop)
-                    .map_err(|e| from_dbal(&e))
-            })?;
-        }
-        Ok(())
-    }
-
     fn bidirectional_relationship_metadata(
         &self,
         parent: &str,
