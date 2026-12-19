@@ -62,6 +62,7 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `random()` | `random_int()` | `rand`'s thread generator | php2rust-value has no `random_int()`; the objects picked are random in both (`shuffle()` and `mt_rand()` of `randomRange()`, `randomRangeOrCreate()` and stories are php2rust-value's) |
 | Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
 | `doctrine.orm.*_listeners.attach_entity_listeners` | `addEntityListener()` method calls on `AttachEntityListenersListener` | The test kernel replaces DoctrineBundle-rs's service with one that has `addEntityListener()` | DoctrineBundle-rs's service has no such method |
+| Repositories of single table inheritance classes | The connection opens when the first query needs it | It opens when Foundry asks for the repository (`PersistenceStrategy::prepare_repository()`) | Their queries quote the discriminator values, and doctrine--dbal-rs's synchronous `quote()` fails while the connection is closed |
 | `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
 
 Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
