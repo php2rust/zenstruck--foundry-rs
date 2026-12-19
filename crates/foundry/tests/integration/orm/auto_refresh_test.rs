@@ -457,11 +457,7 @@ fn it_can_refresh_one_to_many() {
 
     let contact_factory = new::<ContactFactory>();
     assert_count(&contact_factory, 0);
-    xml_http_request(
-        &client,
-        "POST",
-        &format!("/orm/contacts?category_id={id}"),
-    );
+    xml_http_request(&client, "POST", &format!("/orm/contacts?category_id={id}"));
     assert_response_is_successful();
     assert_count(&contact_factory, 1);
 

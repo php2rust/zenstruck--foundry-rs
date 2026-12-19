@@ -6,7 +6,9 @@
 use foundry::object::instantiator::Parameter;
 use php_value::{Object, Thrown, Value};
 use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::object::{Call, construct, invoke, method, register_method, void_method};
+use php2rust_doctrine_orm::object::{
+    Call, construct, invoke, method, register_method, void_method,
+};
 use php2rust_doctrine_orm::run_now::run_now;
 
 use super::classes::{array_collection, constructor, getter, set, setter, uuid_v7};
