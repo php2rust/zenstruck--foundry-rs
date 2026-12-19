@@ -50,7 +50,7 @@ php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--p
 
 # DoctrineBundle, for the test kernel: a commit of its main branch, on the
 # same Symfony, Doctrine and compatibility-tools revisions.
-doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.com/php2rust/doctrine--DoctrineBundle-rs", rev = "0b997ea7bcec51d66c5ea8a8bdee205c67d18a3e" }
+doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.com/php2rust/doctrine--DoctrineBundle-rs", rev = "f9ee77d04fec7fbb77461f7e2cdcc77da6d1c717" }
 
 # Doctrine's MongoDB ODM, and its bundle for the test kernel: commits on the
 # same Symfony, persistence and compatibility-tools revisions.
