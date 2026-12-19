@@ -11,6 +11,7 @@ pub mod documents;
 pub mod edge_cases;
 pub mod events;
 pub mod factories;
+pub mod in_memory;
 pub mod reset_database;
 pub mod stories;
 
@@ -83,10 +84,17 @@ pub fn try_call(object: &Object, method: &str, arguments: &[Value]) -> Result<Va
 
 /// `$object->$property` of an entity or a document.
 pub fn prop(object: &Object, property: &str) -> Value {
-    if let Some(document) = DocumentObject::of(&**object) {
-        return document.read(property).expect(property).unwrap_or_default();
-    }
-    entity(object).get(property).unwrap_or_default()
+    try_prop(object, property).expect(property)
+}
+
+/// `$object->$property`, or what the initializer of a lazy object throws.
+pub fn try_prop(object: &Object, property: &str) -> Result<Value, Thrown> {
+    Ok(DocumentObject::of(&**object)
+        .map_or_else(
+            || entity(object).read(property),
+            |document| document.read(property),
+        )?
+        .unwrap_or_default())
 }
 
 /// `$object->$property = $value` of an entity or a document.
@@ -94,14 +102,16 @@ pub fn set_prop(object: &Object, property: &str, value: Value) {
     if let Some(document) = DocumentObject::of(&**object) {
         document.assign(property, value).expect(property);
     } else {
-        entity(object).set(property, value);
+        entity(object).assign(property, value).expect(property);
     }
 }
 
-/// `(new \ReflectionClass($object))->isUninitializedLazyObject($object)`
-/// (the ORM port has no lazy entities of this kind).
+/// `(new \ReflectionClass($object))->isUninitializedLazyObject($object)`.
 pub fn is_uninitialized_lazy_object(object: &Object) -> bool {
-    DocumentObject::of(&**object).is_some_and(DocumentObject::is_uninitialized_lazy_object)
+    DocumentObject::of(&**object).map_or_else(
+        || entity(object).is_uninitialized_lazy_object(),
+        DocumentObject::is_uninitialized_lazy_object,
+    )
 }
 
 /// The entity object of the class registry an object is.

@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php tests/Fixture/DoctrineEvents/MongoDoctrineEventsListener.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php tests/Fixture/DoctrineEvents/MongoDoctrineEventsListener.php
 
 #![expect(
     clippy::disallowed_types,
@@ -17,6 +17,7 @@ use doctrine_bundle::services::orm::ListenerObject;
 use foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
+use foundry::in_memory::{IN_MEMORY_REPOSITORY, InMemoryRepository};
 use foundry::services::{
     MONGO_RESETTER, ORM_RESETTER, ResetterService, ServiceObject, container_error,
 };
@@ -37,6 +38,7 @@ use super::{CASCADE_LISTENER, app};
 use crate::fixture::documents::{MONGO_DOCTRINE_EVENTS_LISTENER, MongoDoctrineEventsListener};
 use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
+use crate::fixture::in_memory::{IN_MEMORY_REPOSITORIES, InMemoryEntityRepository};
 use crate::fixture::reset_database::{
     DOCTRINE_MIDDLEWARE, DoctrineMiddleware, MONGO_RESETTER_DECORATOR, MongoResetterDecorator,
     ORM_RESETTER_DECORATOR, OrmResetterDecorator,
@@ -228,9 +230,13 @@ pub(super) fn add(
     registry.add_class(metadata);
 }
 
-/// `public static function _class(): string { return $target; }` of the
-/// in-memory repository `class`.
-fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str) {
+/// The constructor of the in-memory repository `class`, and its
+/// `public static function _class(): string { return $target; }`.
+fn in_memory_repository(
+    registry: &mut ClassRegistry,
+    class: &'static str,
+    target: &'static str,
+) {
     let Some(metadata) = registry.class(class) else {
         return;
     };
@@ -240,7 +246,15 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
             method.returns = Some(Value::from(target));
         }
     }
-    registry.add_class(metadata);
+    registry.add_class(metadata.with_constructor(move |_| {
+        let repository: Arc<dyn InMemoryRepository> =
+            Arc::new(InMemoryEntityRepository::new(target));
+        Ok(ServiceObject::value(
+            class,
+            &[IN_MEMORY_REPOSITORY],
+            repository,
+        ))
+    }));
 }
 
 /// The `?UrlGeneratorInterface $router` argument of a factory service.
@@ -367,16 +381,9 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             Ok(EntityObject::object(class).map_or(Value::Null, Value::Object))
         });
     }
-    in_memory_repository(
-        registry,
-        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryAddressRepository",
-        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address",
-    );
-    in_memory_repository(
-        registry,
-        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryContactRepository",
-        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact",
-    );
+    for (class, target) in IN_MEMORY_REPOSITORIES {
+        in_memory_repository(registry, class, target);
+    }
     register_reset_database_classes(registry);
     add(registry, CASCADE_LISTENER, |_| {
         let listener: Arc<dyn EventListener> =

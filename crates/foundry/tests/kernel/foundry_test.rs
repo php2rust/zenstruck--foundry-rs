@@ -1,5 +1,7 @@
 //! The `Factories` and `ResetDatabase` traits of a `KernelTestCase`
-//! ([`KernelTest`]), as PHPUnit runs their hooks.
+//! ([`KernelTest`]), as PHPUnit runs their hooks, and Foundry's PHPUnit
+//! extension ([`TestClass::with_extension()`], [`UnitTest`]), as PHPUnit
+//! emits its events.
 //!
 //! Upstream: none
 
@@ -11,6 +13,12 @@
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use foundry::exception::factories_trait_not_used::{
+    KernelTestCaseClass, set_running_kernel_test_case,
+};
+use foundry::factory::Factory;
+use foundry::phpunit::foundry_extension::FoundryExtension;
+use foundry::phpunit::{Attribute, KernelTestCaseHelper, TestMethod};
 use foundry::test::factories::{boot_foundry, shutdown_foundry};
 use foundry::test::reset_database::{
     BootedKernel, reset_database_before_each_test, reset_database_before_first_test,
@@ -22,6 +30,7 @@ use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
 use symfony_framework_bundle::test::web_test_case::{SharedClient, WebTestCase};
+use symfony_http_kernel::kernel::KernelInterface;
 
 use super::timing::{self, Phase, Timer};
 use super::{
@@ -78,6 +87,149 @@ pub enum Traits {
     FactoriesAndResetDatabase,
 }
 
+/// `KernelTestCaseHelper` of a test case.
+struct Helper(Rc<WebTestCase<Hooks>>);
+
+impl KernelTestCaseHelper for Helper {
+    fn configuration(&self) -> Result<Option<Value>, Thrown> {
+        configuration_service(&self.0)
+    }
+
+    fn boot_kernel(&self) -> Result<Arc<dyn KernelInterface>, Thrown> {
+        self.0
+            .boot_kernel(&PhpArray::new())
+            .map_err(|e| thrown(&e))
+    }
+
+    fn ensure_kernel_shutdown(&self) -> Result<(), Thrown> {
+        self.0.ensure_kernel_shutdown().map_err(|e| thrown(&e))
+    }
+}
+
+/// The arguments a data set gives a test.
+pub trait ProvidedData {
+    /// The arguments that are PHP values.
+    fn values(&self) -> Vec<Value>;
+}
+
+impl ProvidedData for Vec<Value> {
+    fn values(&self) -> Vec<Value> {
+        self.clone()
+    }
+}
+
+/// A factory: Foundry does not look into it.
+impl ProvidedData for Factory {
+    fn values(&self) -> Vec<Value> {
+        Vec::new()
+    }
+}
+
+/// `$e ?? null`, for an exception.
+impl ProvidedData for Option<Thrown> {
+    fn values(&self) -> Vec<Value> {
+        Vec::new()
+    }
+}
+
+/// A test whose events Foundry's extension gets.
+struct ExtensionTest {
+    extension: FoundryExtension,
+    method: TestMethod,
+}
+
+impl ExtensionTest {
+    /// The test `method` of the class `class`.
+    fn new(
+        class: &str,
+        method: &str,
+        kernel_test_case: Option<Rc<dyn KernelTestCaseHelper>>,
+        attributes: Vec<Attribute>,
+    ) -> Self {
+        Self {
+            extension: FoundryExtension::bootstrap(false),
+            method: TestMethod {
+                class_name: class.to_owned(),
+                method_name: method.to_owned(),
+                data_set_name: None,
+                kernel_test_case,
+                attributes,
+            },
+        }
+    }
+
+    /// The data set `data_set` of `#[DataProvider($provider)]`.
+    fn data_set<T>(&mut self, data_set: usize, provider: impl FnOnce() -> Vec<T>) -> T {
+        self.extension
+            .data_provider_method_called(&self.method)
+            .unwrap_or_else(|e| panic!("{}", fail(&e)));
+        let mut data_sets = provider();
+        self.extension
+            .data_provider_method_finished(&self.method)
+            .unwrap_or_else(|e| panic!("{}", fail(&e)));
+        self.method.data_set_name = Some(data_set.to_string());
+        data_sets.swap_remove(data_set)
+    }
+
+    /// The events before `setUp()`, and the class's `#[BeforeClass]` hook
+    /// `before_class`.
+    fn prepare(&self, before_class: impl FnOnce()) -> Result<(), Thrown> {
+        self.extension.test_suite_started(&self.method)?;
+        before_class();
+        self.extension.preparation_started(&self.method)
+    }
+
+    /// The event after `setUp()`.
+    fn prepared(&self, data: &[Value]) {
+        self.extension
+            .prepared(&self.method, data)
+            .unwrap_or_else(|e| panic!("{}", fail(&e)));
+    }
+}
+
+/// A test of a class that extends PHPUnit's `TestCase`, not
+/// `KernelTestCase`, with Foundry's extension.
+pub struct UnitTest(ExtensionTest);
+
+impl UnitTest {
+    fn new(class: &str, method: &str) -> Self {
+        fixture::register();
+        Self(ExtensionTest::new(class, method, None, Vec::new()))
+    }
+
+    fn prepare(self, data: &[Value]) -> Self {
+        self.0
+            .prepare(|| ())
+            .unwrap_or_else(|e| panic!("{}", fail(&e)));
+        self.0.prepared(data);
+        self
+    }
+
+    /// The test `method` of `class`.
+    pub fn start(class: &str, method: &str) -> Self {
+        Self::new(class, method).prepare(&[])
+    }
+
+    /// The test `method` of `class`, with the data set `data_set` of
+    /// `provider`.
+    pub fn with_data<T: ProvidedData>(
+        class: &str,
+        method: &str,
+        data_set: usize,
+        provider: impl FnOnce() -> Vec<T>,
+    ) -> (Self, T) {
+        let mut test = Self::new(class, method);
+        let data = test.0.data_set(data_set, provider);
+        (test.prepare(&data.values()), data)
+    }
+}
+
+impl Drop for UnitTest {
+    fn drop(&mut self) {
+        self.0.extension.finished();
+    }
+}
+
 /// A test class that extends `KernelTestCase`.
 pub struct TestClass {
     /// `static::class`.
@@ -93,6 +245,9 @@ pub struct TestClass {
     /// Whether a `#[BeforeClass(10)]` hook boots the kernel before the
     /// database reset.
     pub boots_kernel_before_class: bool,
+    /// With Foundry's extension, its attributes on the class and its
+    /// parents.
+    pub extension: Option<Vec<Attribute>>,
 }
 
 impl TestClass {
@@ -105,6 +260,15 @@ impl TestClass {
             environment: None,
             kernel_class: KERNEL_CLASS,
             boots_kernel_before_class: false,
+            extension: None,
+        }
+    }
+
+    /// The class `class`, with Foundry's extension and `attributes`.
+    pub fn with_extension(class: &'static str, attributes: Vec<Attribute>) -> Self {
+        Self {
+            extension: Some(attributes),
+            ..Self::new(class, Traits::None)
         }
     }
 
@@ -164,6 +328,7 @@ pub struct KernelTest {
     /// The test case (`self::getContainer()`, `self::bootKernel()`...),
     /// with what `WebTestCase` adds to `KernelTestCase`.
     pub case: Rc<WebTestCase<Hooks>>,
+    extension: Option<ExtensionTest>,
     time: Timer,
     _one_at_a_time: MutexGuard<'static, ()>,
 }
@@ -185,10 +350,12 @@ impl KernelTest {
 
     /// A test of `class`.
     pub fn start(class: &TestClass) -> Self {
-        let guard = one_at_a_time();
-        let time = timing::start(Phase::Test);
-        super::declare_fixture_classes();
-        fixture::register();
+        if class.extension.is_some() {
+            let test = Self::set_up(class, "test", &[]);
+            test.prepared();
+            return test;
+        }
+        let test = Self::declare(class);
         if matches!(
             class.traits,
             Traits::ResetDatabase | Traits::FactoriesAndResetDatabase
@@ -197,11 +364,6 @@ impl KernelTest {
             class.reset_database();
             reset.stop();
         }
-        let test = Self {
-            case: Rc::new(WebTestCase::new(class.test_case())),
-            time,
-            _one_at_a_time: guard,
-        };
         if matches!(
             class.traits,
             Traits::Factories | Traits::FactoriesAndResetDatabase
@@ -209,6 +371,103 @@ impl KernelTest {
             test.boot_foundry();
         }
         test
+    }
+
+    /// The test case of `class`, before any hook.
+    fn declare(class: &TestClass) -> Self {
+        let guard = one_at_a_time();
+        let time = timing::start(Phase::Test);
+        super::declare_fixture_classes();
+        fixture::register();
+        set_running_kernel_test_case(Some(KernelTestCaseClass {
+            class: class.class.to_owned(),
+            has_factories_trait: matches!(
+                class.traits,
+                Traits::Factories | Traits::FactoriesAndResetDatabase
+            ),
+        }));
+        Self {
+            case: Rc::new(WebTestCase::new(class.test_case())),
+            extension: None,
+            time,
+            _one_at_a_time: guard,
+        }
+    }
+
+    /// The same with Foundry's extension, for the test `method` with
+    /// `attributes`.
+    fn extension(class: &TestClass, method: &str, attributes: &[Attribute]) -> Self {
+        let mut test = Self::declare(class);
+        let mut all = class.extension.clone().unwrap_or_default();
+        all.extend_from_slice(attributes);
+        test.extension = Some(ExtensionTest::new(
+            class.class,
+            method,
+            Some(Rc::new(Helper(Rc::clone(&test.case)))),
+            all,
+        ));
+        test
+    }
+
+    /// PHPUnit's events and hooks before `setUp()`.
+    fn prepare(self, class: &TestClass) -> Self {
+        if let Some(extension) = &self.extension {
+            let reset = timing::start(Phase::ResetDatabase);
+            let result = extension.prepare(|| {
+                if class.boots_kernel_before_class {
+                    self.case
+                        .boot_kernel(&PhpArray::new())
+                        .expect("bootKernel()");
+                }
+            });
+            reset.stop();
+            result.unwrap_or_else(|e| panic!("{}", fail(&e)));
+        }
+        self
+    }
+
+    /// The test `method` (with `attributes`) of a class with Foundry's
+    /// extension, where PHPUnit calls `setUp()`: call
+    /// [`Self::prepared()`] after it.
+    pub fn set_up(class: &TestClass, method: &str, attributes: &[Attribute]) -> Self {
+        Self::extension(class, method, attributes).prepare(class)
+    }
+
+    /// The test `method` (with `attributes`) of a class with Foundry's
+    /// extension.
+    pub fn method(class: &TestClass, method: &str, attributes: &[Attribute]) -> Self {
+        let test = Self::set_up(class, method, attributes);
+        test.prepared();
+        test
+    }
+
+    /// The test is prepared: `setUp()` ran.
+    pub fn prepared(&self) {
+        if let Some(extension) = &self.extension {
+            extension.prepared(&[]);
+        }
+    }
+
+    /// The test `method` (with `attributes`) of a class with Foundry's
+    /// extension, with the data set `data_set` of `provider`.
+    pub fn with_data<T: ProvidedData>(
+        class: &TestClass,
+        method: &str,
+        attributes: &[Attribute],
+        data_set: usize,
+        provider: impl FnOnce() -> Vec<T>,
+    ) -> (Self, T) {
+        let mut test = Self::extension(class, method, attributes);
+        let data = test
+            .extension
+            .as_mut()
+            .expect("the extension")
+            .data_set(data_set, provider);
+        let test = test.prepare(class);
+        if let Some(extension) = &test.extension {
+            extension.prepared(&data.values());
+        }
+        (test, data)
     }
 
     /// `Configuration::boot()` with the test case's container.
@@ -242,8 +501,14 @@ impl KernelTest {
 
 impl Drop for KernelTest {
     fn drop(&mut self) {
-        shutdown_foundry();
-        drop(self.case.tear_down());
+        if let Some(extension) = &self.extension {
+            drop(self.case.tear_down());
+            extension.extension.finished();
+        } else {
+            shutdown_foundry();
+            drop(self.case.tear_down());
+        }
+        set_running_kernel_test_case(None);
         self.time.stop();
         timing::report();
     }

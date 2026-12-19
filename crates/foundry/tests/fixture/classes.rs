@@ -14,7 +14,7 @@ use php2rust_doctrine_orm::run_now::run_now;
 use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
 
-use super::{prop, s, text};
+use super::{prop, s, text, try_prop};
 use crate::kernel;
 
 /// `Zenstruck\Foundry\Tests\Fixture\Object1`.
@@ -101,7 +101,7 @@ pub(super) fn set(this: &Object, name: &str, value: Value) {
 
 /// A getter: `return $this->$property;`.
 pub(super) fn getter(class: &str, name: &str, property: &'static str) {
-    register_method(class, name, method(move |this, _| Ok(prop(this, property))));
+    register_method(class, name, method(move |this, _| try_prop(this, property)));
 }
 
 /// A setter: `$this->$property = $value;` (`void`), returning `$this`

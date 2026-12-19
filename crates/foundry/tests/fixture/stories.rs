@@ -52,6 +52,19 @@ pub struct ServiceStory {
     pub router: Value,
 }
 
+/// `ServiceStory::class`, a story service: PHP's `ArgumentCountError`
+/// without the container.
+pub const SERVICE_STORY_CLASS: StoryClass = StoryClass {
+    name: SERVICE_STORY,
+    new: || {
+        Err(Thrown::new(
+            "ArgumentCountError",
+            "Too few arguments to function Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\ServiceStory::__construct(), 0 passed and exactly 1 expected",
+            0,
+        ))
+    },
+};
+
 impl Story for ServiceStory {
     fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
         let host = call_method(&call_method(&self.router, "getContext")?, "getHost")?;
