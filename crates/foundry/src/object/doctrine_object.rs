@@ -11,7 +11,7 @@
 use php_value::{Object, Thrown, Value};
 use php2rust_doctrine_mongodb_odm::object::{self as document, DocumentObject};
 use php2rust_doctrine_orm::object::{self as entity, EntityObject};
-use php2rust_doctrine_persistence::php_reflection::ReflectionClass;
+use php2rust_doctrine_persistence::php_reflection::{ReflectionClass, class_does_not_exist};
 
 use crate::exception::not_ported;
 
@@ -89,6 +89,37 @@ pub(crate) fn initialize_lazy_object(object: &Object) -> Result<(), Thrown> {
         return entity.initialize();
     }
     DocumentObject::of(&**object).map_or(Ok(()), DocumentObject::initialize)
+}
+
+/// `(new ReflectionClass($class))->newLazyGhost($initializer)`.
+///
+/// # Errors
+///
+/// A `ReflectionException` for a class that is not declared.
+pub(crate) fn new_lazy_ghost(
+    class: &str,
+    initializer: impl Fn(&Object) -> Result<(), Thrown> + Send + Sync + 'static,
+) -> Result<Object, Thrown> {
+    let is_document = ReflectionClass::new(class)?
+        .new_instance_without_constructor()
+        .is_ok_and(|object| DocumentObject::of(&*object).is_some());
+    let ghost = if is_document {
+        DocumentObject::new_lazy_ghost(class, initializer)
+    } else {
+        EntityObject::new_lazy_ghost(class, move |ghost| {
+            let Some(entity) = ghost.downcast_ref::<EntityObject>() else {
+                return Ok(());
+            };
+            // PHP: the object is not lazy while its initializer runs, and is again when it fails
+            entity.set_lazy(false);
+            let result = initializer(ghost);
+            if result.is_err() {
+                entity.set_lazy(true);
+            }
+            result
+        })
+    };
+    ghost.ok_or_else(|| class_does_not_exist(class))
 }
 
 /// `ReflectionClass::resetAsLazyGhost($object, $initializer)`.

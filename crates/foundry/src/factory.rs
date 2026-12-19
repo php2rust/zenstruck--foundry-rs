@@ -409,13 +409,16 @@ impl Factory {
         definition: Arc<dyn FactoryDefinition>,
         attributes: Attributes,
     ) -> Result<Self, Thrown> {
-        let definition = if Configuration::is_booted() {
-            Configuration::instance()?
-                .factories
-                .get(definition.factory_class())?
-                .unwrap_or(definition)
+        let registry = if Configuration::is_booted() {
+            Some(Arc::clone(&Configuration::instance()?.factories))
         } else {
-            definition
+            None
+        };
+        let definition = match &registry {
+            Some(registry) => registry
+                .get(definition.factory_class())?
+                .unwrap_or(definition),
+            None => definition,
         };
 
         let factory = Self {
@@ -433,6 +436,10 @@ impl Factory {
             inverse_relationship_callbacks: InverseRelationshipCallbacks::default(),
             skip_inverse_wiring_fields: Vec::new(),
             autorefresh_enabled: None,
+        };
+        let factory = match registry {
+            Some(registry) => registry.prepare(factory)?,
+            None => factory,
         };
 
         let definition = Arc::clone(&factory.definition);

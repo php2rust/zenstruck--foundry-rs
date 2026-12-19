@@ -107,9 +107,14 @@ pub fn flush_after<T>(callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T,
 }
 
 /// `repository($class)`.
+///
+/// Where PHP throws `FoundryNotBooted` here, the first use of the
+/// repository does.
 #[must_use]
 pub fn repository(class: &str) -> RepositoryDecorator {
-    RepositoryDecorator::new(class)
+    let in_memory = Configuration::instance()
+        .is_ok_and(|configuration| configuration.is_in_memory_enabled());
+    RepositoryDecorator::new(class).with_in_memory(in_memory)
 }
 
 /// `disable_persisting()`.

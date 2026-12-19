@@ -2,9 +2,6 @@
 //! ([`FactoryKind::Object`], and what `PersistentObjectFactory`
 //! inherits): instantiation with hooks, the instantiator, reused objects.
 //!
-//! Not ported: proxies (`ProxyGenerator::unwrap()` leaves an object as it
-//! is).
-//!
 //! [`FactoryKind::Object`]: crate::factory::FactoryKind::Object
 //!
 //! Upstream: zenstruck/foundry src/ObjectFactory.php
@@ -23,6 +20,7 @@ use crate::configuration::Configuration;
 use crate::factory::{
     AfterInstantiate, Attributes, BeforeInstantiate, Factory, OBJECT_FACTORY, debug_type, ordered,
 };
+use crate::object::doctrine_object::initialize_lazy_object;
 use crate::object::event;
 use crate::object::hydrator::Hydrator;
 use crate::object::instantiator::InstantiatorCallable;
@@ -123,7 +121,7 @@ impl Factory {
                 ));
             };
 
-            // ProxyGenerator::unwrap($object, withAutoRefresh: false): no proxies here
+            initialize_lazy_object(object)?;
 
             if Self::of_object(object).is_some() {
                 return Err(Thrown::new(

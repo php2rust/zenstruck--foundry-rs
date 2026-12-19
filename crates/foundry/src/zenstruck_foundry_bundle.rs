@@ -6,8 +6,6 @@
 //! container's class registry. `PHP_VERSION_ID` is 8.4 (the oracle's
 //! PHP). Kernels with symfony/maker-bundle are refused:
 //! `config/makers.php` is not ported.
-//! `boot()` (`Configuration::boot()`) is not ported yet: it needs Foundry's
-//! run-time services.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -32,6 +30,7 @@ use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, attribute_argument,
 };
 use symfony_dependency_injection::container_builder::AttributeConfiguratorReflector;
+use symfony_dependency_injection::container_interface::ContainerInterface;
 use symfony_dependency_injection::extension::ConfigurableExtensionInterface;
 use symfony_dependency_injection::kernel::AbstractBundleSubclass;
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
@@ -43,7 +42,9 @@ use symfony_finder::{embedded, fs};
 use symfony_http_kernel::bundle::AbstractBundle;
 
 use crate::config::{self, ORM_RESETTER};
+use crate::configuration::{Configuration, Instance};
 use crate::dependency_injection::{AsFixtureStoryCompilerPass, InMemoryCompilerPass};
+use crate::in_memory::IN_MEMORY_REPOSITORY;
 use crate::mongo::mongo_schema_resetter::MONGO_RESETTER;
 use crate::services;
 
@@ -58,7 +59,6 @@ const FILE: &str = "zenstruck/foundry/src/ZenstruckFoundryBundle.php";
 
 const FACTORY: &str = "Zenstruck\\Foundry\\Factory";
 const STORY: &str = "Zenstruck\\Foundry\\Story";
-const IN_MEMORY_REPOSITORY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryRepository";
 const AS_FIXTURE: &str = "Zenstruck\\Foundry\\Attribute\\AsFixture";
 const AS_FOUNDRY_HOOK: &str = "Zenstruck\\Foundry\\Attribute\\AsFoundryHook";
 const EVENT: &str = "Zenstruck\\Foundry\\Object\\Event\\Event";
@@ -480,6 +480,23 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
 }
 
 impl AbstractBundleSubclass for ZenstruckFoundryBundle {
+    fn boot(&self, container: Option<&Arc<dyn ContainerInterface>>) -> Result<()> {
+        if let Some(container) = container
+            && !Configuration::is_booted()
+        {
+            let configuration = container
+                .get(
+                    ".zenstruck_foundry.configuration",
+                    InvalidBehavior::Exception,
+                )?
+                .unwrap_or_default();
+            Configuration::boot(Instance::Configuration(
+                services::configuration_of(&configuration).map_err(|e| services::error(&e))?,
+            ));
+        }
+        Ok(())
+    }
+
     fn build(&self, container: &mut ContainerBuilder) -> Result<()> {
         // Rust only: the bundle's run-time classes get their Rust
         // constructors, as PHP's autoloader finds them once the bundle is

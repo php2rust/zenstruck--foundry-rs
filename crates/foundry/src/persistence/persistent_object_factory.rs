@@ -3,8 +3,6 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: the in-memory repositories and data providers.
-//!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistentObjectFactory.php
@@ -24,6 +22,7 @@ use super::doctrine_events_scope::DoctrineEventsScope;
 use super::event;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
+use super::proxy_generator;
 use super::relationship::RelationshipMetadata;
 use super::repository_assertions::RepositoryAssertions;
 use super::repository_decorator::RepositoryDecorator;
@@ -68,8 +67,10 @@ impl Factory {
     pub fn repository(
         definition: &Arc<dyn FactoryDefinition>,
     ) -> Result<RepositoryDecorator, Thrown> {
-        Configuration::instance()?.assert_persistence_enabled()?;
-        Ok(RepositoryDecorator::new(definition.class()))
+        let configuration = Configuration::instance()?;
+        configuration.assert_persistence_enabled()?;
+        Ok(RepositoryDecorator::new(definition.class())
+            .with_in_memory(configuration.is_in_memory_enabled()))
     }
 
     /// `PersistentObjectFactory::assert()`.
@@ -442,7 +443,15 @@ impl Factory {
     fn do_create(&self, attributes: Attributes) -> Result<Object, Thrown> {
         let configuration = Configuration::instance()?;
 
+        if configuration.in_a_data_provider()
+            && (self.is_persisting()? || configuration.is_in_memory_enabled())
+        {
+            return proxy_generator::wrap_factory(&self.with(attributes));
+        }
+
         let object = self.object_create(attributes)?;
+
+        // `throwIfCannotCreateObject()` throws before PHP 8.4 only
 
         if self.persist_mode()? != PersistMode::Persist {
             return Ok(object);
@@ -469,8 +478,9 @@ impl Factory {
     ) -> Result<Value, Thrown> {
         let configuration = Configuration::instance()?;
         if !configuration.is_persistence_available() {
-            // ProxyGenerator::unwrap(): no proxies here
-            return self.object_normalize_parameter(field, value);
+            let value = self.object_normalize_parameter(field, value)?;
+            proxy_generator::unwrap(&value)?;
+            return Ok(value);
         }
 
         let mut value = value;
@@ -498,7 +508,9 @@ impl Factory {
             value = factory.value();
         }
 
-        self.object_normalize_parameter(field, value)
+        let value = self.object_normalize_parameter(field, value)?;
+        proxy_generator::unwrap(&value)?;
+        Ok(value)
     }
 
     /// `PersistentObjectFactory::normalizeCollection($field, $collection)`.

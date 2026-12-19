@@ -4,9 +4,6 @@
 //! these. [`ZenstruckFoundryBundle`](crate::ZenstruckFoundryBundle)'s
 //! `build()` adds them to the container's classes.
 //!
-//! The services that the ported code does not use (the in-memory
-//! registries) are objects of their class that hold nothing.
-//!
 //! Upstream: none
 
 #![expect(
@@ -34,8 +31,10 @@ use crate::command::load_fixtures_command::LoadFixturesCommand;
 pub use crate::config::ORM_RESETTER;
 use crate::configuration::{AutoRefresh, Configuration};
 use crate::factory::FactoryDefinition;
-use crate::factory_registry::FactoryRegistry;
+use crate::factory_registry::{FactoryRegistry, FactoryRegistryInterface};
 use crate::faker_adapter::FakerAdapter;
+use crate::in_memory::in_memory_factory_registry::InMemoryFactoryRegistry;
+use crate::in_memory::in_memory_repository_registry::InMemoryRepositoryRegistry;
 use crate::mongo::mongo_persistence_strategy::MongoPersistenceStrategy;
 pub use crate::mongo::mongo_schema_resetter::MONGO_RESETTER;
 use crate::mongo::mongo_schema_resetter::MongoSchemaResetter;
@@ -57,9 +56,6 @@ use crate::story::{GlobalStory, STORY, Story, StoryRegistry, StoryServices};
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
-const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
-const IN_MEMORY_REPOSITORY_REGISTRY: &str =
-    "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
 const KERNEL_INTERFACE: &str = "Symfony\\Component\\HttpKernel\\KernelInterface";
 const FACTORY_REGISTRY_INTERFACE: &str = "Zenstruck\\Foundry\\FactoryRegistryInterface";
 /// The classes of fakerphp/faker that the services use: PHP autoloads
@@ -77,12 +73,8 @@ pub struct ResetterService {
     pub before_each_test: Option<Arc<dyn BeforeEachTestResetter>>,
 }
 
-/// A service of a class the port does not use: it holds nothing.
-#[derive(Debug)]
-pub struct NotUsed;
-
 /// A thrown PHP error as the container's error.
-fn error(e: &Thrown) -> Error {
+pub(crate) fn error(e: &Thrown) -> Error {
     Error::new(
         ErrorKind::Other(e.class.clone()),
         e.message.to_string_lossy().into_owned(),
@@ -90,7 +82,7 @@ fn error(e: &Thrown) -> Error {
 }
 
 /// A container error as a thrown PHP error.
-fn thrown(e: &Error) -> Thrown {
+pub(crate) fn thrown(e: &Error) -> Thrown {
     Thrown::new(e.class(), e.message(), e.code())
 }
 
@@ -301,7 +293,7 @@ fn register_events(registry: &mut ClassRegistry) {
 fn register_configuration(registry: &mut ClassRegistry) {
     add(registry, Configuration::CLASS, |arguments| {
         let class = Configuration::CLASS;
-        let factories = required::<FactoryRegistry>(
+        let factories = required::<dyn FactoryRegistryInterface>(
             arguments,
             class,
             0,
@@ -328,6 +320,24 @@ fn register_configuration(registry: &mut ClassRegistry) {
             ),
         };
         let flush_once = argument(arguments, 5, "flushOnce").is_truthy();
+        let in_memory_repository_registry = match argument(
+            arguments,
+            6,
+            "inMemoryRepositoryRegistry",
+        ) {
+            Value::Null => None,
+            value => Some(
+                ServiceObject::<InMemoryRepositoryRegistry>::of(&value).ok_or_else(|| {
+                    type_error(
+                        class,
+                        6,
+                        "inMemoryRepositoryRegistry",
+                        "?Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry",
+                        &value,
+                    )
+                })?,
+            ),
+        };
         let has_tracker = match argument(arguments, 7, "persistedObjectsTracker") {
             Value::Null => false,
             Value::Object(tracker) if tracker.class() == PersistedObjectsTracker::CLASS => true,
@@ -355,6 +365,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
             stories,
             persistence,
             flush_once,
+            in_memory_repository_registry,
             AutoRefresh {
                 has_tracker,
                 enabled,
@@ -456,11 +467,15 @@ fn register_configuration(registry: &mut ClassRegistry) {
             Arc::new(StoryRegistry::new(services, global_stories, bundle_enabled)),
         ))
     });
-    add(registry, IN_MEMORY_REPOSITORY_REGISTRY, |_arguments| {
+    add(registry, InMemoryRepositoryRegistry::CLASS, |arguments| {
         Ok(ServiceObject::value(
-            IN_MEMORY_REPOSITORY_REGISTRY,
+            InMemoryRepositoryRegistry::CLASS,
             &[],
-            Arc::new(NotUsed),
+            Arc::new(InMemoryRepositoryRegistry::new(argument(
+                arguments,
+                0,
+                "inMemoryRepositories",
+            ))),
         ))
     });
     add(registry, FactoryRegistry::CLASS, |arguments| {
@@ -468,26 +483,27 @@ fn register_configuration(registry: &mut ClassRegistry) {
             argument(arguments, 0, "factories"),
             ServiceObject::<dyn FactoryDefinition>::of,
         );
+        let registry: Arc<dyn FactoryRegistryInterface> = Arc::new(FactoryRegistry::new(factories));
         Ok(ServiceObject::value(
             FactoryRegistry::CLASS,
             &[FACTORY_REGISTRY_INTERFACE],
-            Arc::new(FactoryRegistry::new(factories)),
+            registry,
         ))
     });
-    // `InMemoryFactoryRegistry::get()` is the decorated registry's while
-    // in-memory repositories are not enabled (they are not ported)
-    add(registry, IN_MEMORY_FACTORY_REGISTRY, |arguments| {
-        let decorated = required::<FactoryRegistry>(
+    add(registry, InMemoryFactoryRegistry::CLASS, |arguments| {
+        let decorated = required::<dyn FactoryRegistryInterface>(
             arguments,
-            IN_MEMORY_FACTORY_REGISTRY,
+            InMemoryFactoryRegistry::CLASS,
             0,
             "decorated",
             FACTORY_REGISTRY_INTERFACE,
         )?;
+        let registry: Arc<dyn FactoryRegistryInterface> =
+            Arc::new(InMemoryFactoryRegistry::new(decorated));
         Ok(ServiceObject::value(
-            IN_MEMORY_FACTORY_REGISTRY,
+            InMemoryFactoryRegistry::CLASS,
             &[FACTORY_REGISTRY_INTERFACE],
-            decorated,
+            registry,
         ))
     });
 }

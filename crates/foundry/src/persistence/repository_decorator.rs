@@ -5,7 +5,7 @@
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
 //! as php2rust-value has none.
 //!
-//! Not ported: the in-memory repositories and proxies.
+//! Not ported: proxies.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -25,9 +25,11 @@ use php2rust_doctrine_persistence::ObjectRepository;
 use rand::Rng;
 
 use super::persisted_objects_tracker::PersistedObjectsTracker;
+use super::proxy_generator;
 use super::repository_assertions::RepositoryAssertions;
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory, FactoryKind};
+use crate::in_memory::in_memory_doctrine_object_repository_adapter::InMemoryDoctrineObjectRepositoryAdapter;
 
 /// `Zenstruck\Foundry\Persistence\Exception\NotEnoughObjects`.
 const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\NotEnoughObjects";
@@ -44,6 +46,7 @@ fn track(objects: &[Object]) -> Result<(), Thrown> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositoryDecorator {
     class: String,
+    in_memory: bool,
 }
 
 impl RepositoryDecorator {
@@ -55,7 +58,15 @@ impl RepositoryDecorator {
     pub fn new(class: impl Into<String>) -> Self {
         Self {
             class: class.into(),
+            in_memory: false,
         }
+    }
+
+    /// `new RepositoryDecorator($class, $inMemory)`.
+    #[must_use]
+    pub const fn with_in_memory(mut self, in_memory: bool) -> Self {
+        self.in_memory = in_memory;
+        self
     }
 
     /// `assert()`.
@@ -127,6 +138,7 @@ impl RepositoryDecorator {
         {
             return self.find_one_by(criteria);
         }
+        proxy_generator::unwrap(id)?;
         let object = self.inner()?.find(id)?;
 
         if let Some(object) = &object {
@@ -207,6 +219,10 @@ impl RepositoryDecorator {
     ///
     /// What the repository throws.
     pub fn count(&self, criteria: &PhpArray) -> Result<usize, Thrown> {
+        if self.in_memory {
+            return Ok(self.inner()?.find_by(criteria, None, None, None)?.len());
+        }
+
         let om = Configuration::instance()?
             .persistence()?
             .object_manager_for(&self.class)?;
@@ -344,8 +360,14 @@ impl RepositoryDecorator {
     /// # Errors
     ///
     /// `PersistenceNotAvailable`, `NoPersistenceStrategy`, or what
-    /// Doctrine throws.
+    /// Doctrine or an in-memory repository throws.
     pub fn inner(&self) -> Result<Arc<dyn ObjectRepository>, Thrown> {
+        if self.in_memory {
+            return Ok(Arc::new(InMemoryDoctrineObjectRepositoryAdapter::new(
+                &self.class,
+            )?));
+        }
+
         Configuration::instance()?
             .persistence()?
             .repository_for(&self.class)
@@ -373,7 +395,8 @@ impl RepositoryDecorator {
                     .embeddable_properties_for(object, self.get_class_name())?,
                 _ => None,
             };
-            let Some(embeddable_props) = embeddable_props else {
+            // embeddables should not be expanded in memory
+            let Some(embeddable_props) = embeddable_props.filter(|_| !self.in_memory) else {
                 normalized.insert(key.clone(), value);
                 continue;
             };

@@ -4,6 +4,8 @@
 //!
 //! Upstream: zenstruck/foundry src/Exception/FoundryNotBooted.php src/Exception/PersistenceDisabled.php src/Exception/PersistenceNotAvailable.php src/Persistence/Exception/NoPersistenceStrategy.php src/Persistence/Exception/ObjectHasUnsavedChanges.php src/Persistence/Exception/ObjectNoLongerExist.php
 
+pub mod factories_trait_not_used;
+
 use php_value::Thrown;
 
 /// `new FoundryNotBooted()` (no PHPUnit extension).

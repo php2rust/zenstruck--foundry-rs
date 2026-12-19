@@ -10,6 +10,7 @@ pub mod persisted_objects_tracker;
 pub mod persistence_manager;
 pub mod persistence_strategy;
 pub mod persistent_object_factory;
+pub mod proxy_generator;
 pub mod relationship;
 pub mod repository_assertions;
 pub mod repository_decorator;

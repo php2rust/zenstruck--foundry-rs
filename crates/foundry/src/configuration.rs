@@ -3,8 +3,6 @@
 //! The static instance of the PHP class is per thread here: each Rust
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
-//! Not ported: the in-memory repositories and data providers.
-//!
 //! Upstream: zenstruck/foundry src/Configuration.php
 
 #![expect(
@@ -15,6 +13,7 @@
 use std::cell::RefCell;
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use faker::Generator;
 use php_value::{Thrown, Value};
@@ -23,12 +22,17 @@ use symfony_event_dispatcher::{
     ContractsEventDispatcherInterface as EventDispatcherInterface, EventObject,
 };
 
-use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not_available};
-use crate::factory_registry::FactoryRegistry;
+use crate::exception::{
+    factories_trait_not_used, foundry_not_booted, persistence_disabled, persistence_not_available,
+};
+use crate::factory_registry::FactoryRegistryInterface;
 use crate::faker_adapter::FakerAdapter;
+use crate::in_memory::in_memory_repository_registry::InMemoryRepositoryRegistry;
+use crate::in_memory::no_in_memory_repository_registry;
 use crate::object::instantiator::InstantiatorCallable;
 use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
+use crate::phpunit::foundry_extension::FoundryExtension;
 use crate::story::StoryRegistry;
 
 /// `$persistedObjectsTracker` and `$enableAutoRefreshWithLazyObjects`.
@@ -43,7 +47,7 @@ pub struct AutoRefresh {
 /// `Zenstruck\Foundry\Configuration`.
 pub struct Configuration {
     /// `$factories`.
-    pub factories: Arc<FactoryRegistry>,
+    pub factories: Arc<dyn FactoryRegistryInterface>,
     /// `$fakerAdapter`.
     pub faker_adapter: Arc<FakerAdapter>,
     /// `$instantiator`.
@@ -53,8 +57,13 @@ pub struct Configuration {
     persistence: Option<Arc<PersistenceManager>>,
     /// `$flushOnce`.
     pub flush_once: bool,
+    in_memory_repository_registry: Option<Arc<InMemoryRepositoryRegistry>>,
     auto_refresh: AutoRefresh,
     event_dispatcher: Option<Value>,
+    /// `$bootedForDataProvider`.
+    booted_for_data_provider: AtomicBool,
+    /// `$inMemory`.
+    in_memory: AtomicBool,
 }
 
 impl fmt::Debug for Configuration {
@@ -84,17 +93,19 @@ impl Configuration {
     pub const CLASS: &'static str = "Zenstruck\\Foundry\\Configuration";
 
     /// `new Configuration($factories, $fakerAdapter, $instantiator,
-    /// $stories, $persistence, $flushOnce, ..., $persistedObjectsTracker,
-    /// $enableAutoRefreshWithLazyObjects, $eventDispatcher)`.
+    /// $stories, $persistence, $flushOnce, $inMemoryRepositoryRegistry,
+    /// $persistedObjectsTracker, $enableAutoRefreshWithLazyObjects,
+    /// $eventDispatcher)`.
     #[must_use]
     #[expect(clippy::too_many_arguments, reason = "upstream's constructor")]
     pub const fn new(
-        factories: Arc<FactoryRegistry>,
+        factories: Arc<dyn FactoryRegistryInterface>,
         faker_adapter: Arc<FakerAdapter>,
         instantiator: InstantiatorCallable,
         stories: Arc<StoryRegistry>,
         persistence: Option<Arc<PersistenceManager>>,
         flush_once: bool,
+        in_memory_repository_registry: Option<Arc<InMemoryRepositoryRegistry>>,
         auto_refresh: AutoRefresh,
         event_dispatcher: Option<Value>,
     ) -> Self {
@@ -105,8 +116,11 @@ impl Configuration {
             stories,
             persistence,
             flush_once,
+            in_memory_repository_registry,
             auto_refresh,
             event_dispatcher,
+            booted_for_data_provider: AtomicBool::new(false),
+            in_memory: AtomicBool::new(false),
         }
     }
 
@@ -191,18 +205,36 @@ impl Configuration {
             })
     }
 
-    /// `inADataProvider()`: data providers are not ported.
+    /// `inADataProvider()`.
     #[must_use]
-    #[expect(clippy::unused_self, reason = "upstream's instance method")]
-    pub const fn in_a_data_provider(&self) -> bool {
-        false
+    pub fn in_a_data_provider(&self) -> bool {
+        self.booted_for_data_provider.load(Ordering::Relaxed)
     }
 
-    /// `isInMemoryEnabled()`: in-memory repositories are not ported.
+    /// `$inMemoryRepositoryRegistry`.
     #[must_use]
-    #[expect(clippy::unused_self, reason = "upstream's instance method")]
-    pub const fn is_in_memory_enabled(&self) -> bool {
-        false
+    pub const fn in_memory_repository_registry(&self) -> Option<&Arc<InMemoryRepositoryRegistry>> {
+        self.in_memory_repository_registry.as_ref()
+    }
+
+    /// `enableInMemory()`.
+    ///
+    /// # Errors
+    ///
+    /// `CannotEnableInMemory` without an in-memory repository registry.
+    pub fn enable_in_memory(&self) -> Result<(), Thrown> {
+        if self.in_memory_repository_registry.is_none() {
+            return Err(no_in_memory_repository_registry());
+        }
+
+        self.in_memory.store(true, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// `isInMemoryEnabled()`.
+    #[must_use]
+    pub fn is_in_memory_enabled(&self) -> bool {
+        self.in_memory.load(Ordering::Relaxed)
     }
 
     /// `Configuration::instance()`.
@@ -214,6 +246,12 @@ impl Configuration {
         let instance = INSTANCE
             .with_borrow(Clone::clone)
             .ok_or_else(foundry_not_booted)?;
+
+        if !FoundryExtension::is_enabled() {
+            factories_trait_not_used::throw_if_coming_from_kernel_test_case_without_factories_trait(
+            );
+        }
+
         match instance {
             Instance::Configuration(configuration) => Ok(configuration),
             Instance::Closure(closure) => closure(),
@@ -244,6 +282,23 @@ impl Configuration {
     /// `Configuration::boot($configuration)`.
     pub fn boot(configuration: Instance) {
         INSTANCE.with_borrow_mut(|instance| *instance = Some(configuration));
+    }
+
+    /// `Configuration::bootForDataProvider($configuration)`.
+    ///
+    /// # Errors
+    ///
+    /// What the boot closure throws.
+    pub fn boot_for_data_provider(configuration: Instance) -> Result<(), Thrown> {
+        let configuration = match configuration {
+            Instance::Configuration(configuration) => configuration,
+            Instance::Closure(closure) => closure()?,
+        };
+        configuration
+            .booted_for_data_provider
+            .store(true, Ordering::Relaxed);
+        Self::boot(Instance::Configuration(configuration));
+        Ok(())
     }
 
     /// `Configuration::shutdown()`.

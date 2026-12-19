@@ -87,6 +87,7 @@ impl UnitTestConfig {
             Arc::new(StoryRegistry::without_services(false)),
             None,
             false,
+            None,
             AutoRefresh::default(),
             None,
         )
