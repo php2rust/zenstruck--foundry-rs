@@ -102,18 +102,7 @@ pub fn new_lazy_ghost(
     let ghost = if is_document {
         DocumentObject::new_lazy_ghost(class, initializer)
     } else {
-        EntityObject::new_lazy_ghost(class, move |ghost| {
-            let Some(entity) = ghost.downcast_ref::<EntityObject>() else {
-                return Ok(());
-            };
-            // PHP: the object is not lazy while its initializer runs, and is again when it fails
-            entity.set_lazy(false);
-            let result = initializer(ghost);
-            if result.is_err() {
-                entity.set_lazy(true);
-            }
-            result
-        })
+        EntityObject::new_lazy_ghost(class, initializer)
     };
     ghost.ok_or_else(|| class_does_not_exist(class))
 }
@@ -122,16 +111,19 @@ pub fn new_lazy_ghost(
 ///
 /// # Errors
 ///
-/// A `LogicException` for an entity: the ORM port's objects cannot become
-/// lazy again. PHP's error for an object that is lazy already.
+/// PHP's error for an object that is lazy already, or whose initializer
+/// is running. A `LogicException` for an object of neither port.
 pub fn reset_as_lazy_ghost(
     object: &Object,
     initializer: impl Fn(&Object) -> Result<(), Thrown> + Send + Sync + 'static,
 ) -> Result<(), Thrown> {
+    if let Some(entity) = object.downcast_ref::<EntityObject>() {
+        return entity.reset_as_lazy_ghost(initializer);
+    }
     DocumentObject::of(&**object).map_or_else(
         || {
             Err(not_ported(&format!(
-                "Auto-refresh of \"{}\" (ReflectionClass::resetAsLazyGhost() of an entity)",
+                "Auto-refresh of \"{}\" (ReflectionClass::resetAsLazyGhost() of an object that is no entity or document)",
                 object.class()
             )))
         },
