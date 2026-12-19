@@ -1,7 +1,7 @@
 <?php
 
-// Records PHP's mt_rand() sequences and Faker's names, words and cities
-// for seeds, for crates/faker/tests/data/faker.json.
+// Records PHP's mt_rand() sequences and Faker's names, words, cities, sentences
+// and UUIDs for seeds, for crates/faker/tests/data/faker.json.
 
 require '/oracle/vendor/autoload.php';
 
@@ -51,6 +51,14 @@ foreach ($seeds as $seed) {
     $values[] = $faker->cityPrefix();
     $values[] = $faker->citySuffix();
     $values[] = $faker->randomElement(['a', 'b', 'c']);
+    for ($i = 0; $i < 10; ++$i) {
+        $values[] = $faker->sentence();
+    }
+    $values[] = $faker->sentence(3, false);
+    $values[] = $faker->sentence(0);
+    for ($i = 0; $i < 5; ++$i) {
+        $values[] = $faker->uuid();
+    }
     $words[] = ['seed' => $seed, 'values' => $values];
 }
 

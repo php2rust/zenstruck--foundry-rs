@@ -7,3 +7,4 @@ pub mod base;
 pub mod en_us;
 pub mod lorem;
 pub mod person;
+pub mod uuid;

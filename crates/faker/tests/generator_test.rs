@@ -53,8 +53,8 @@ fn unknown_format() {
     );
 }
 
-/// What the port makes after `seed($seed)`: `word()`, `city()` and
-/// `randomElement()`, as the recorder calls them.
+/// What the port makes after `seed($seed)`: `word()`, `city()`,
+/// `randomElement()`, `sentence()` and `uuid()`, as the recorder calls them.
 fn words(seed: i64) -> Vec<Value> {
     let faker = Factory::create();
     faker.seed(Some(seed));
@@ -64,6 +64,10 @@ fn words(seed: i64) -> Vec<Value> {
         values.push(Value::from(faker.format(format).expect(format)));
     }
     values.push(Value::from(faker.random_element(&["a", "b", "c"])));
+    values.extend((0..10).map(|_| Value::from(faker.sentence(6, true))));
+    values.push(Value::from(faker.sentence(3, false)));
+    values.push(Value::from(faker.sentence(0, true)));
+    values.extend((0..5).map(|_| Value::from(faker.uuid())));
     values
 }
 
