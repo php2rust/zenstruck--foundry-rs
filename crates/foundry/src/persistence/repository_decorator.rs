@@ -5,7 +5,7 @@
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
 //! as php2rust-value has none.
 //!
-//! Not ported: proxies.
+//! Not ported: proxy classes.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!

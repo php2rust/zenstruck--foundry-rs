@@ -1,10 +1,6 @@
 //! Port of `PersistenceStrategy`: how the persistence manager reaches the
-//! object managers of one kind of persistence (the ORM here).
-//!
-//! The methods of the abstract class that the ported factories do not
-//! call are not ported (`truncate()`, `managedNamespaces()`,
-//! `embeddablePropertiesFor()`); `disableDoctrineEvents()` fails unless a
-//! strategy gives it.
+//! object managers of one kind of persistence (the ORM or the MongoDB
+//! ODM).
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceStrategy.php
 

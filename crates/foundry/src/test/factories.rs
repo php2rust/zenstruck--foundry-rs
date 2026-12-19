@@ -4,8 +4,9 @@
 //! A Rust test calls [`boot_foundry`] (a `KernelTestCase`) or
 //! [`boot_foundry_for_unit_test`] (another test case) where PHPUnit runs
 //! the `#[Before]` hook, and [`shutdown_foundry`] where it runs the
-//! `#[After]` one. The PHPUnit extension (`FoundryExtension`) is not
-//! ported.
+//! `#[After]` one. A test class with the PHPUnit extension calls
+//! [`FoundryExtension`](crate::phpunit::foundry_extension::FoundryExtension)
+//! instead: the trait does nothing then.
 //!
 //! Upstream: zenstruck/foundry src/Test/Factories.php
 
