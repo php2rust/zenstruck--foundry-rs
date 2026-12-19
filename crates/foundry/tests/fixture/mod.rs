@@ -8,7 +8,9 @@
 pub mod classes;
 pub mod doctrine_events;
 pub mod edge_cases;
+pub mod events;
 pub mod factories;
+pub mod reset_database;
 pub mod stories;
 
 use std::fmt::Debug;

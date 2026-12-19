@@ -20,6 +20,8 @@
 //   ones of tests/Fixture/config), the public services of the compiled
 //   container with the class of each, or the class and message of what
 //   the compilation throws;
+// - "reset_database": the same for the kernel of the reset-database test
+//   suite (tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php);
 // - "classes": every class PHP declared once the containers were
 //   compiled and the fixture classes loaded (lib/declared_classes.php);
 // - "orm_classes": the fixture classes (tests/Fixture/Entity, Model and
@@ -47,6 +49,7 @@ namespace {
     use Symfony\Component\DependencyInjection\Definition;
     use Symfony\Component\Filesystem\Filesystem;
     use Zenstruck\Foundry\Tests\Fixture\FoundryTestKernel;
+    use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\ResetDatabaseTestKernel;
     use Zenstruck\Foundry\Tests\Fixture\TestKernel;
 
     const PROJECT = '/tmp/foundry';
@@ -136,21 +139,18 @@ namespace {
         $environments[] = basename($file, '.yaml');
     }
 
-    $compiled = [];
-    foreach ($environments as $environment) {
-        $kernel = new TestKernel($environment, true);
-        $compile = \Closure::bind(static function (TestKernel $kernel): ContainerBuilder {
-            $kernel->initializeBundles();
-            $container = $kernel->buildContainer();
-            $container->compile();
+    $compile = \Closure::bind(static function (FoundryTestKernel $kernel): ContainerBuilder {
+        $kernel->initializeBundles();
+        $container = $kernel->buildContainer();
+        $container->compile();
 
-            return $container;
-        }, null, TestKernel::class);
+        return $container;
+    }, null, FoundryTestKernel::class);
+    $record = static function (FoundryTestKernel $kernel) use ($compile, $load, $root): array {
         try {
             $container = $compile($kernel);
         } catch (\Throwable $e) {
-            $compiled[$environment] = ['throws', $e::class, $root($e->getMessage())];
-            continue;
+            return ['throws', $e::class, $root($e->getMessage())];
         }
         $load($container->getDefinitions());
         $services = [];
@@ -160,8 +160,14 @@ namespace {
             }
         }
         ksort($services);
-        $compiled[$environment] = ['services', $services];
+
+        return ['services', $services];
+    };
+    $compiled = [];
+    foreach ($environments as $environment) {
+        $compiled[$environment] = $record(new TestKernel($environment, true));
     }
+    $resetDatabase = $record(new ResetDatabaseTestKernel('test', true));
 
     // The kernel booted, as KernelTestCase boots it, with every mapping
     // loaded.
@@ -204,6 +210,7 @@ namespace {
         ],
         'legacy_proxy' => FoundryTestKernel::canUseLegacyProxy(),
         'environments' => $compiled,
+        'reset_database' => $resetDatabase,
     ] as $key => $value) {
         echo $json($key), ': ', $json($value, JSON_PRETTY_PRINT), ",\n";
     }

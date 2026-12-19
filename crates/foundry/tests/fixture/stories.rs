@@ -1,7 +1,7 @@
 //! The stories of `tests/Fixture/Stories/`: each PHP story class is a
 //! [`StoryClass`] and its [`Story`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Stories/EntityStory.php tests/Fixture/Stories/EntityPoolStory.php tests/Fixture/Stories/ObjectStory.php tests/Fixture/Stories/PersistenceDisabledStory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Stories/EntityStory.php tests/Fixture/Stories/EntityPoolStory.php tests/Fixture/Stories/ObjectStory.php tests/Fixture/Stories/PersistenceDisabledStory.php tests/Fixture/Stories/GlobalStory.php tests/Fixture/Stories/GlobalInvokableService.php tests/Fixture/Stories/Fixtures/FixtureStory.php tests/Fixture/Stories/Fixtures/FixtureInGroupStory.php tests/Fixture/Stories/Fixtures/FixtureUsingAnotherFixtureStory.php tests/Fixture/Stories/Fixtures/FailingFixtureStory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -11,8 +11,9 @@
 use std::sync::Arc;
 
 use foundry::factory::{Attributes, Factory};
+use foundry::persistence::functions::persist;
 use foundry::story::{Story, StoryClass, StoryObject};
-use php_value::{PhpArray, Thrown, Value, php_array};
+use php_value::{PhpArray, PhpObject, Thrown, Value, php_array};
 
 use super::factories::{GenericEntityFactory, Object1Factory};
 
@@ -175,3 +176,126 @@ pub const PERSISTENCE_DISABLED_STORY: StoryClass = StoryClass {
     name: "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\PersistenceDisabledStory",
     new: || Ok(Box::new(PersistenceDisabledStory)),
 };
+
+/// `GlobalEntity::class`.
+pub const GLOBAL_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\GlobalEntity";
+
+/// `final class GlobalStory extends Story` (its ORM part: MongoDB is not
+/// configured).
+struct GlobalStory;
+
+impl Story for GlobalStory {
+    fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
+        let global_entity = Value::Object(persist(GLOBAL_ENTITY, Attributes::default())?);
+        story.add_state(
+            "globalEntity",
+            global_entity.clone(),
+            Some("globalEntities"),
+        )?;
+        story.add_state(
+            "globalEntitiesArray",
+            Value::Array(PhpArray::list(vec![global_entity])),
+            None,
+        )?;
+        Ok(())
+    }
+}
+
+/// `GlobalStory::class`.
+pub const GLOBAL_STORY: StoryClass = StoryClass {
+    name: "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\GlobalStory",
+    new: || Ok(Box::new(GlobalStory)),
+};
+
+/// `GlobalInvokableService::class`.
+pub const GLOBAL_INVOKABLE_SERVICE: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\GlobalInvokableService";
+
+/// `final class GlobalInvokableService` (its ORM part).
+#[derive(Debug)]
+pub struct GlobalInvokableService;
+
+impl PhpObject for GlobalInvokableService {
+    fn class(&self) -> &str {
+        GLOBAL_INVOKABLE_SERVICE
+    }
+
+    fn properties(&self) -> PhpArray {
+        PhpArray::new()
+    }
+
+    fn call_method(&self, name: &str, _arguments: &[Value]) -> Option<Result<Value, Thrown>> {
+        name.eq_ignore_ascii_case("__invoke")
+            .then(|| persist(GLOBAL_ENTITY, Attributes::default()).map(|_| Value::Null))
+    }
+}
+
+/// `GenericEntityFactory::createOne(['prop1' => $prop1])`.
+fn generic_entity_with_prop1(prop1: &str) -> Result<(), Thrown> {
+    generic_entity(php_array!["prop1" => prop1]).map(drop)
+}
+
+/// A story of `tests/Fixture/Stories/Fixtures/`: its name and `build()`.
+macro_rules! fixture_story {
+    ($constant:ident, $story:ident, $build:expr) => {
+        #[doc = concat!("`#[AsFixture] final class ", stringify!($story), " extends Story`.")]
+        struct $story;
+
+        impl Story for $story {
+            fn build(&self, _story: &StoryObject) -> Result<(), Thrown> {
+                let build: fn() -> Result<(), Thrown> = $build;
+                build()
+            }
+        }
+
+        #[doc = concat!("`", stringify!($story), "::class`.")]
+        pub const $constant: StoryClass = StoryClass {
+            name: concat!(
+                "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\Fixtures\\",
+                stringify!($story)
+            ),
+            new: || Ok(Box::new($story)),
+        };
+    };
+}
+
+fixture_story!(FIXTURE_STORY, FixtureStory, || {
+    generic_entity_with_prop1("fixture-story")
+});
+fixture_story!(FIXTURE_IN_GROUP_STORY, FixtureInGroupStory, || {
+    generic_entity_with_prop1("fixture-story-for-group")
+});
+fixture_story!(
+    FIXTURE_USING_ANOTHER_FIXTURE_STORY,
+    FixtureUsingAnotherFixtureStory,
+    || {
+        generic_entity_with_prop1("fixture-using-another-fixture")?;
+
+        FIXTURE_STORY.load().map(drop)
+    }
+);
+fixture_story!(FAILING_FIXTURE_STORY, FailingFixtureStory, || {
+    generic_entity_with_prop1("failing-fixture")?;
+
+    Err(Thrown::new(
+        "RuntimeException",
+        "This story fails after persisting an entity.",
+        0,
+    ))
+});
+
+/// The fixture stories the test kernel makes as services.
+pub const FIXTURE_STORIES: [StoryClass; 4] = [
+    FIXTURE_STORY,
+    FIXTURE_IN_GROUP_STORY,
+    FIXTURE_USING_ANOTHER_FIXTURE_STORY,
+    FAILING_FIXTURE_STORY,
+];
+
+/// Declares the stories that are named by a string.
+pub fn register() {
+    GLOBAL_STORY.declare();
+    for story in FIXTURE_STORIES {
+        story.declare();
+    }
+}

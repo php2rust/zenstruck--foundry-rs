@@ -1,7 +1,7 @@
 //! The factories of the fixtures: each PHP factory class is a
 //! [`FactoryDefinition`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Contact/ChildContactFactory.php tests/Fixture/Factories/Entity/Tag/TagFactory.php tests/Fixture/Factories/WithHooksInInitializeFactory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/Factories/Object2Factory.php tests/Fixture/Factories/SimpleObjectFactory.php tests/Fixture/Factories/GenericModelFactory.php tests/Fixture/Factories/Entity/GenericEntityFactory.php tests/Fixture/Factories/Entity/GenericProxyEntityFactory.php tests/Fixture/Factories/GenericProxyModelFactory.php tests/Fixture/Factories/Entity/EmptyConstructorFactory.php tests/Fixture/Factories/Entity/Address/AddressFactory.php tests/Fixture/Factories/Entity/Category/CategoryFactory.php tests/Fixture/Factories/Entity/Contact/ContactFactory.php tests/Fixture/Factories/Entity/Contact/ChildContactFactory.php tests/Fixture/Factories/Entity/Tag/TagFactory.php tests/Fixture/Factories/WithHooksInInitializeFactory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -15,7 +15,8 @@ use foundry::object::instantiator::Parameter;
 use php_value::{Thrown, Value, php_array};
 
 use super::classes::{
-    ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2, SIMPLE_OBJECT, TAG,
+    ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2, SIMPLE_OBJECT,
+    TAG, WITH_UNIQUE_COLUMN,
 };
 use super::{call, new, s, text};
 
@@ -159,6 +160,33 @@ impl FactoryDefinition for GenericEntityFactory {
 
     fn class(&self) -> &'static str {
         GENERIC_ENTITY
+    }
+
+    fn defaults(&self) -> Result<Attributes, Thrown> {
+        Ok(Attributes::Array(php_array!["prop1" => "default1"]))
+    }
+}
+
+/// `...\Factories\Entity\GenericProxyEntityFactory` (with what it
+/// inherits from `GenericProxyModelFactory`).
+#[derive(Debug, Default)]
+pub struct GenericProxyEntityFactory;
+
+impl FactoryDefinition for GenericProxyEntityFactory {
+    fn factory_class(&self) -> &'static str {
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\GenericProxyEntityFactory"
+    }
+
+    fn kind(&self) -> FactoryKind {
+        FactoryKind::PersistentObject
+    }
+
+    fn class(&self) -> &'static str {
+        GENERIC_ENTITY
+    }
+
+    fn is_proxy_factory(&self) -> bool {
+        true
     }
 
     fn defaults(&self) -> Result<Attributes, Thrown> {
@@ -365,5 +393,29 @@ impl FactoryDefinition for WithHooksInInitializeFactory {
                 }),
                 0,
             ))
+    }
+}
+
+/// `...\Factories\Entity\WithUniqueColumn\WithUniqueColumnFactory`.
+#[derive(Debug, Default)]
+pub struct WithUniqueColumnFactory;
+
+impl FactoryDefinition for WithUniqueColumnFactory {
+    fn factory_class(&self) -> &'static str {
+        "Zenstruck\\Foundry\\Tests\\Fixture\\Factories\\Entity\\WithUniqueColumn\\WithUniqueColumnFactory"
+    }
+
+    fn kind(&self) -> FactoryKind {
+        FactoryKind::PersistentObject
+    }
+
+    fn class(&self) -> &'static str {
+        WITH_UNIQUE_COLUMN
+    }
+
+    fn defaults(&self) -> Result<Attributes, Thrown> {
+        Ok(Attributes::Array(
+            php_array!["uniqueCol" => Factory::faker()?.uuid()],
+        ))
     }
 }
