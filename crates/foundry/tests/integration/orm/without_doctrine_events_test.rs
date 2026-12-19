@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 
 use foundry::factory::{Attributes, Factory};
 use foundry::persistence::functions::flush_after;
+use foundry::phpunit::Attribute;
 use php_value::{Object, PhpArray, php_array};
 use php2rust_doctrine_orm::collection_object as collection;
 use php2rust_doctrine_orm::run_now::run_now;
@@ -28,7 +29,7 @@ use crate::fixture::doctrine_events::{
 };
 use crate::fixture::{assert_throws, call, create_one, new, object, objects, prop, text};
 use crate::integration::persistence::generic_factory_test_case::ok;
-use crate::kernel::foundry_test::{KernelTest, Traits};
+use crate::kernel::foundry_test::{KernelTest, TestClass, Traits};
 use crate::kernel::services::DOCTRINE_EVENTS_SUBSCRIBER;
 
 /// `WithoutDoctrineEventsTest` (`use Factories, RequiresORM, ResetDatabase;`).
@@ -497,4 +498,31 @@ fn without_doctrine_events_on_nested_collection_factory_covers_the_root_flush() 
     assert_eq!(0, listened_entity_count());
 
     assert_listener_restored();
+}
+
+#[test]
+fn deferred_factory_from_data_provider_does_not_leak_disabled_listeners() {
+    let (_test, data) = KernelTest::with_data(
+        // the class `use Factories, ResetDatabase;`: with the extension the
+        // traits do nothing, and phpunit.xml.dist enables the auto-reset
+        &TestClass::with_extension(
+            "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\WithoutDoctrineEventsTest",
+            vec![Attribute::ResetDatabase],
+        ),
+        "deferred_factory_from_data_provider_does_not_leak_disabled_listeners",
+        &[],
+        0,
+        || {
+            let factory = listened_entity_factory_without_listener();
+            vec![vec![ok(factory.create(Attributes::default()))]]
+        },
+    );
+    let entity = object(&data[0]);
+    assert!(!name(&entity).contains("(from listener)"));
+
+    reset_counts();
+
+    create_one::<ListenedEntityFactory>(PhpArray::new());
+
+    assert_eq!(1, listened_entity_count());
 }
