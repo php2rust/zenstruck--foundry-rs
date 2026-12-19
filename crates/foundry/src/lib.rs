@@ -6,6 +6,7 @@
 
 pub mod anonymous_factory_generator;
 mod array_factory;
+pub mod command;
 pub mod config;
 pub mod configuration;
 pub mod dependency_injection;

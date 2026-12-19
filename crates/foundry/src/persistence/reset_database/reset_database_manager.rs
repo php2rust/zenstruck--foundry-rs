@@ -6,7 +6,7 @@
 //! run at the same time (they share the database).
 //!
 //! Not ported: the DAMA test bundle checks (`canSkipSchemaReset()` is
-//! `false`) and the global stories (`loadGlobalStories()`).
+//! `false`).
 //!
 //! Upstream: zenstruck/foundry src/Persistence/ResetDatabase/ResetDatabaseManager.php
 
@@ -111,7 +111,7 @@ impl ResetDatabaseManager {
             before_each_test_resetter.reset_before_each_test()?;
         }
 
-        Ok(())
+        configuration.stories.load_global_stories()
     }
 
     /// `ResetDatabaseManager::canSkipSchemaReset()`: the DAMA test bundle

@@ -13,8 +13,11 @@
 //! Story services (tagged `foundry.story`) are the [`Story`]s the
 //! container made: the registry takes them instead of `new $class()`.
 //!
-//! Not ported: global stories (`loadGlobalStories()`), and the
-//! `StateAddedToStory` event.
+//! Code that names a story class by a string (`$class::load()`: the
+//! fixture stories, the global state) finds it among the declared ones:
+//! [`StoryClass::declare()`] is the autoloading of the class.
+//!
+//! Not ported: the `StateAddedToStory` event.
 //!
 //! Upstream: zenstruck/foundry src/Story.php src/StoryRegistry.php
 
@@ -23,11 +26,13 @@
     reason = "a loaded story is shared by the registry and its users (Rc, per thread as PHP's static registry is per process); story services by the container (Arc)"
 )]
 
+pub mod fixture_story_resolver;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use php_value::{Key, Object, PhpArray, Thrown, Value, random};
 
@@ -228,7 +233,38 @@ fn reattach(configuration: &Configuration, object: Object) -> Result<Object, Thr
     }
 }
 
+/// The declared story classes.
+static CLASSES: Mutex<Vec<StoryClass>> = Mutex::new(Vec::new());
+
+/// [`CLASSES`], as a panic left them (PHP has no poisoning).
+#[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]
+fn declared_classes() -> MutexGuard<'static, Vec<StoryClass>> {
+    CLASSES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl StoryClass {
+    /// Declares the class, so that [`Self::named()`] finds it. Declaring
+    /// it again has no effect.
+    pub fn declare(self) {
+        let mut classes = declared_classes();
+        if !classes.iter().any(|class| class.name == self.name) {
+            classes.push(self);
+        }
+    }
+
+    /// The declared class `$name`.
+    ///
+    /// # Errors
+    ///
+    /// PHP's `Error` for a class that is not declared.
+    pub fn named(name: &str) -> Result<Self, Thrown> {
+        let class = declared_classes()
+            .iter()
+            .find(|class| class.name.eq_ignore_ascii_case(name))
+            .copied();
+        class.ok_or_else(|| Thrown::new("Error", format!("Class \"{name}\" not found"), 0))
+    }
+
     /// `Story::load()`: the class's story, built once per test.
     ///
     /// # Errors
@@ -339,7 +375,27 @@ impl StoryClass {
 pub type StoryServices =
     Box<dyn Fn() -> Result<Vec<(String, Arc<dyn Story>)>, Thrown> + Send + Sync>;
 
+/// A global story: `class-string<Story>|callable(): void`.
+#[derive(Clone)]
+pub enum GlobalStory {
+    /// The name of a story class.
+    Class(String),
+    /// A callable.
+    Callable(Arc<dyn Fn() -> Result<(), Thrown> + Send + Sync>),
+}
+
+impl fmt::Debug for GlobalStory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Class(class) => f.debug_tuple("Class").field(class).finish(),
+            Self::Callable(_) => f.write_str("Callable"),
+        }
+    }
+}
+
 thread_local! {
+    /// `StoryRegistry::$globalInstances`: the global stories, by class.
+    static GLOBAL_INSTANCES: RefCell<HashMap<&'static str, Rc<StoryObject>>> = RefCell::new(HashMap::new());
     /// `StoryRegistry::$instances`: the loaded stories, by class.
     static INSTANCES: RefCell<HashMap<&'static str, Rc<StoryObject>>> = RefCell::new(HashMap::new());
 }
@@ -347,6 +403,7 @@ thread_local! {
 /// `Zenstruck\Foundry\StoryRegistry`.
 pub struct StoryRegistry {
     stories: StoryServices,
+    global_stories: Vec<GlobalStory>,
     bundle_enabled: bool,
 }
 
@@ -362,11 +419,16 @@ impl StoryRegistry {
     /// `StoryRegistry::class`.
     pub const CLASS: &'static str = "Zenstruck\\Foundry\\StoryRegistry";
 
-    /// `new StoryRegistry($stories, [], $bundleEnabled)`.
+    /// `new StoryRegistry($stories, $globalStories, $bundleEnabled)`.
     #[must_use]
-    pub fn new(stories: StoryServices, bundle_enabled: bool) -> Self {
+    pub fn new(
+        stories: StoryServices,
+        global_stories: Vec<GlobalStory>,
+        bundle_enabled: bool,
+    ) -> Self {
         Self {
             stories,
+            global_stories,
             bundle_enabled,
         }
     }
@@ -374,7 +436,7 @@ impl StoryRegistry {
     /// `new StoryRegistry([], [], $bundleEnabled)`.
     #[must_use]
     pub fn without_services(bundle_enabled: bool) -> Self {
-        Self::new(Box::new(|| Ok(Vec::new())), bundle_enabled)
+        Self::new(Box::new(|| Ok(Vec::new())), Vec::new(), bundle_enabled)
     }
 
     /// `load($class)`.
@@ -384,6 +446,15 @@ impl StoryRegistry {
     /// A `RuntimeException` for a story with dependencies, or what
     /// building the story throws.
     pub fn load(&self, class: StoryClass) -> Result<Rc<StoryObject>, Thrown> {
+        // Global stories hold objects tied to the persistence layer they were built with:
+        // when persistence is not available (ie: in a unit test), rebuild the story locally instead.
+        if let Some(story) =
+            GLOBAL_INSTANCES.with_borrow(|instances| instances.get(class.name).cloned())
+            && Configuration::instance()?.is_persistence_available()
+        {
+            return Ok(story);
+        }
+
         if let Some(story) = INSTANCES.with_borrow(|instances| instances.get(class.name).cloned()) {
             return Ok(story);
         }
@@ -394,6 +465,27 @@ impl StoryRegistry {
         story.build(&object)?;
 
         Ok(object)
+    }
+
+    /// `loadGlobalStories()`.
+    ///
+    /// # Errors
+    ///
+    /// What a global story throws.
+    pub fn load_global_stories(&self) -> Result<(), Thrown> {
+        GLOBAL_INSTANCES.with_borrow_mut(HashMap::clear);
+
+        for story in &self.global_stories {
+            match story {
+                GlobalStory::Class(class) => {
+                    self.load(StoryClass::named(class)?)?;
+                }
+                GlobalStory::Callable(story) => story()?,
+            }
+        }
+
+        GLOBAL_INSTANCES.set(INSTANCES.take());
+        Ok(())
     }
 
     /// `StoryRegistry::reset()`.

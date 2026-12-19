@@ -21,26 +21,34 @@ use std::sync::Arc;
 
 use faker::{Factory, Generator};
 use php_value::{PhpArray, Thrown, Value};
+use symfony_console::application::SharedCommand;
 use symfony_dependency_injection::argument::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
+use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 
 pub use self::object::ServiceObject;
+use crate::command::load_fixtures_command::LoadFixturesCommand;
+pub use crate::config::ORM_RESETTER;
 use crate::configuration::Configuration;
 use crate::factory::FactoryDefinition;
 use crate::factory_registry::FactoryRegistry;
 use crate::faker_adapter::FakerAdapter;
+use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
-use crate::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
+use crate::persistence::reset_database::reset_database_manager::{
+    BeforeFirstTestResetters, ResetDatabaseManager,
+};
 use crate::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
-use crate::story::{STORY, Story, StoryRegistry, StoryServices};
+use crate::story::fixture_story_resolver::FixtureStoryResolver;
+use crate::story::{GlobalStory, STORY, Story, StoryRegistry, StoryServices};
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
@@ -52,12 +60,15 @@ const FACTORY_REGISTRY_INTERFACE: &str = "Zenstruck\\Foundry\\FactoryRegistryInt
 /// them at run time.
 pub const AUTOLOADED_CLASSES: [&str; 2] = [FAKER_FACTORY, FAKER_GENERATOR];
 
-const ORM_RESETTER: &str = "Zenstruck\\Foundry\\ORM\\ResetDatabase\\OrmResetter";
-
-/// A resetter service: what it resets.
+/// A resetter service: the resetter interfaces it implements. The
+/// application's own resetters (and decorators of Foundry's) are
+/// [`ServiceObject`]s of it.
+#[derive(Clone)]
 pub struct ResetterService {
-    before_first_test: Option<Arc<dyn BeforeFirstTestResetter>>,
-    before_each_test: Option<Arc<dyn BeforeEachTestResetter>>,
+    /// The service as a `BeforeFirstTestResetter`.
+    pub before_first_test: Option<Arc<dyn BeforeFirstTestResetter>>,
+    /// The service as a `BeforeEachTestResetter`.
+    pub before_each_test: Option<Arc<dyn BeforeEachTestResetter>>,
 }
 
 /// A service of a class the port does not use: it holds nothing.
@@ -181,6 +192,37 @@ fn lazy_services<T: ?Sized + 'static>(
     })
 }
 
+/// `list<class-string<Story>|callable():void> $globalStories`: a service
+/// is called through its `__invoke()`.
+fn global_stories(stories: &Value) -> Vec<GlobalStory> {
+    let Value::Array(stories) = stories else {
+        return Vec::new();
+    };
+    stories
+        .values()
+        .map(|story| match story {
+            Value::Object(service) => {
+                let service = service.clone();
+                GlobalStory::Callable(Arc::new(move || {
+                    service
+                        .call_method("__invoke", &[])
+                        .unwrap_or_else(|| {
+                            let message =
+                                format!("Object of type {} is not callable", service.class());
+                            Err(Thrown::new("Error", message, 0))
+                        })
+                        .map(drop)
+                }))
+            }
+            class => GlobalStory::Class(
+                class
+                    .to_php_string()
+                    .map_or_else(String::new, |s| s.to_string_lossy().into_owned()),
+            ),
+        })
+        .collect()
+}
+
 /// Sets the constructor of `class`.
 fn add(
     registry: &mut ClassRegistry,
@@ -227,7 +269,25 @@ fn add_static(
 /// Adds the constructors of the services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     register_configuration(registry);
+    register_events(registry);
     register_persistence(registry);
+    register_load_fixtures_command(registry);
+}
+
+fn register_events(registry: &mut ClassRegistry) {
+    add(registry, HookListenerFilter::CLASS, |arguments| {
+        let class = HookListenerFilter::CLASS;
+        let listener = match argument(arguments, 0, "listener") {
+            Value::Array(listener) => listener,
+            other => return Err(type_error(class, 0, "listener", "array", &other)),
+        };
+        let object_class = argument(arguments, 1, "objectClass")
+            .to_php_string()
+            .map(|class| class.to_string_lossy().into_owned())
+            .filter(|class| !class.is_empty());
+        let filter = HookListenerFilter::new(&listener, object_class).map_err(|e| error(&e))?;
+        Ok(CallableObject::new(Arc::new(filter)).into_value())
+    });
 }
 
 #[expect(clippy::too_many_lines, reason = "one constructor per service class")]
@@ -344,6 +404,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
 
     add(registry, StoryRegistry::CLASS, |arguments| {
         let stories = argument(arguments, 0, "stories");
+        let global_stories = global_stories(&argument(arguments, 1, "globalStories"));
         let bundle_enabled = argument(arguments, 2, "bundleEnabled").is_truthy();
         let services: StoryServices = Box::new(move || {
             iterable_values(&stories)?
@@ -367,7 +428,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
         Ok(ServiceObject::value(
             StoryRegistry::CLASS,
             &[],
-            Arc::new(StoryRegistry::new(services, bundle_enabled)),
+            Arc::new(StoryRegistry::new(services, global_stories, bundle_enabled)),
         ))
     });
     add(registry, IN_MEMORY_REPOSITORY_REGISTRY, |_arguments| {
@@ -406,6 +467,50 @@ fn register_configuration(registry: &mut ClassRegistry) {
     });
 }
 
+/// `iterable<BeforeFirstTestResetter>`.
+fn before_first_test_resetters(resetters: Value) -> BeforeFirstTestResetters {
+    lazy_services(resetters, |value| {
+        ServiceObject::<ResetterService>::of(value)
+            .and_then(|service| service.before_first_test.clone())
+    })
+}
+
+fn register_load_fixtures_command(registry: &mut ClassRegistry) {
+    add(registry, FixtureStoryResolver::CLASS, |arguments| {
+        let class = FixtureStoryResolver::CLASS;
+        let array = |position, name| match argument(arguments, position, name) {
+            Value::Array(array) => Ok(array),
+            other => Err(type_error(class, position, name, "array", &other)),
+        };
+        let resolver =
+            FixtureStoryResolver::new(array(0, "fixtureStories")?, array(1, "groupedStories")?);
+        Ok(ServiceObject::value(class, &[], Arc::new(resolver)))
+    });
+
+    add(registry, LoadFixturesCommand::CLASS, |arguments| {
+        let class = LoadFixturesCommand::CLASS;
+        let command = LoadFixturesCommand::command(
+            required(
+                arguments,
+                class,
+                0,
+                "fixtureStoryResolver",
+                FixtureStoryResolver::CLASS,
+            )?,
+            before_first_test_resetters(argument(arguments, 1, "databaseResetters")),
+            required(
+                arguments,
+                class,
+                3,
+                "persistenceManager",
+                PersistenceManager::CLASS,
+            )?,
+        )
+        .map_err(|e| error(&e.into_thrown()))?;
+        Ok(SharedCommand::new(command).to_value())
+    });
+}
+
 fn register_persistence(registry: &mut ClassRegistry) {
     add(registry, PersistenceManager::CLASS, |arguments| {
         let class = PersistenceManager::CLASS;
@@ -428,13 +533,8 @@ fn register_persistence(registry: &mut ClassRegistry) {
     });
 
     add(registry, ResetDatabaseManager::CLASS, |arguments| {
-        let before_first = lazy_services(
-            argument(arguments, 0, "beforeFirstTestResetters"),
-            |value| {
-                ServiceObject::<ResetterService>::of(value)
-                    .and_then(|service| service.before_first_test.clone())
-            },
-        );
+        let before_first =
+            before_first_test_resetters(argument(arguments, 0, "beforeFirstTestResetters"));
         let before_each =
             lazy_services(argument(arguments, 1, "beforeEachTestResetter"), |value| {
                 ServiceObject::<ResetterService>::of(value)
