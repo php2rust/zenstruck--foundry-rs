@@ -1,7 +1,8 @@
 //! Port of the functions of `Zenstruck\Foundry\Persistence`:
 //! `persistent_factory()`, `persist()`, `refresh()`, `delete()`, `save()`,
 //! `refresh_all()`, `flush_after()`, `repository()`,
-//! `disable_persisting()` and `enable_persisting()`.
+//! `disable_persisting()`, `enable_persisting()`, `assert_persisted()` and
+//! `assert_not_persisted()`.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/functions.php
 
@@ -15,6 +16,7 @@ use std::sync::Arc;
 use php_value::{Object, Thrown};
 
 use super::persisted_objects_tracker::PersistedObjectsTracker;
+use super::repository_assertions::ASSERTION_FAILED;
 use super::repository_decorator::RepositoryDecorator;
 use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;
@@ -132,4 +134,52 @@ pub fn enable_persisting() -> Result<(), Thrown> {
         .persistence()?
         .enable_persisting();
     Ok(())
+}
+
+/// `assert_persisted($object, $message)`: `message` defaults to
+/// `{entity} is not persisted.`.
+///
+/// # Errors
+///
+/// `AssertionFailed`, `PersistenceDisabled`, or what Doctrine throws.
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "zenstruck/assert's placeholder, not a format argument"
+)]
+pub fn assert_persisted(object: &Object, message: Option<&str>) -> Result<Object, Thrown> {
+    assert_is_persisted(object, true, message.unwrap_or("{entity} is not persisted."))
+}
+
+/// `assert_not_persisted($object, $message)`: `message` defaults to
+/// `{entity} is persisted.`.
+///
+/// # Errors
+///
+/// `AssertionFailed`, `PersistenceDisabled`, or what Doctrine throws.
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "zenstruck/assert's placeholder, not a format argument"
+)]
+pub fn assert_not_persisted(object: &Object, message: Option<&str>) -> Result<Object, Thrown> {
+    assert_is_persisted(object, false, message.unwrap_or("{entity} is persisted."))
+}
+
+/// `Assert::that($persistence->isPersisted($object))`, true or false as
+/// `expected`.
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "zenstruck/assert's placeholder, not a format argument"
+)]
+fn assert_is_persisted(object: &Object, expected: bool, message: &str) -> Result<Object, Thrown> {
+    let configuration = Configuration::instance()?;
+    configuration.assert_persistence_enabled()?;
+
+    if configuration.persistence()?.is_persisted(object)? != expected {
+        return Err(Thrown::new(
+            ASSERTION_FAILED,
+            message.replace("{entity}", object.class()),
+            0,
+        ));
+    }
+    Ok(object.clone())
 }

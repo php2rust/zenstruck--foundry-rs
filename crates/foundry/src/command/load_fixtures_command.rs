@@ -1,10 +1,8 @@
 //! Port of `LoadFixturesCommand`: `foundry:load-fixtures`, which loads
 //! the `#[AsFixture]` stories.
 //!
-//! The resetters take no kernel (see
-//! [`resetter`](crate::persistence::reset_database::resetter)), so the
-//! command keeps none. Not ported: the DAMA test bundle's
-//! `StaticDriver`, which the command turns off.
+//! Not ported: the DAMA test bundle's `StaticDriver`, which the command
+//! turns off.
 //!
 //! Upstream: zenstruck/foundry src/Command/LoadFixturesCommand.php
 
