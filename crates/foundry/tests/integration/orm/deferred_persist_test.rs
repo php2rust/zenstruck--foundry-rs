@@ -300,16 +300,13 @@ fn only_one_flush_per_root_create() {
     let em = entity_manager();
     let listener = Arc::new(FlushListener::default());
     let registered: Arc<dyn EventListener> = listener.clone();
-    em.with_event_manager(|event_manager| {
-        event_manager.add_event_listener(&[events::POST_FLUSH], Arc::clone(&registered));
-    });
+    let event_manager = em.get_event_manager();
+    event_manager.add_event_listener(&[events::POST_FLUSH], Arc::clone(&registered));
 
     let created = c_factory.create(Attributes::Array(
         php_array!["b" => with(&b_factory, php_array!["a" => a_factory.value()]).value()],
     ));
-    em.with_event_manager(|event_manager| {
-        event_manager.remove_event_listener(&[events::POST_FLUSH], &registered);
-    });
+    event_manager.remove_event_listener(&[events::POST_FLUSH], &registered);
     ok(created);
 
     assert_eq!(1, listener.flushes.load(Ordering::Relaxed));
