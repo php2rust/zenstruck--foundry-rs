@@ -11,6 +11,7 @@ mod events_test;
 mod faker;
 mod force_factories_trait_usage;
 mod in_memory;
+mod maker;
 mod mongo;
 mod object_factory_test;
 mod orm;
