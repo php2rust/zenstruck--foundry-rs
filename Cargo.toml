@@ -32,6 +32,9 @@ symfony-dotenv = { git = "https://github.com/php2rust/symfony--symfony-rs", rev 
 symfony-yaml = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-routing = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-uid = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
+# The makers' reflection: what PropertyInfo's ReflectionExtractor reads.
+symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
+symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 
@@ -56,6 +59,12 @@ doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.
 # same Symfony, persistence and compatibility-tools revisions.
 php2rust-doctrine-mongodb-odm = { git = "https://github.com/php2rust/doctrine--mongodb-odm-rs", rev = "MONGODB_ODM_NEXT" }
 doctrine-mongodb-bundle = { package = "php2rust-doctrine-mongodb-odm-bundle", git = "https://github.com/php2rust/doctrine--DoctrineMongoDBBundle-rs", rev = "MONGODB_BUNDLE_NEXT" }
+
+# symfony/maker-bundle, for Foundry's makers (only the parts Foundry uses):
+# a commit on the same Symfony and compatibility-tools revisions.
+maker-bundle = { package = "php2rust-symfony-maker-bundle", git = "https://github.com/php2rust/symfony--maker-bundle-rs", rev = "MAKER_BUNDLE_NEXT" }
+# The makers' templates (skeleton/*.tpl.php), compiled in.
+askama = "0.16.1"
 
 faker = { package = "php2rust-fakerphp-faker", path = "crates/faker" }
 

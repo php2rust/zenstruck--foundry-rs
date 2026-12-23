@@ -20,7 +20,8 @@ symfony/form, validator and security-core; no maker-bundle, no
 MongoDB bundle, no migrations bundle).
 
 The service files `config/command_stubs.php`, `config/in_memory.php`,
-`config/orm.php`, `config/persistence.php` and `config/services.php` are
+`config/makers.php`, `config/orm.php`, `config/persistence.php` and
+`config/services.php` are
 embedded under `vendor://zenstruck/foundry/config` with their Rust ports,
 which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 
@@ -57,7 +58,7 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `Hydrator` | Symfony's `PropertyAccessor` | Its `writeCollection()` with the adder and remover of a singular (`EnglishInflector`), else the public setter (the ORM's registered method body) or the public property; no `__set()` or `__call()` | The entities are php2rust-doctrine-orm `EntityObject`s |
 | `hasChanges()` | `computeChangeSet()` on a clone of the unit of work | The entity's fields and to-one associations compared with its original data | php2rust-doctrine-orm's unit of work cannot be cloned |
 | Database resetters | SQLite, MySQL, PostgreSQL; migrations | SQLite with `SchemaTool` | The ux test kernel's database |
-| Proxies, in-memory repositories, makers, auto-refresh, data providers | Ported | Not ported; `InMemoryFactoryRegistry` only delegates to the factory registry | The tests that use them are skipped on the recorded environment (see the pending list); the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
+| Proxies, in-memory repositories, auto-refresh, data providers | Ported | Not ported; `InMemoryFactoryRegistry` only delegates to the factory registry | The tests that use them are skipped on the recorded environment (see the pending list); the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
 | Story classes named by a string (`#[AsFixture]` stories, `global_state`) | `$class::load()`, the class autoloaded | `StoryClass::declare()` first; PHP's `Error` (`Class "X" not found`) for another name | Rust has no class autoloading |
 | `Configuration::instance()` in a `KernelTestCase` without the `Factories` trait | A deprecation (`FactoriesTraitNotUsed`, from `debug_backtrace()`) | None | A Rust function cannot find the test class that calls it |
 | `StateAddedToStory` | Dispatched by `addState()` | Not dispatched | An internal event; its listener is in the Behat extension, which is not ported |
@@ -68,10 +69,12 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `transactional()` on the ORM | `Connection` mocked by PHPUnit | `TransactionalConnection` (implemented by php2rust-dbal's `Connection`), so `OrmTransactionalTest` runs `transactional_on()` with counting doubles | php2rust-dbal's `Connection` is a concrete type |
 | `random()` | `random_int()` | `rand`'s thread generator | php2rust-value has no `random_int()`; the objects picked are random in both (`shuffle()` and `mt_rand()` of `randomRange()`, `randomRangeOrCreate()` and stories are php2rust-value's) |
 | Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
+| Makers' templates (`skeleton/Factory.tpl.php`, `skeleton/Story.tpl.php`) | PHP files that the maker's generator includes with the template's variables | The same templates in askama syntax (`escape = "none"`), compiled in as `FactoryTemplate` and `StoryTemplate`, which keep upstream's template names; the generated files are PHP's byte for byte | Rust cannot include PHP templates |
+| Makers' reflection (`make:factory`) | `class_exists()` and `ReflectionClass` load the class | The container's class registry, as PropertyInfo's `ReflectionExtractor` reads it; `--no-persistence`'s auto-completion lists the PSR-4 files whose class the registry declares | Rust has no class autoloading |
 | `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
 
-Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
-symfony/maker-bundle or `DoctrineMongoDBBundle` gets an error), the Behat
+Not ported: the makers' guesser for doctrine/orm 2
+(`LegacyORMDefaultPropertiesGuesser`), the Behat
 extension, proxies and in-memory repositories. The upstream PHPUnit
 tests are listed in `parity/zenstruck/foundry.tsv`. The unit tests
 (`tests/Unit/`) are ported in `tests/unit/`, on the fixture classes and

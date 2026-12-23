@@ -35,6 +35,11 @@ php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-mongodb-odm = { workspace = true }
 faker = { workspace = true }
+# The makers (config/makers.php) and their templates.
+maker-bundle = { workspace = true }
+askama = { workspace = true }
+symfony-property-info = { workspace = true }
+symfony-type-info = { workspace = true }
 # PHP's random_int() of RepositoryDecorator::random() (php2rust-value has none).
 rand = { workspace = true }
 
