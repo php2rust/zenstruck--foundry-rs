@@ -1,0 +1,4 @@
+# Copied from zenstruck/foundry tests/Fixture/config/maker_no_hints.yaml (MIT, (c) Kevin Bond).
+zenstruck_foundry:
+    make_factory:
+        add_hints: false

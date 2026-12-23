@@ -35,6 +35,8 @@ symfony-uid = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "
 # The makers' reflection: what PropertyInfo's ReflectionExtractor reads.
 symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
+# The maker tests' Composer class loader (spl_autoload_register()).
+symfony-error-handler = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "SYMFONY_NEXT" }
 

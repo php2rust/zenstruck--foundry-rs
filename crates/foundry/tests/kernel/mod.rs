@@ -1,7 +1,6 @@
 //! Foundry's test kernel: tests/Fixture/FoundryTestKernel.php and
-//! tests/Fixture/TestKernel.php, with their bundles but `MakerBundle`
-//! (symfony/maker-bundle has no Rust port; no ported test uses it), on the
-//! classes PHP declared when `data/kernel.json` was recorded
+//! tests/Fixture/TestKernel.php, with their bundles (`MakerBundle` from
+//! php2rust-symfony-maker-bundle), on the classes PHP declared when `data/kernel.json` was recorded
 //! (`scripts/record.sh kernel`), with the Rust constructors of the
 //! services the tests make. [`kernel_test_case()`] is a `KernelTestCase`
 //! (`KERNEL_CLASS` is `TestKernel`, upstream's phpunit.xml.dist). The
@@ -50,6 +49,7 @@ use std::{env, fs, io, process, thread};
 use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
 use doctrine_mongodb_bundle::DoctrineMongoDBBundle;
+use maker_bundle::MakerBundle;
 use php_value::{Key, PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
@@ -115,7 +115,7 @@ pub const CASCADE_LISTENER: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Doctrine
 
 /// The configuration files of `tests/Fixture/config` the kernel loads for
 /// an environment other than `test`.
-const CONFIGS: [(&str, &str); 13] = [
+const CONFIGS: [(&str, &str); 15] = [
     (
         "always_force",
         include_str!("../fixture/config/always_force.yaml"),
@@ -143,6 +143,14 @@ const CONFIGS: [(&str, &str); 13] = [
     (
         "faker_seed_not_managed",
         include_str!("../fixture/config/faker_seed_not_managed.yaml"),
+    ),
+    (
+        "maker_jsonb",
+        include_str!("../fixture/config/maker_jsonb.yaml"),
+    ),
+    (
+        "maker_no_hints",
+        include_str!("../fixture/config/maker_no_hints.yaml"),
     ),
     (
         "stories_as_fixture_unique",
@@ -523,7 +531,7 @@ impl MicroKernelSubclass for TestKernel {
     }
 
     /// `FoundryTestKernel::registerBundles()`, then `TestKernel`'s
-    /// (`MakerBundle`, which is not ported).
+    /// (`MakerBundle`).
     fn register_bundles(
         &self,
         _kernel: &MicroAppKernel<Self>,
@@ -537,6 +545,7 @@ impl MicroKernelSubclass for TestKernel {
             bundles.push(Arc::new(DoctrineMongoDBBundle::new()));
         }
         bundles.push(Arc::new(ZenstruckFoundryBundle::bundle()));
+        bundles.push(Arc::new(MakerBundle::bundle()));
         Ok(bundles)
     }
 
@@ -691,6 +700,15 @@ pub fn globals() -> Arc<Mutex<Globals>> {
 /// process's.
 pub fn globals_with_mongo() -> Arc<Mutex<Globals>> {
     globals_with(&mongo_url().unwrap_or_default())
+}
+
+/// The globals of a test that needs neither the ORM nor MongoDB:
+/// `DATABASE_URL` and `MONGO_URL` are empty, as in upstream's CI job
+/// without persistence.
+pub fn globals_without_persistence() -> Arc<Mutex<Globals>> {
+    let globals = globals_with("");
+    set_env(&globals, "DATABASE_URL", "");
+    globals
 }
 
 /// `getenv('MONGO_URL')` of the process, when it is set.

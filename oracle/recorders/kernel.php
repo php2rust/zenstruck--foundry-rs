@@ -3,12 +3,12 @@
 // Composer install (scripts/record.sh kernel), booted as the integration
 // tests boot it: in the test environment with debug, with the variables of
 // upstream's .env (DATABASE_URL is SQLite) and MONGO_URL empty, as a
-// .env.local disabling MongoDB would set it. The install has no
-// symfony/maker-bundle: the kernel is TestKernel.php without MakerBundle.
+// .env.local disabling MongoDB would set it. TestKernel.php registers
+// MakerBundle (symfony/maker-bundle is installed).
 //
 // The checkout is mounted read-only, so the package's tests are copied to
-// /tmp/foundry (the kernel's project directory, where it writes var/),
-// with that TestKernel.php, and loaded from there.
+// /tmp/foundry (the kernel's project directory, where it writes var/) and
+// loaded from there.
 //
 // Records:
 // - "versions": vendor/composer/installed.php's versions (package name to
@@ -26,8 +26,9 @@
 //   needed to compile them, nor to boot them and load the mapping);
 // - "classes": every class PHP declared once the containers were
 //   compiled and the fixture classes loaded (lib/declared_classes.php);
-// - "orm_classes": the fixture classes (tests/Fixture/Entity, Model and
-//   the plain objects, and the Doctrine listeners the entities name) in
+// - "orm_classes": the fixture classes (tests/Fixture/Entity, Model,
+//   Maker/Entity and the plain objects, and the Doctrine listeners the
+//   entities name) in
 //   the format of php2rust-doctrine-orm's model
 //   recorder (lib/orm_classes.php);
 // - "legacy_proxy": FoundryTestKernel::canUseLegacyProxy(), the condition
@@ -60,19 +61,6 @@ namespace {
     $fs->remove(PROJECT);
     $fs->mirror('/work/upstream/zenstruck/foundry/tests', PROJECT.'/tests');
     $fs->copy('/work/upstream/zenstruck/foundry/composer.json', PROJECT.'/composer.json');
-    // TestKernel.php without MakerBundle (not installed).
-    $kernel = file_get_contents(PROJECT.'/tests/Fixture/TestKernel.php');
-    $kernel = str_replace(
-        ["use Symfony\\Bundle\\MakerBundle\\MakerBundle;\n", "\n        yield new MakerBundle();\n"],
-        ['', ''],
-        $kernel,
-        $count,
-    );
-    if (2 !== $count) {
-        throw new \RuntimeException('TestKernel.php changed');
-    }
-    file_put_contents(PROJECT.'/tests/Fixture/TestKernel.php', $kernel);
-
     // composer.json's autoload-dev
     spl_autoload_register(static function (string $class): void {
         $prefix = 'Zenstruck\\Foundry\\Tests\\';
@@ -204,7 +192,7 @@ namespace {
     // generator their mapping names.
     $fixtures = [\Symfony\Bridge\Doctrine\IdGenerator\UlidGenerator::class];
     $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(PROJECT.'/tests/Fixture/Entity', \FilesystemIterator::SKIP_DOTS));
-    foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
+    foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/Maker/Entity/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
         $file = (string) $file;
         $class = 'Zenstruck\\Foundry\\Tests\\'.str_replace('/', '\\', substr($file, strlen(PROJECT.'/tests/'), -4));
         if (str_ends_with($class, 'Kernel')) {

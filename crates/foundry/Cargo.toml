@@ -61,6 +61,8 @@ symfony-dotenv = { workspace = true }
 symfony-yaml = { workspace = true }
 symfony-routing = { workspace = true }
 symfony-uid = { workspace = true }
+# The maker tests' Composer class loader.
+symfony-error-handler = { workspace = true }
 
 [lints]
 workspace = true
