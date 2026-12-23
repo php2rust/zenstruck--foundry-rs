@@ -11,6 +11,7 @@
     reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
 )]
 
+mod makers;
 pub mod object;
 
 use std::result::Result as StdResult;
@@ -271,6 +272,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_persistence(registry);
     register_mongo(registry);
     register_load_fixtures_command(registry);
+    makers::register_makers(registry);
 }
 
 fn register_events(registry: &mut ClassRegistry) {

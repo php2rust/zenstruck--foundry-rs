@@ -2,13 +2,14 @@
 //! [`CONFIG_DIR`] (see [`symfony_finder::embedded`]) and its Rust port is
 //! what the `PhpFileLoader` that loads it runs.
 //!
-//! `makers.php` (loaded only when symfony/maker-bundle is a bundle of the
-//! kernel) is not ported: the bundle refuses those kernels.
+//! `makers.php` is loaded only when symfony/maker-bundle is a bundle of
+//! the kernel, `command_stubs.php` otherwise.
 //!
 //! Upstream: none
 
 mod command_stubs;
 mod in_memory;
+mod makers;
 mod mongo;
 mod orm;
 mod persistence;
@@ -34,6 +35,7 @@ type Configure = fn(&ConfigArguments) -> Result<()>;
 const FILES: &[(&str, Configure)] = &[
     ("command_stubs.php", command_stubs::configure),
     ("in_memory.php", in_memory::configure),
+    ("makers.php", makers::configure),
     ("mongo.php", mongo::configure),
     ("orm.php", orm::configure),
     ("persistence.php", persistence::configure),

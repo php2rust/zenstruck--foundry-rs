@@ -4,8 +4,7 @@
 //!
 //! What PHP decides with `class_exists()` and `is_a()` is decided by the
 //! container's class registry. `PHP_VERSION_ID` is 8.4 (the oracle's
-//! PHP). Kernels with symfony/maker-bundle are refused:
-//! `config/makers.php` is not ported.
+//! PHP).
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -448,7 +447,7 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
         configure_instantiator(&array(config, "instantiator"), &mut lock(container))?;
         configure_faker(&array(config, "faker"), &mut lock(container))?;
         configure_global_state(&array(config, "global_state"), &lock(container))?;
-        configure_makers(configurator, container)?;
+        configure_makers(configurator, container, config)?;
         configure_persistence(container, configurator, config)?;
         configure_in_memory(configurator, container)?;
         configure_fixtures_story(&mut lock(container));
@@ -691,6 +690,7 @@ fn bundles(container: &SharedContainer) -> Result<PhpArray> {
 fn configure_makers(
     configurator: &ContainerConfigurator,
     container: &SharedContainer,
+    config: &PhpArray,
 ) -> Result<()> {
     let bundles = bundles(container)?;
 
@@ -698,9 +698,45 @@ fn configure_makers(
         return import(configurator, "../config/command_stubs.php");
     }
 
-    Err(Error::logic(
-        "zenstruck/foundry's config/makers.php (symfony/maker-bundle) is not ported.",
-    ))
+    import(configurator, "../config/makers.php")?;
+
+    let mut container = lock(container);
+    let make_factory = array(config, "make_factory");
+    container
+        .get_definition(".zenstruck_foundry.maker.factory")?
+        .set_argument("$defaultNamespace", get(&make_factory, "default_namespace").clone())
+        .set_argument("$addHints", get(&make_factory, "add_hints").clone());
+
+    container
+        .get_definition(".zenstruck_foundry.maker.story")?
+        .set_argument(
+            "$defaultNamespace",
+            get(&array(config, "make_story"), "default_namespace").clone(),
+        );
+
+    if !bundles.contains_key(&Key::from("DoctrineBundle")) {
+        container.remove_definition(".zenstruck_foundry.maker.factory.orm_default_properties_guesser");
+    }
+
+    if !bundles.contains_key(&Key::from("DoctrineMongoDBBundle")) {
+        container.remove_definition(".zenstruck_foundry.maker.factory.odm_default_properties_guesser");
+    }
+
+    if !bundles.contains_key(&Key::from("DoctrineBundle"))
+        && !bundles.contains_key(&Key::from("DoctrineMongoDBBundle"))
+    {
+        container.remove_definition(
+            ".zenstruck_foundry.maker.factory.doctrine_scalar_fields_default_properties_guesser",
+        );
+    }
+
+    container
+        .get_definition(".zenstruck_foundry.maker.factory.generator")?
+        .set_argument(
+            "$forceProperties",
+            get(&array(config, "instantiator"), "always_force_properties").clone(),
+        );
+    Ok(())
 }
 
 /// `configurePersistence($container, $configurator, $config)`.
