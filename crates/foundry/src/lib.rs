@@ -18,6 +18,7 @@ pub mod faker_adapter;
 pub mod functions;
 pub mod in_memory;
 pub mod lazy_value;
+pub mod maker;
 pub mod mongo;
 pub mod object;
 mod object_factory;
