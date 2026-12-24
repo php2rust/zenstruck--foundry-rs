@@ -25,9 +25,7 @@ use std::sync::Arc;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_event_manager::{
-    EventListener, EventListenerIntrospector as _, EventListenerRegistry as _,
-};
+use php2rust_doctrine_event_manager::EventListener;
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::events;
 use php2rust_doctrine_orm::exception::from_dbal;
@@ -229,7 +227,8 @@ fn remove_global_listeners(
 ) -> Vec<(String, Arc<dyn EventListener>)> {
     let mut removed = Vec::new();
 
-    for (event_name, listeners) in em.get_event_manager().get_all_listeners() {
+    let event_manager = em.get_event_manager();
+    for (event_name, listeners) in event_manager.get_all_listeners() {
         // Removing mapping infrastructure listeners (e.g. DoctrineBundle's AttachEntityListenersListener)
         // would permanently corrupt the metadata of any class loaded for the first time during the
         // disabling window: its #[AsEntityListener] listeners would be cached away forever.
@@ -248,9 +247,7 @@ fn remove_global_listeners(
                     .iter()
                     .any(|class| class == listener.class())
             {
-                em.with_event_manager(|event_manager| {
-                    event_manager.remove_event_listener(&[&event_name], &listener);
-                });
+                event_manager.remove_event_listener(&[&event_name], &listener);
                 removed.push((event_name.clone(), listener));
             }
         }
@@ -446,11 +443,10 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
 
         let entity_class = entity_class.to_owned();
         Ok(Box::new(move || {
-            em.with_event_manager(|event_manager| {
-                for (event_name, listener) in global_listeners_backup {
-                    event_manager.add_event_listener(&[&event_name], listener);
-                }
-            });
+            let event_manager = em.get_event_manager();
+            for (event_name, listener) in global_listeners_backup {
+                event_manager.add_event_listener(&[&event_name], listener);
+            }
             if !entity_listeners_backup.is_empty()
                 && let Ok(metadata) = em.get_class_metadata(&entity_class)
             {
