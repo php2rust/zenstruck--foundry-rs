@@ -25,9 +25,7 @@ use std::sync::Arc;
 
 use php_value::{Key, Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_event_manager::{
-    EventListener, EventListenerIntrospector as _, EventListenerRegistry as _,
-};
+use php2rust_doctrine_event_manager::EventListener;
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::events;
 use php2rust_doctrine_orm::exception::from_dbal;
