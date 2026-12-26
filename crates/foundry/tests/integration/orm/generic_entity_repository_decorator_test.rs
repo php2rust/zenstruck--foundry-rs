@@ -8,11 +8,11 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::Sequence;
-use foundry::persistence::functions::repository;
-use php_value::value::same_object;
-use php_value::{Object, PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::Sequence;
+use php2rs_zenstruck_foundry::persistence::functions::repository;
 
 use crate::fixture::classes::GENERIC_ENTITY;
 use crate::fixture::factories::GenericEntityFactory;
@@ -48,7 +48,7 @@ fn repository_proxy_is_countable_and_iterable() {
 
     create_many(4);
 
-    let repository = repository(GENERIC_ENTITY);
+    let repository = ok(repository(GENERIC_ENTITY));
     assert_eq!(4, ok(repository.count(&PhpArray::new())));
     assert_eq!(4, ok(repository.get_iterator()).len());
 }
@@ -59,7 +59,7 @@ fn can_fetch_objects() {
 
     create_many(2);
 
-    let repository = repository(GENERIC_ENTITY);
+    let repository = ok(repository(GENERIC_ENTITY));
 
     let found = ok(repository.find_all());
     assert_eq!(2, found.len());
@@ -76,7 +76,7 @@ fn can_call_find_with_empty_array() {
 
     let object = ok(factory().create_object(Attributes::default()));
 
-    let repository = repository(GENERIC_ENTITY);
+    let repository = ok(repository(GENERIC_ENTITY));
     let found = ok(repository.find(&Value::from(PhpArray::new()))).expect("an object");
     assert!(same_object(&object, &found));
 }
@@ -92,7 +92,7 @@ fn can_call_find_by_with_multiple_values() {
     .create(Attributes::default())));
     let (object1, object2) = (&created[0], &created[1]);
 
-    let repository = repository(GENERIC_ENTITY);
+    let repository = ok(repository(GENERIC_ENTITY));
     let foo = ok(repository.find(&Value::from(php_array!["prop1" => "foo"]))).expect("foo");
     assert!(same_object(object1, &foo));
     let bar = ok(repository.find(&Value::from(php_array!["prop1" => "bar"]))).expect("bar");

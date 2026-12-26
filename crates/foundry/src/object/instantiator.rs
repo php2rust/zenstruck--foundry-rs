@@ -8,7 +8,7 @@
 //! constructor) is declared with its parameters and body by
 //! [`register_static_method`], which the code that declares the class
 //! calls (as it registers the body of `__construct()` with
-//! `php2rust_doctrine_orm::object`). A closure is a [`Callable`]: its
+//! `php2rs_doctrine_orm::object`). A closure is a [`Callable`]: its
 //! parameters and its body.
 //!
 //! A configured instantiator is an `Instantiator` or any callable
@@ -24,9 +24,9 @@
 use std::fmt;
 use std::sync::{Arc, RwLock};
 
-use php_value::{Key, Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::object::{construct, find_method};
-use php2rust_doctrine_persistence::php_reflection::{MethodInfo, ReflectionClass, class_info};
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_orm::object::{construct, find_method};
+use php2rs_doctrine_persistence::php_reflection::{MethodInfo, ReflectionClass, class_info};
 
 use super::hydrator::Hydrator;
 use crate::exception::{logic, not_ported};

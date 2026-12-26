@@ -1,11 +1,11 @@
 //! Upstream: zenstruck/foundry tests/Unit/ReuseEntityTest.php
 
-use foundry::factory::{Attributes, Factory};
-use foundry::functions::{factory, object as create_object};
-use php_value::object::StdClass;
-use php_value::{Object, Value, php_array};
-use php2rust_doctrine_orm::collection_object::get_values;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{Object, Value, php_array};
+use php2rs_doctrine_orm::collection_object::get_values;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::functions::{factory, object as create_object};
 
 use crate::fixture::classes::{INTERFACE_ENTITY, OTHER_ENTITY};
 use crate::fixture::factories::{AddressFactory, CategoryFactory, ContactFactory};

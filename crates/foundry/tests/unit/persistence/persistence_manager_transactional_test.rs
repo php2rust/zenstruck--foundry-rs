@@ -3,11 +3,11 @@
 use std::sync::{Arc, Mutex};
 use std::thread::panicking;
 
-use foundry::persistence::persistence_manager::PersistenceManager;
-use foundry::persistence::persistence_strategy::PersistenceStrategy;
-use foundry::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_zenstruck_foundry::persistence::persistence_manager::PersistenceManager;
+use php2rs_zenstruck_foundry::persistence::persistence_strategy::PersistenceStrategy;
+use php2rs_zenstruck_foundry::persistence::reset_database::reset_database_manager::ResetDatabaseManager;
 
 type Log = Arc<Mutex<Vec<String>>>;
 

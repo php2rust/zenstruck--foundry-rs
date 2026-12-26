@@ -8,9 +8,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use foundry::factory::{Factory, FactoryDefinition};
-use foundry::story::StoryClass;
-use php_value::{PhpArray, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_zenstruck_foundry::factory::{Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::story::StoryClass;
 use rstest::rstest;
 
 use super::generic_factory_test_case::ok;

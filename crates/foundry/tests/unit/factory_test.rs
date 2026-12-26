@@ -2,14 +2,14 @@
 
 use std::sync::{Arc, Once};
 
-use foundry::configuration::{Configuration, Instance};
-use foundry::factory::Attributes;
-use foundry::functions::{factory, faker};
-use foundry::object::instantiator::InstantiatorCallable;
-use foundry::test::unit_test_config::UnitTestConfig;
-use php_value::{Value, php_array};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
+use php2rs_zenstruck_foundry::configuration::{Configuration, Instance};
+use php2rs_zenstruck_foundry::factory::Attributes;
+use php2rs_zenstruck_foundry::functions::{factory, faker};
+use php2rs_zenstruck_foundry::object::instantiator::InstantiatorCallable;
+use php2rs_zenstruck_foundry::test::unit_test_config::UnitTestConfig;
 
 use crate::fixture::classes::{CATEGORY, GENERIC_ENTITY, OBJECT1};
 use crate::fixture::factories::{CategoryFactory, ContactFactory, EmptyConstructorFactory};
@@ -38,7 +38,11 @@ fn can_register_custom_faker() {
 
     let default_faker = faker().unwrap();
 
-    UnitTestConfig::configure(None, Some(Arc::new(faker::Factory::create())), true);
+    UnitTestConfig::configure(
+        None,
+        Some(Arc::new(php2rs_fakerphp_faker::Factory::create())),
+        true,
+    );
     Configuration::boot(Instance::Configuration(Arc::new(UnitTestConfig::build())));
 
     assert!(!Arc::ptr_eq(&faker().unwrap(), &default_faker));

@@ -9,7 +9,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Persistence/RepositoryAssertions.php
 
-use php_value::{PhpArray, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 
 use super::repository_decorator::RepositoryDecorator;
 

@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::persist;
-use foundry::story::{Story, StoryClass, StoryObject};
-use php_value::{PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::persist;
+use php2rs_zenstruck_foundry::story::{Story, StoryClass, StoryObject};
 
 use super::factories::{GenericEntityFactory, Object1Factory};
 
@@ -299,3 +299,18 @@ pub fn register() {
         story.declare();
     }
 }
+
+/// `ServiceStory`: a story with dependencies, which only the container
+/// makes.
+pub const SERVICE_STORY_CLASS: StoryClass = StoryClass {
+    name: SERVICE_STORY,
+    new: || {
+        Err(Thrown::new(
+            "ArgumentCountError",
+            format!(
+                "Too few arguments to function {SERVICE_STORY}::__construct(), 0 passed and exactly 1 expected"
+            ),
+            0,
+        ))
+    },
+};

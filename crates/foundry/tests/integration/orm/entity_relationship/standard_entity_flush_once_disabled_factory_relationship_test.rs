@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use foundry::factory::FactoryDefinition;
+use php2rs_zenstruck_foundry::factory::FactoryDefinition;
 
 use super::entity_factory_relationship_test_case::{Case, entity_factory_relationship_tests};
 use super::standard_entity_factory_relationship_test::Standard;

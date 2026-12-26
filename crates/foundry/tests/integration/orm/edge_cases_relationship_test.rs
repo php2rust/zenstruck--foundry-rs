@@ -10,13 +10,13 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::Sequence;
-use foundry::persistence::functions::refresh;
-use foundry::persistence::persistent_object_factory::PRIORITY_SCHEDULE_FOR_INSERT;
-use php_value::{Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::Sequence;
+use php2rs_zenstruck_foundry::persistence::functions::refresh;
+use php2rs_zenstruck_foundry::persistence::persistent_object_factory::PRIORITY_SCHEDULE_FOR_INSERT;
 
 use super::edge_case::{
     assert_collection_count, assert_count, assert_same, create, entity_manager, factory, many, with,
@@ -186,6 +186,42 @@ fn indexed_one_to_many_hydrated_from_many_to_one_side() {
         &php_array!["en" => Value::Object(child)],
         &get(&parent, "getItems"),
     );
+}
+
+#[test]
+fn one_to_many_indexed_by_id_not_yet_initialized() {
+    let _test = test();
+    let parent_factory = factory(edge_case!("IndexedByUninitializedId\\ParentEntity"));
+    let child_factory = factory(edge_case!("IndexedByUninitializedId\\Child"));
+
+    let children = child_factory.with(Attributes::Array(
+        php_array!["parent" => parent_factory.value()],
+    ));
+    let parent = create(
+        &parent_factory,
+        php_array!["items" => ok(children.many(2)).value()],
+    );
+
+    assert_count(&child_factory, 2);
+    let items = ok(run_now(collection::to_array(&get(&parent, "getItems"))));
+    assert_eq!(2, items.len());
+}
+
+#[test]
+fn one_to_many_indexed_by_id_not_yet_initialized_hydrated_from_many_to_one_side() {
+    let _test = test();
+    let parent = create(
+        &factory(edge_case!("IndexedByUninitializedId\\ParentEntity")),
+        PhpArray::new(),
+    );
+    let child = create(
+        &factory(edge_case!("IndexedByUninitializedId\\Child")),
+        php_array!["parent" => Value::Object(parent.clone())],
+    );
+
+    let items = ok(run_now(collection::to_array(&get(&parent, "getItems"))));
+    let child = Value::Object(child);
+    assert!(items.values().any(|item| item.identical(&child)));
 }
 
 #[test]

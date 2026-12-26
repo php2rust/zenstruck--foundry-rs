@@ -14,11 +14,11 @@
 use std::env::temp_dir;
 use std::sync::{Arc, LazyLock};
 
-use foundry::ZenstruckFoundryBundle;
-use foundry::services::container_error;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_persistence::php_reflection::{ClassInfo, register_class};
+use php2rs_zenstruck_foundry::ZenstruckFoundryBundle;
+use php2rs_zenstruck_foundry::services::container_error;
 use serde_json::Value as Json;
 use symfony_config::composer::set_installed_versions;
 use symfony_config::definition::builder::TreeBuilder;

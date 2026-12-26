@@ -1,9 +1,9 @@
 //! Upstream: zenstruck/foundry tests/Integration/ORM/RefreshDirtyCheckTest.php
 
-use foundry::configuration::Configuration;
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::{persistent_factory, refresh};
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::{persistent_factory, refresh};
 
 use crate::fixture::classes::GENERIC_ENTITY;
 use crate::fixture::{call, entity, s};

@@ -1,7 +1,6 @@
 # Foundry
 
-Private workspace crate: a port of `zenstruck/foundry` v2.17.1 (`47fb8260`), the
-version symfony/ux-live-component's test kernel installs. MIT; Foundry source
+A port of `zenstruck/foundry` v2.18.0 (`c8a3dd53`). MIT; Foundry source
 and tests copyright Kevin Bond. Unofficial, not affiliated with or endorsed
 by the Foundry, Doctrine or Symfony projects.
 
@@ -48,31 +47,17 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | Doctrine events turned off while a factory creates (`withoutDoctrineEvents()`: global listeners and the entity listeners of a class hierarchy, all or by class), collections indexed by a join column, deferred persists of `create()` calls in hooks | `src/ORM/AbstractORMPersistenceStrategy.php`, `src/ORM/OrmV3PersistenceStrategy.php`, `src/Persistence/PersistentObjectFactory.php` | `WithoutDoctrineEventsTest`, `EdgeCasesRelationshipTest`, `DeferredPersistTest`, `CascadePersistPermutationsTest` |
 | Foundry's events (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) dispatched on the application's dispatcher, and the `#[AsFoundryHook]` listeners | `src/Object/Event/*.php`, `src/Persistence/Event/AfterPersist.php`, `src/ObjectFactory.php`, `src/Persistence/PersistentObjectFactory.php` | `EventsTest` |
 | `foundry:load-fixtures` (names and groups, `--append`, `--no-transaction`, the questions) and `FixtureStoryResolver` | `src/Command/LoadFixturesCommand.php`, `src/Story/FixtureStoryResolver.php`, `src/Story/FixtureStoryNotFound.php` | `LoadFixturesCommandTest` |
+| In-memory repositories: `enable_in_memory()` (`#[AsInMemoryTest]`), the registry of the application's repositories, `GenericInMemoryRepository`, and the Doctrine repository on them | `src/InMemory/*.php`, `src/PHPUnit/EnableInMemoryOnPreparationStarted.php` | `tests/integration/in_memory/` |
+| `build_stories()` (`#[WithStory]` of a class, its parents and a method) | `src/PHPUnit/BuildStoryOnTestPrepared.php` | `tests/integration/attribute/with_story_test.rs` |
 | Global stories (`global_state`: story classes and invokable services), loaded at each database reset; the application's own resetters (`ResetterService`) | `src/StoryRegistry.php`, `src/Persistence/ResetDatabase/ResetDatabaseManager.php` | `tests/integration/reset_database/` on `ResetDatabaseTestKernel` |
 
 ## Known differences from PHP
 
-| Area | PHP | This port | Why |
-|---|---|---|---|
-| `Hydrator` | Symfony's `PropertyAccessor` | Its `writeCollection()` with the adder and remover of a singular (`EnglishInflector`), else the public setter (the ORM's registered method body) or the public property; no `__set()` or `__call()` | The entities are php2rust-doctrine-orm `EntityObject`s |
-| `hasChanges()` | `computeChangeSet()` on a clone of the unit of work | The entity's fields and to-one associations compared with its original data | php2rust-doctrine-orm's unit of work cannot be cloned |
-| Database resetters | SQLite, MySQL, PostgreSQL; migrations | SQLite with `SchemaTool` | The ux test kernel's database |
-| Proxies, in-memory repositories, makers, auto-refresh, data providers | Ported | Not ported; `InMemoryFactoryRegistry` only delegates to the factory registry | The tests that use them are skipped on the recorded environment (see the pending list); the pinned install's symfony/var-exporter 8.2 has no `LazyProxyTrait` (recorded: `canUseLegacyProxy()` is false), so PHPUnit skips the proxy tests |
-| Story classes named by a string (`#[AsFixture]` stories, `global_state`) | `$class::load()`, the class autoloaded | `StoryClass::declare()` first; PHP's `Error` (`Class "X" not found`) for another name | Rust has no class autoloading |
-| `Configuration::instance()` in a `KernelTestCase` without the `Factories` trait | A deprecation (`FactoriesTraitNotUsed`, from `debug_backtrace()`) | None | A Rust function cannot find the test class that calls it |
-| `StateAddedToStory` | Dispatched by `addState()` | Not dispatched | An internal event; its listener is in the Behat extension, which is not ported |
-| `LoadFixturesCommand` | Turns DAMA's static connections off | Does not | dama/doctrine-test-bundle is not ported |
-| Stories | A `Story` subclass with `build()` and its own methods | A `StoryClass` (name and constructor) and a `Story` trait (`build()` on a `StoryObject` that holds the states and pools); the instances are per thread | Rust has no inheritance; PHP's static `$instances` belong to the process, a test thread here |
-| Factory classes | A class hierarchy (`ArrayFactory`, `ObjectFactory`, `PersistentObjectFactory`) with user subclasses | One `Factory` type over a `FactoryDefinition` (the user class: `defaults()`, `initialize()`, its state methods as `FactoryMethod`s) and a `FactoryKind` | Rust has no inheritance; `applyStateMethod()` reflects on the declared methods |
-| `FactoryCollection::range()` | `mt_rand()` | Its own Mersenne Twister, not seeded by Faker | The PHP engine's generator is per process |
-| `transactional()` on the ORM | `Connection` mocked by PHPUnit | `TransactionalConnection` (implemented by php2rust-dbal's `Connection`), so `OrmTransactionalTest` runs `transactional_on()` with counting doubles | php2rust-dbal's `Connection` is a concrete type |
-| `random()` | `random_int()` | `rand`'s thread generator | php2rust-value has no `random_int()`; the objects picked are random in both (`shuffle()` and `mt_rand()` of `randomRange()`, `randomRangeOrCreate()` and stories are php2rust-value's) |
-| Test kernel | `configureRoutes()` imports the fixture controllers; MakerBundle registered | No routes; no MakerBundle (not in the oracle's install either) | No ported test makes requests or runs makers |
-| `hydrateFromSnapshot()` | One slot per declaring class for a private property shadowed by a parent's | One slot per name | php2rust-doctrine-orm's `EntityObject` keeps one value per property name |
+See [docs/differences.md](../../docs/differences.md).
 
 Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
 symfony/maker-bundle or `DoctrineMongoDBBundle` gets an error), the Behat
-extension, proxies and in-memory repositories. The upstream PHPUnit
+extension and proxies. The upstream PHPUnit
 tests are listed in `parity/zenstruck/foundry.tsv`. The unit tests
 (`tests/Unit/`) are ported in `tests/unit/`, on the fixture classes and
 factories of `tests/fixture/`, except:
@@ -86,7 +71,7 @@ factories of `tests/fixture/`, except:
   doctrine/migrations and dama/doctrine-test-bundle, which the install has
   not (PHPUnit skips them);
 - `HydratorTest::can_hydrate_from_snapshot_with_inherited_properties`: see
-  `hydrateFromSnapshot()` above.
+  difference 11.
 
 The integration tests (`tests/Integration/`) run in `tests/integration/` on
 Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and
@@ -102,8 +87,9 @@ at a time. Ported: `ArrayFactoryTest`, `ObjectFactoryTest`,
 `Polymorphic*`), `ORM/ReuseEntityTest`, `ORM/AccessorDirectionalityTest`,
 `ORM/EmbeddableEntityFactoryTest`, `ORM/DeferredPersistTest`,
 `ORM/EdgeCasesRelationshipTest`, `ORM/WithoutDoctrineEventsTest`,
-`ORM/CascadePersistPermutationsTest` and the `*WithTraitsTest` classes of
-`ResetDatabase/`, on their own kernel (`ResetDatabaseTestKernel`). The tests
+`ORM/CascadePersistPermutationsTest`, `InMemory/`, `Attribute/WithStory/`,
+`Persistence/GenericFactoryUsingBeforeHooksAndResetDatabaseAttributeTest` and
+the classes of `ResetDatabase/`, on their own kernel (`ResetDatabaseTestKernel`). The tests
 that need a PHP process of their own run in a child process of the test
 binary (`tests/kernel/own_process.rs`).
 `#[UsingRelationships]` gives no data sets: phpunit.xml.dist does not
@@ -118,26 +104,24 @@ without DAMA's bundle). Pending:
   `ClassExtendingBaseTestCaseNotUsingFactoriesTest::using_foundry_should_trigger_deprecation`,
   which also require `LazyProxyTrait::createLazyProxy()`: proxies are not
   ported;
-- the tests that require `FoundryExtension`
-  (`#[RequiresPhpunitExtension]`): `Attribute/WithStory/*`, `InMemory/*`,
-  `DataProvider/*`, `GenericFactoryUsingBeforeHooksAndResetDatabaseAttributeTest`,
-  `FakerSeedDoNotConflictWithDataProviderTest`, the classes of
-  `ResetDatabase/` that do not use the traits,
-  `using_a_story_without_factories_trait_should_throw`,
-  `WithoutDoctrineEventsTest::deferred_factory_from_data_provider_does_not_leak_disabled_listeners`
-  and `ForceFactoriesTraitUsage/UsingExtension/*`: phpunit.xml.dist
-  does not register the extension (`USE_FOUNDRY_PHPUNIT_EXTENSION=0`), so
-  PHPUnit skips them;
+- the data provider tests (`DataProvider/*`,
+  `FakerSeedDoNotConflictWithDataProviderTest`,
+  `WithoutDoctrineEventsTest::deferred_factory_from_data_provider_does_not_leak_disabled_listeners`)
+  and `ForceFactoriesTraitUsage/UsingExtension/*`;
+- `DoctrineInMemoryDecoratorTest::it_can_find_by_entity_proxified`: proxies
+  are not ported;
+- `it_runs_the_migrations_of_every_configuration_file` of the
+  `ResetDatabase/` classes: Doctrine Migrations is not ported;
 - `AutoRefreshTest` and `DataProviderWithPersistentEntityFactoryTest`: they
   require `USE_PHP_84_LAZY_OBJECTS=1` (recorded: `0`), so PHPUnit skips
   them;
 - `ResetDatabaseWithTraitsTest::can_create_object_in_another_schema`
   (PostgreSQL) and `::can_extend_mongo_reset_mechanism_first` (MongoDB):
-  upstream skips them on this environment;
+  upstream skips them on this environment (the same for `ResetDatabaseTest`);
 - `EdgeCasesRelationshipTest::inversed_multiple_mandatory_relationship_to_same_entity`:
   upstream marks it incomplete;
 - `ForceFactoriesTraitUsage`'s `using_foundry_without_trait_should_throw*`:
-  see `Configuration::instance()` above;
+  see difference 13;
 - `WebTestCaseWithBothTraitsInWrongOrderTest::ensure_entity_manager_instance_is_shared`
   and `FakerSeedIsNotResetDuringRunKernelTest::faker_seed_is_not_reset_within_browser_calls`:
   the recorded install has no symfony/browser-kit, so the container has no

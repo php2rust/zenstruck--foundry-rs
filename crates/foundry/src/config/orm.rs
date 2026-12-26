@@ -9,7 +9,7 @@
 //!
 //! Upstream: zenstruck/foundry config/orm.php src/ORM/DoctrineOrmVersionGuesser.php
 
-use php_value::php_array;
+use php2rs_compatibility_tools::value::php_array;
 use symfony_dependency_injection::loader::ConfigArguments;
 use symfony_dependency_injection::loader::configurator::{param, service};
 use symfony_dependency_injection::{InvalidBehavior, Result};

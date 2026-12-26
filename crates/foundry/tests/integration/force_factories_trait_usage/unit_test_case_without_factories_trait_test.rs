@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
 
 use crate::fixture::factories::Object1Factory;
 use crate::fixture::{assert_throws, register};

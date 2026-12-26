@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/EventsTest.php
 
-use php_value::php_array;
+use php2rs_compatibility_tools::value::php_array;
 
 use crate::fixture::events::FactoryWithEventListeners;
 use crate::fixture::{create_one, prop, text};

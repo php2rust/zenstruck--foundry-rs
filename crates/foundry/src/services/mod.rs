@@ -4,9 +4,6 @@
 //! these. [`ZenstruckFoundryBundle`](crate::ZenstruckFoundryBundle)'s
 //! `build()` adds them to the container's classes.
 //!
-//! The services that the ported code does not use (the in-memory
-//! registries) are objects of their class that hold nothing.
-//!
 //! Upstream: none
 
 #![expect(
@@ -19,12 +16,13 @@ pub mod object;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
-use faker::{Factory, Generator};
-use php_value::{PhpArray, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_fakerphp_faker::{Factory, Generator};
 use symfony_console::application::SharedCommand;
 use symfony_dependency_injection::argument::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
+use symfony_dependency_injection::service_locator::{SERVICE_LOCATOR_CLASS, ServiceLocator};
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 
@@ -33,8 +31,11 @@ use crate::command::load_fixtures_command::LoadFixturesCommand;
 pub use crate::config::ORM_RESETTER;
 use crate::configuration::Configuration;
 use crate::factory::FactoryDefinition;
-use crate::factory_registry::FactoryRegistry;
+use crate::factory_registry::{FactoryRegistry, FactoryRegistryInterface};
 use crate::faker_adapter::FakerAdapter;
+use crate::in_memory::{
+    InMemoryFactoryRegistry, InMemoryItems, InMemoryRepository, InMemoryRepositoryRegistry,
+};
 use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
@@ -52,10 +53,6 @@ use crate::story::{GlobalStory, STORY, Story, StoryRegistry, StoryServices};
 
 const FAKER_GENERATOR: &str = "Faker\\Generator";
 const FAKER_FACTORY: &str = "Faker\\Factory";
-const IN_MEMORY_FACTORY_REGISTRY: &str = "Zenstruck\\Foundry\\InMemory\\InMemoryFactoryRegistry";
-const IN_MEMORY_REPOSITORY_REGISTRY: &str =
-    "Zenstruck\\Foundry\\InMemory\\InMemoryRepositoryRegistry";
-const FACTORY_REGISTRY_INTERFACE: &str = "Zenstruck\\Foundry\\FactoryRegistryInterface";
 /// The classes of fakerphp/faker that the services use: PHP autoloads
 /// them at run time.
 pub const AUTOLOADED_CLASSES: [&str; 2] = [FAKER_FACTORY, FAKER_GENERATOR];
@@ -70,10 +67,6 @@ pub struct ResetterService {
     /// The service as a `BeforeEachTestResetter`.
     pub before_each_test: Option<Arc<dyn BeforeEachTestResetter>>,
 }
-
-/// A service of a class the port does not use: it holds nothing.
-#[derive(Debug)]
-pub struct NotUsed;
 
 /// A thrown PHP error as the container's error.
 fn error(e: &Thrown) -> Error {
@@ -223,6 +216,37 @@ fn global_stories(stories: &Value) -> Vec<GlobalStory> {
         .collect()
 }
 
+/// The service locator a value is.
+fn service_locator(value: &Value) -> Option<&ServiceLocator> {
+    value.as_object()?.downcast_ref::<ServiceLocator>()
+}
+
+/// `$inMemoryRepositories->get($class)`, `None` when the locator has no
+/// repository of the class.
+fn in_memory_repository(
+    locator: &Value,
+    class: &str,
+) -> StdResult<Option<Arc<dyn InMemoryRepository>>, Thrown> {
+    let Some(locator) = service_locator(locator).filter(|locator| locator.has(class)) else {
+        return Ok(None);
+    };
+    let repository = locator.get(class).map_err(|e| thrown(&e))?;
+    ServiceObject::<dyn InMemoryRepository>::of(&repository)
+        .map(Some)
+        .ok_or_else(|| {
+            Thrown::new(
+                "TypeError",
+                format!(
+                    "{}::get(): Return value must be of type {}, {} returned",
+                    InMemoryRepositoryRegistry::CLASS,
+                    InMemoryItems::INTERFACE,
+                    repository.debug_type()
+                ),
+                0,
+            )
+        })
+}
+
 /// Sets the constructor of `class`.
 fn add(
     registry: &mut ClassRegistry,
@@ -294,12 +318,12 @@ fn register_events(registry: &mut ClassRegistry) {
 fn register_configuration(registry: &mut ClassRegistry) {
     add(registry, Configuration::CLASS, |arguments| {
         let class = Configuration::CLASS;
-        let factories = required::<FactoryRegistry>(
+        let factories = required::<dyn FactoryRegistryInterface>(
             arguments,
             class,
             0,
             "factories",
-            FACTORY_REGISTRY_INTERFACE,
+            FactoryRegistry::INTERFACE,
         )?;
         let faker_adapter =
             required::<FakerAdapter>(arguments, class, 1, "fakerAdapter", FakerAdapter::CLASS)?;
@@ -325,6 +349,21 @@ fn register_configuration(registry: &mut ClassRegistry) {
             Value::Null => None,
             value => Some(value),
         };
+        let in_memory_repository_registry =
+            match argument(arguments, 6, "inMemoryRepositoryRegistry") {
+                Value::Null => None,
+                value => Some(
+                    ServiceObject::<InMemoryRepositoryRegistry>::of(&value).ok_or_else(|| {
+                        type_error(
+                            class,
+                            6,
+                            "inMemoryRepositoryRegistry",
+                            &format!("?{}", InMemoryRepositoryRegistry::CLASS),
+                            &value,
+                        )
+                    })?,
+                ),
+            };
         let stories =
             required::<StoryRegistry>(arguments, class, 3, "stories", StoryRegistry::CLASS)?;
         let configuration = Configuration::new(
@@ -335,7 +374,8 @@ fn register_configuration(registry: &mut ClassRegistry) {
             persistence,
             flush_once,
             event_dispatcher,
-        );
+        )
+        .with_in_memory_repository_registry(in_memory_repository_registry);
         Ok(ServiceObject::value(class, &[], Arc::new(configuration)))
     });
 
@@ -431,11 +471,24 @@ fn register_configuration(registry: &mut ClassRegistry) {
             Arc::new(StoryRegistry::new(services, global_stories, bundle_enabled)),
         ))
     });
-    add(registry, IN_MEMORY_REPOSITORY_REGISTRY, |_arguments| {
+    add(registry, InMemoryRepositoryRegistry::CLASS, |arguments| {
+        let class = InMemoryRepositoryRegistry::CLASS;
+        let locator = argument(arguments, 0, "inMemoryRepositories");
+        if service_locator(&locator).is_none() {
+            return Err(type_error(
+                class,
+                0,
+                "inMemoryRepositories",
+                SERVICE_LOCATOR_CLASS,
+                &locator,
+            ));
+        }
         Ok(ServiceObject::value(
-            IN_MEMORY_REPOSITORY_REGISTRY,
+            class,
             &[],
-            Arc::new(NotUsed),
+            Arc::new(InMemoryRepositoryRegistry::new(Box::new(move |class| {
+                in_memory_repository(&locator, class)
+            }))),
         ))
     });
     add(registry, FactoryRegistry::CLASS, |arguments| {
@@ -445,24 +498,22 @@ fn register_configuration(registry: &mut ClassRegistry) {
         );
         Ok(ServiceObject::value(
             FactoryRegistry::CLASS,
-            &[FACTORY_REGISTRY_INTERFACE],
-            Arc::new(FactoryRegistry::new(factories)),
+            &[FactoryRegistry::INTERFACE],
+            Arc::new(FactoryRegistry::new(factories)) as Arc<dyn FactoryRegistryInterface>,
         ))
     });
-    // `InMemoryFactoryRegistry::get()` is the decorated registry's while
-    // in-memory repositories are not enabled (they are not ported)
-    add(registry, IN_MEMORY_FACTORY_REGISTRY, |arguments| {
-        let decorated = required::<FactoryRegistry>(
+    add(registry, InMemoryFactoryRegistry::CLASS, |arguments| {
+        let decorated = required::<dyn FactoryRegistryInterface>(
             arguments,
-            IN_MEMORY_FACTORY_REGISTRY,
+            InMemoryFactoryRegistry::CLASS,
             0,
             "decorated",
-            FACTORY_REGISTRY_INTERFACE,
+            FactoryRegistry::INTERFACE,
         )?;
         Ok(ServiceObject::value(
-            IN_MEMORY_FACTORY_REGISTRY,
-            &[FACTORY_REGISTRY_INTERFACE],
-            decorated,
+            InMemoryFactoryRegistry::CLASS,
+            &[FactoryRegistry::INTERFACE],
+            Arc::new(InMemoryFactoryRegistry::new(decorated)) as Arc<dyn FactoryRegistryInterface>,
         ))
     });
 }

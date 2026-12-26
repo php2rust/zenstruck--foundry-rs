@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::{Generator, Iterable, Sequence};
-use foundry::functions::{factory, get, object as create_object, set};
-use foundry::lazy_value::force;
-use foundry::object::instantiator::{
+use php2rs_compatibility_tools::value::compare::loose_equals;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::{Generator, Iterable, Sequence};
+use php2rs_zenstruck_foundry::functions::{factory, get, object as create_object, set};
+use php2rs_zenstruck_foundry::lazy_value::force;
+use php2rs_zenstruck_foundry::object::instantiator::{
     Callable, Instantiator, InstantiatorCallable, Parameter, static_method,
 };
-use php_value::compare::loose_equals;
-use php_value::{Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::object::construct;
 use rstest::rstest;
 use symfony_deprecation_contracts::collect;
 

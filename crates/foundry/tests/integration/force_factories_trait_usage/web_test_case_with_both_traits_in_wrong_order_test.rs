@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ForceFactoriesTraitUsage/WebTestCaseWithBothTraitsInWrongOrderTest.php
 
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
 
 use super::kernel_test_case_without_factories_trait::CONFIGURATION;
 use crate::fixture::create_one;

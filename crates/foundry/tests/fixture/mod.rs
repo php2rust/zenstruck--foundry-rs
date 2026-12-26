@@ -10,17 +10,18 @@ pub mod doctrine_events;
 pub mod edge_cases;
 pub mod events;
 pub mod factories;
+pub mod in_memory;
 pub mod reset_database;
 pub mod stories;
 
 use std::fmt::Debug;
 use std::sync::{Arc, Once};
 
-use foundry::configuration::Configuration;
-use foundry::factory::{Attributes, Factory, FactoryDefinition};
-use foundry::test::factories::{boot_foundry_for_unit_test, shutdown_foundry};
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::object::{Call, EntityObject, invoke};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_orm::object::{Call, EntityObject, invoke};
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::test::factories::{boot_foundry_for_unit_test, shutdown_foundry};
 
 /// Declares the fixture classes, once per process (PHP's autoloader).
 pub fn register() {

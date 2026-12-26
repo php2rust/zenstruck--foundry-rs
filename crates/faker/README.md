@@ -1,7 +1,7 @@
 # Faker
 
-Private workspace crate: a port of `fakerphp/faker` v1.24.1 (`e0ee18eb`),
-only the parts Foundry's factories in symfony--ux-rs's test kernel use. MIT;
+A port of `fakerphp/faker` v1.24.1 (`e0ee18eb`),
+only the parts Foundry's factories in the ported tests use. MIT;
 Faker source copyright François Zaninotto. Unofficial, not affiliated with
 or endorsed by the Faker project.
 
@@ -16,7 +16,4 @@ The recorded vectors come from PHP 8.4.27 (`scripts/record.sh faker`,
 
 ## Known differences from PHP
 
-| Area | PHP | This port | Why |
-|---|---|---|---|
-| `mt_rand()` state | One global state per process | One state per `Generator` | Rust code has no global PHP state; a `Generator` is what Foundry seeds |
-| Locales and providers | Every locale and provider | `en_US` and the person provider's `name()` | Only what the ported tests use |
+See [docs/differences.md](../../docs/differences.md).

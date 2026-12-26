@@ -10,7 +10,7 @@
 
 use std::fmt;
 
-use php_value::{Object, PhpArray, Thrown};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
 use symfony_event_dispatcher::dependency_injection::callable_of;
 use symfony_event_dispatcher::{
     Callable, EventDispatcherInterface, EventObject, Object as ListenerObject, Throwable,
@@ -124,9 +124,7 @@ impl HookListenerFilter {
     /// An `InvalidArgumentException` when the listener is not callable.
     pub fn new(listener: &PhpArray, object_class: Option<String>) -> Result<Self, Thrown> {
         let object = listener.get(&0.into()).and_then(callable_of);
-        let method = listener
-            .get(&1.into())
-            .and_then(php_value::Value::to_php_string);
+        let method = listener.get(&1.into()).and_then(Value::to_php_string);
         match (object, method) {
             (Some(listener), Some(method)) => Ok(Self {
                 listener,

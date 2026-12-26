@@ -16,8 +16,8 @@ mod faker_seed_should_not_change_if_seed_is_not_managed_by_foundry_test;
 
 use std::sync::{Arc, Mutex};
 
-use foundry::faker_adapter::FakerAdapter;
-use foundry::functions::faker;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
+use php2rs_zenstruck_foundry::functions::faker;
 use symfony_dotenv::Globals;
 
 use crate::kernel::globals;

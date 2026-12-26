@@ -29,8 +29,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::{fmt, mem};
 
-use faker::Generator;
-use php_value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_fakerphp_faker::Generator;
 
 use crate::configuration::Configuration;
 use crate::exception::logic;
@@ -430,6 +430,11 @@ impl Factory {
             disabled_doctrine_event_classes: None,
             inverse_relationship_callbacks: InverseRelationshipCallbacks::default(),
             skip_inverse_wiring_fields: Vec::new(),
+        };
+        let factory = if Configuration::is_booted() {
+            Configuration::instance()?.factories.prepare(factory)?
+        } else {
+            factory
         };
 
         let definition = Arc::clone(&factory.definition);
@@ -999,7 +1004,7 @@ impl PhpObject for FactoryObject {
 
 #[cfg(test)]
 mod tests {
-    use php_value::{PhpArray, Value, php_array};
+    use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 
     use super::array_merge;
 

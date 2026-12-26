@@ -15,8 +15,8 @@
 
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
 use super::doctrine_events_scope::Restorer;
 use super::relationship::RelationshipMetadata;

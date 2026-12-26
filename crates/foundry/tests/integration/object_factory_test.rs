@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use php_value::{Object, Value, php_array};
+use php2rs_compatibility_tools::value::{Object, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
 
 use crate::fixture::factories::{Object1Factory, Object2Factory};
 use crate::fixture::{call, object, object as object_of, prop, text};

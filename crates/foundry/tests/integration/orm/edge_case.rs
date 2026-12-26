@@ -9,13 +9,13 @@
 
 use std::sync::Arc;
 
-use foundry::configuration::Configuration;
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::persistent_factory;
-use php_value::{Object, PhpArray, Value};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::persistent_factory;
 
 use crate::fixture::prop;
 use crate::integration::persistence::generic_factory_test_case::ok;

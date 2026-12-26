@@ -10,9 +10,11 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind, FactoryMethod};
-use foundry::object::instantiator::Parameter;
-use php_value::{Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{
+    Attributes, Factory, FactoryDefinition, FactoryKind, FactoryMethod,
+};
+use php2rs_zenstruck_foundry::object::instantiator::Parameter;
 
 use super::classes::{
     ADDRESS, CATEGORY, CHILD_CONTACT, CONTACT, GENERIC_ENTITY, OBJECT1, OBJECT2, SIMPLE_OBJECT,
@@ -135,7 +137,7 @@ impl FactoryDefinition for SimpleObjectFactory {
                 Parameter::optional("prop2", Value::Null),
             ],
             |factory, arguments| {
-                let mut attributes = php_value::PhpArray::new();
+                let mut attributes = PhpArray::new();
                 attributes.insert("prop1", arguments.first().cloned().unwrap_or_default());
                 attributes.insert("prop2", arguments.get(1).cloned().unwrap_or_default());
                 Ok(factory.with(Attributes::Array(attributes)).value())

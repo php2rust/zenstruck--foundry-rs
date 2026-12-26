@@ -10,13 +10,13 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use foundry::persistence::reset_database::resetter::{
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_doctrine_dbal::driver::Driver;
+use php2rs_doctrine_dbal::driver::middleware::Middleware;
+use php2rs_zenstruck_foundry::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
-use foundry::services::ResetterService;
-use php_value::Thrown;
-use php2rust_doctrine_dbal::driver::Driver;
-use php2rust_doctrine_dbal::driver::middleware::Middleware;
+use php2rs_zenstruck_foundry::services::ResetterService;
 
 /// `DoctrineMiddleware::class`.
 pub const DOCTRINE_MIDDLEWARE: &str =

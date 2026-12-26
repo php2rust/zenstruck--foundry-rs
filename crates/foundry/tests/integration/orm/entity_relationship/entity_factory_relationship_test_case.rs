@@ -16,15 +16,15 @@
 
 use std::sync::Arc;
 
-use foundry::configuration::Configuration;
-use foundry::factory::{Attributes, Factory, FactoryDefinition};
-use foundry::factory_collection::{Iterable, Sequence};
-use foundry::lazy_value::lazy;
-use foundry::object::instantiator::Instantiator;
-use foundry::persistence::functions::{flush_after, refresh};
-use php_value::{Object, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::factory_collection::{Iterable, Sequence};
+use php2rs_zenstruck_foundry::lazy_value::lazy;
+use php2rs_zenstruck_foundry::object::instantiator::Instantiator;
+use php2rs_zenstruck_foundry::persistence::functions::{flush_after, refresh};
 
 use crate::fixture::classes::CONTACT;
 use crate::fixture::factories::{CategoryFactory, ContactFactory};

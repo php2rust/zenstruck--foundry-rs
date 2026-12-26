@@ -2,11 +2,13 @@
 
 use std::sync::Once;
 
-use foundry::object::instantiator::{Instantiator, Parameter, register_constructor};
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_orm::object::{method, register_method};
-use php2rust_doctrine_persistence::php_reflection::{
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_orm::object::{method, register_method};
+use php2rs_doctrine_persistence::php_reflection::{
     ClassInfo, MethodInfo, PropertyInfo, register_class,
+};
+use php2rs_zenstruck_foundry::object::instantiator::{
+    Instantiator, Parameter, register_constructor,
 };
 
 use crate::fixture::{call, entity, prop, register, s, text};

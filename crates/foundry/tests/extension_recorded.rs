@@ -20,9 +20,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use foundry::ZenstruckFoundryBundle;
-use php_value::vectors::decode;
-use php_value::{PhpArray, Value};
+use php2rs_compatibility_tools::value::vectors::decode;
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_zenstruck_foundry::ZenstruckFoundryBundle;
 use serde_json::{Value as Json, json};
 use symfony_config::composer::set_installed_versions;
 use symfony_dependency_injection::class_metadata::ClassRegistry;

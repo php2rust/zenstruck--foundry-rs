@@ -13,10 +13,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind};
-use foundry::object::instantiator::Parameter;
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::object::register_listener_method;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_orm::object::register_listener_method;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind};
+use php2rs_zenstruck_foundry::object::instantiator::Parameter;
 
 use super::classes::{array_collection, constructor, set};
 use super::edge_cases::{Wiring, collection_accessors, promote, promoting_constructor};

@@ -1,10 +1,10 @@
 //! Upstream: zenstruck/foundry tests/Integration/ORM/AccessorDirectionalityTest.php
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::persistent_factory;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::persistent_factory;
 
 use crate::fixture::edge_cases::{ACCESSOR_DIRECTIONALITY_CATEGORY, ACCESSOR_DIRECTIONALITY_ITEM};
 use crate::fixture::{call, object, prop};

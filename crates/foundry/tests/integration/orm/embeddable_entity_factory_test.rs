@@ -1,11 +1,11 @@
 //! Upstream: zenstruck/foundry tests/Integration/ORM/EmbeddableEntityFactoryTest.php
 //! Upstream: zenstruck/foundry tests/Integration/Persistence/EmbeddableFactoryTestCase.php
 
-use foundry::factory::{Attributes, Factory};
-use foundry::functions::factory;
-use foundry::persistence::functions::persistent_factory;
-use php_value::{Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::object::construct;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::functions::factory;
+use php2rs_zenstruck_foundry::persistence::functions::persistent_factory;
 
 use crate::fixture::classes::{EMBEDDABLE, WITH_EMBEDDABLE_ENTITY};
 use crate::fixture::{call, object, s};

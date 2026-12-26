@@ -2,7 +2,7 @@
 //!
 //! Upstream: none
 
-use faker::Factory;
+use php2rs_fakerphp_faker::Factory;
 use rstest::rstest;
 use serde_json::Value;
 

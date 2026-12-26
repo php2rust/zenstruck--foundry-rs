@@ -1,8 +1,8 @@
 //! Upstream: zenstruck/foundry tests/Integration/Command/LoadFixturesCommandTest.php
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::repository;
-use php_value::{PhpArray, Thrown, Value, php_array, random};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array, random};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::repository;
 use rstest::rstest;
 use symfony_console::application::Application as BaseApplication;
 use symfony_console::exception::ConsoleError;
@@ -429,7 +429,7 @@ fn it_does_not_load_global_state() {
     let (_test, mut tester) = command_tester(test(), Some("story_fixture_and_global_state"));
     ok(execute(&mut tester, PhpArray::new()));
 
-    ok(repository(GLOBAL_ENTITY)
+    ok(ok(repository(GLOBAL_ENTITY))
         .assert()
         .count(0, &PhpArray::new()));
 }

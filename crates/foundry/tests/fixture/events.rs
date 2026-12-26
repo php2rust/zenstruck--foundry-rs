@@ -3,10 +3,10 @@
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/Events/FactoryWithEventListeners.php tests/Fixture/Events/FoundryEventListener.php tests/Fixture/Entity/EntityForEventListeners.php
 
-use foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind};
-use foundry::object::event::{AfterInstantiate, BeforeInstantiate};
-use foundry::persistence::event::AfterPersist;
-use php_value::{Object, Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{Object, Thrown, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind};
+use php2rs_zenstruck_foundry::object::event::{AfterInstantiate, BeforeInstantiate};
+use php2rs_zenstruck_foundry::persistence::event::AfterPersist;
 use symfony_event_dispatcher::{
     Callable, EventDispatcherInterface, EventObject, Throwable, UndefinedMethod,
 };

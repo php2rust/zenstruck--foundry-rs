@@ -11,19 +11,21 @@
 
 use std::sync::Arc;
 
-use foundry::configuration::Configuration;
-use foundry::factory::{AfterPersist, Attributes, BeforeInstantiate, Factory, FactoryDefinition};
-use foundry::factory_collection::Sequence;
-use foundry::object::instantiator::Instantiator;
-use foundry::persistence::functions::{
+use php2rs_compatibility_tools::value::datetime::{DateTimeImmutable, date_default_timezone_get};
+use php2rs_compatibility_tools::value::ops::to_int;
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_persistence::php_reflection;
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::factory::{
+    AfterPersist, Attributes, BeforeInstantiate, Factory, FactoryDefinition,
+};
+use php2rs_zenstruck_foundry::factory_collection::Sequence;
+use php2rs_zenstruck_foundry::object::instantiator::Instantiator;
+use php2rs_zenstruck_foundry::persistence::functions::{
     delete, disable_persisting, enable_persisting, flush_after, persist, persistent_factory,
     refresh, repository, save,
 };
-use php_value::datetime::{DateTimeImmutable, date_default_timezone_get};
-use php_value::ops::to_int;
-use php_value::value::same_object;
-use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_persistence::php_reflection;
 
 use crate::fixture::{call, object as to_object, objects, prop, s, text};
 use crate::kernel::foundry_test::{KernelTest, Traits, fail};
@@ -233,7 +235,9 @@ pub fn can_delete_a_detached_object<C: GenericFactoryTestCase>() {
 pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    ok(repository(C::MODEL_CLASS).assert().empty(&PhpArray::new()));
+    ok(ok(repository(C::MODEL_CLASS))
+        .assert()
+        .empty(&PhpArray::new()));
 
     let object = ok(persist(
         C::MODEL_CLASS,
@@ -243,7 +247,7 @@ pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     assert!(!prop(&object, "id").is_null());
     assert_eq!("value", prop1(&object));
 
-    ok(repository(C::MODEL_CLASS)
+    ok(ok(repository(C::MODEL_CLASS))
         .assert()
         .count(1, &PhpArray::new()));
 }

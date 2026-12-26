@@ -1,8 +1,8 @@
 //! Upstream: zenstruck/foundry tests/Integration/ORM/PersistenceManagerTest.php
 //! Upstream: zenstruck/foundry tests/Integration/Persistence/PersistenceManagerTestCase.php
 
-use foundry::configuration::Configuration;
-use php2rust_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::object::construct;
+use php2rs_zenstruck_foundry::configuration::Configuration;
 
 use crate::fixture::classes::ENTITY_WITH_UID;
 use crate::integration::persistence::generic_factory_test_case::ok;

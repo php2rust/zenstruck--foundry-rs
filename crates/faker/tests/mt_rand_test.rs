@@ -2,7 +2,7 @@
 //!
 //! Upstream: none
 
-use faker::mt_rand::MtRand;
+use php2rs_fakerphp_faker::mt_rand::MtRand;
 use rstest::rstest;
 use serde_json::Value;
 
