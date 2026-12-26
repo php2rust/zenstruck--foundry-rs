@@ -40,6 +40,7 @@ use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 
 use crate::exception::logic;
 use crate::persistence::doctrine_events_scope::Restorer;
+use crate::persistence::initialize_tracked_ghosts_before_flush_listener::InitializeTrackedGhostsBeforeFlushListener;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::relationship::RelationshipMetadata;
 
@@ -327,6 +328,21 @@ impl PersistenceStrategy for OrmV3PersistenceStrategy {
     fn contains(&self, object: &Object) -> Result<bool, Thrown> {
         let em = self.entity_manager_for(object.class())?;
         Ok(em.contains(object)? && !em.get_unit_of_work().is_scheduled_for_insert(object))
+    }
+
+    fn register_pre_flush_ghost_initializer(&self, class: &str) -> Result<(), Thrown> {
+        let em = self.entity_manager_for(class)?;
+
+        if em.get_configuration().is_native_lazy_objects_enabled() {
+            // ORM >= 3.4 with native lazy objects skips uninitialized objects when computing changesets
+            return Ok(());
+        }
+
+        InitializeTrackedGhostsBeforeFlushListener::register_to(
+            &*em.get_event_manager(),
+            events::PRE_FLUSH,
+        );
+        Ok(())
     }
 
     fn has_changes(&self, object: &Object) -> Result<bool, Thrown> {

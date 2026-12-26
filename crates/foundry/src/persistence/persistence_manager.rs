@@ -4,8 +4,7 @@
 //! The strategies are a tagged iterator in the container: they are read
 //! at each use, as PHP iterates them ([`Strategies`]).
 //!
-//! Not ported: proxies and auto-refresh (`autorefresh()`) and the
-//! metadata helpers.
+//! Not ported: proxies and the metadata helpers.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
 
@@ -29,6 +28,7 @@ use crate::exception::{
     NO_PERSISTENCE_STRATEGY, no_persistence_strategy, object_has_unsaved_changes,
     object_no_longer_exist,
 };
+use crate::object::hydrator;
 use crate::poison::ignore_poison;
 
 /// `iterable $strategies`: read at each use.
@@ -289,6 +289,8 @@ impl PersistenceManager {
             return Ok(object.clone());
         }
 
+        object.initialize_lazy()?;
+
         let strategy = self.strategy_for(object.class())?;
 
         if strategy.is_embeddable(object)? {
@@ -333,12 +335,14 @@ impl PersistenceManager {
     }
 
     /// `delete($object)`: the object Doctrine removed (a detached object
-    /// is reattached first). The port has no proxies nor lazy objects.
+    /// is reattached first). The port has no proxies.
     ///
     /// # Errors
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn delete(&self, object: &Object) -> Result<Object, Thrown> {
+        object.initialize_lazy()?;
+
         // Doctrine cannot remove a detached object
         let object = self.reattach(object)?;
 
@@ -349,6 +353,80 @@ impl PersistenceManager {
         self.flush(&om)?;
 
         Ok(object)
+    }
+
+    /// `autorefresh($object, $id, $snapshot)`: loads `object`, a lazy ghost
+    /// that is being initialized, from the database.
+    ///
+    /// `snapshot` holds the properties that the object had before it became
+    /// a ghost, as an `(array)` cast gives them.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn autorefresh(
+        &self,
+        object: &Object,
+        id: &PhpArray,
+        snapshot: Option<&PhpArray>,
+    ) -> Result<(), Thrown> {
+        let om = self
+            .strategy_for(object.class())?
+            .object_manager_for(object.class())?;
+
+        if !id.is_empty() {
+            let refreshed = om
+                .refresh(object)
+                .and_then(|()| self.get_identifier_values(object));
+            if refreshed.is_ok_and(|values| !values.is_empty()) {
+                // no identifier values means the object no longer exists
+                return Ok(());
+            }
+
+            // let's detach the object, in order to prevent Doctrine cache
+            om.detach(object)?;
+            if let Some(refreshed_object) = om.find(object.class(), &Value::Array(id.clone()))? {
+                if let Some(snapshot) = snapshot {
+                    // Doctrine does not hydrate unmapped properties: keep their previous values, as refresh() does.
+                    // Only those: a readonly property restored from the snapshot could not be hydrated afterwards
+                    let hydrated = refreshed_object.magic_serialize().unwrap_or_default();
+                    let mut unmapped = PhpArray::new();
+                    for (key, value) in snapshot.iter() {
+                        if !hydrated.contains_key(key) {
+                            unmapped.insert(key.clone(), value.clone());
+                        }
+                    }
+                    hydrator::hydrate_from_snapshot(object, &unmapped)?;
+                }
+
+                hydrator::hydrate_from_other_object(object, &refreshed_object)?;
+
+                return Ok(());
+            }
+        }
+
+        // the object no longer exists in the database: it was deleted or rolled back
+        om.detach(object)?;
+
+        if let Some(snapshot) = snapshot {
+            // the object's state was destroyed by reset_as_lazy_ghost(): restore its previous values
+            hydrator::hydrate_from_snapshot(object, snapshot)?;
+        }
+        Ok(())
+    }
+
+    /// `registerPreFlushGhostInitializer($class)`.
+    ///
+    /// # Errors
+    ///
+    /// What the registry throws.
+    pub fn register_pre_flush_ghost_initializer(&self, class: &str) -> Result<(), Thrown> {
+        match self.strategy_for(class) {
+            Ok(strategy) => strategy.register_pre_flush_ghost_initializer(class),
+            // ie: tracked objects in a kernel without their persistence strategy
+            Err(e) if is_no_persistence_strategy(&e) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     /// `reattach($object)`.
@@ -381,6 +459,8 @@ impl PersistenceManager {
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn is_persisted(&self, object: &Object) -> Result<bool, Thrown> {
+        object.initialize_lazy()?;
+
         let persistence_strategy = self.strategy_for(object.class())?;
 
         // prevents doctrine to use its cache and think the object is persisted

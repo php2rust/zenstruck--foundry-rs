@@ -32,7 +32,7 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `Configuration` (`instance()`, `boot()` with a configuration or a closure that gets it, `shutdown()`, `persistence()`, `isPersistenceAvailable()`, `isPersistenceEnabled()`), `FakerAdapter`, `LazyValue` | `src/Configuration.php`, `src/FakerAdapter.php`, `src/LazyValue.php` | symfony--ux-rs's Doctrine tests |
 | `Instantiator` (`withConstructor()`, `withoutConstructor()`, extra attributes allowed or not; constructor parameter names given with `register_constructor()`), `Hydrator` (an adder and remover pair for a collection, a public setter or property; `add()` for an inverse side), `PropertyLocator` | `src/Object/Instantiator.php`, `src/Object/Hydrator.php`, `src/Object/Mapping/PropertyLocator.php` | `hydrator.rs` unit tests; symfony--ux-rs's Doctrine tests |
 | `PersistentObjectFactory` (`createOne()`, `createMany()`, `many()`, `with()`, `defaults()`, persist modes, the before/after instantiate and after persist hooks, normalized attributes and lazy values), `FactoryCollection`, the `persist()`, `persistent_factory()`, `refresh()` and `delete()` functions | `src/Persistence/PersistentObjectFactory.php`, `src/ObjectFactory.php`, `src/Factory.php`, `src/FactoryCollection.php`, `src/Persistence/functions.php`, `src/AnonymousFactoryGenerator.php` | symfony--ux-rs's Doctrine tests |
-| `PersistenceManager` (`save()`, scheduled inserts, `flush()`, `refresh()`, `reattach()`, `delete()` (no proxies or lazy objects), `isPersisted()`), `PersistenceStrategy`, `OrmV3PersistenceStrategy` | `src/Persistence/PersistenceManager.php`, `src/Persistence/PersistenceStrategy.php`, `src/ORM/OrmV3PersistenceStrategy.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | symfony--ux-rs's Doctrine tests |
+| `PersistenceManager` (`save()`, scheduled inserts, `flush()`, `refresh()`, `reattach()`, `delete()` (no proxies), `isPersisted()`), `PersistenceStrategy`, `OrmV3PersistenceStrategy` | `src/Persistence/PersistenceManager.php`, `src/Persistence/PersistenceStrategy.php`, `src/ORM/OrmV3PersistenceStrategy.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | symfony--ux-rs's Doctrine tests |
 | `ResetDatabaseManager` and `SchemaDatabaseResetter` (SQLite: the database file emptied, then the schema created by `SchemaTool`); the `Factories` and `ResetDatabase` traits as `test::factories` and `test::reset_database` | `src/Persistence/ResetDatabase/ResetDatabaseManager.php`, `src/ORM/ResetDatabase/SchemaDatabaseResetter.php`, `src/Test/Factories.php`, `src/Test/ResetDatabase.php` | symfony--ux-rs's Doctrine tests |
 | The run-time services' constructors (`services::run_time_classes()`, adopted by `build()`) | `config/*.php` | symfony--ux-rs's test kernel |
 | `Factory` (`new()`, `createOne()`, `createMany()`, `createRange()`, `createSequence()`, `many()`, `range()`, `sequence()`, `distribute()`, `with()`, the create helpers called on an instance (deprecated), undefined static and instance methods), `ArrayFactory`, `ObjectFactory` (`instantiateWith()`, `beforeInstantiate()`, `afterInstantiate()`, `reuse()`), `FactoryCollection` (`applyStateMethod()` with upstream's messages), `LazyValue` (`lazy()`, `memoize()`, `force()`), the `factory()`, `object()`, `set()` and `get()` functions | `src/Factory.php`, `src/ArrayFactory.php`, `src/ObjectFactory.php`, `src/FactoryCollection.php`, `src/LazyValue.php`, `src/functions.php` | `tests/unit/` (`ArrayFactoryTest`, `FactoryCollectionTest`, `FactoryTest`, `LazyValueTest`, `ObjectFactoryTest`, `ReuseEntityTest`) |
@@ -48,6 +48,8 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | Foundry's events (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) dispatched on the application's dispatcher, and the `#[AsFoundryHook]` listeners | `src/Object/Event/*.php`, `src/Persistence/Event/AfterPersist.php`, `src/ObjectFactory.php`, `src/Persistence/PersistentObjectFactory.php` | `EventsTest` |
 | `foundry:load-fixtures` (names and groups, `--append`, `--no-transaction`, the questions) and `FixtureStoryResolver` | `src/Command/LoadFixturesCommand.php`, `src/Story/FixtureStoryResolver.php`, `src/Story/FixtureStoryNotFound.php` | `LoadFixturesCommandTest` |
 | In-memory repositories: `enable_in_memory()` (`#[AsInMemoryTest]`), the registry of the application's repositories, `GenericInMemoryRepository`, and the Doctrine repository on them | `src/InMemory/*.php`, `src/PHPUnit/EnableInMemoryOnPreparationStarted.php` | `tests/integration/in_memory/` |
+| Auto-refresh of the persisted objects with lazy ghosts (`enable_auto_refresh_with_lazy_objects`, `withAutorefresh()`, `withoutAutorefresh()`, `refresh_all()`) | `src/Persistence/PersistedObjectsTracker.php`, `src/Persistence/InitializeTrackedGhostsBeforeFlushListener.php`, `src/Persistence/PersistenceManager.php` | `tests/integration/orm/auto_refresh_test.rs` |
+| Factories in data providers (`phpunit::data_provider()`, `phpunit::trigger_data_provider_persistence()`) | `src/PHPUnit/DataProvider/*.php`, `src/Persistence/ProxyGenerator.php` (`wrapFactory()`, `unwrap()`) | `tests/integration/data_provider/` |
 | `build_stories()` (`#[WithStory]` of a class, its parents and a method) | `src/PHPUnit/BuildStoryOnTestPrepared.php` | `tests/integration/attribute/with_story_test.rs` |
 | Global stories (`global_state`: story classes and invokable services), loaded at each database reset; the application's own resetters (`ResetterService`) | `src/StoryRegistry.php`, `src/Persistence/ResetDatabase/ResetDatabaseManager.php` | `tests/integration/reset_database/` on `ResetDatabaseTestKernel` |
 
@@ -71,7 +73,7 @@ factories of `tests/fixture/`, except:
   doctrine/migrations and dama/doctrine-test-bundle, which the install has
   not (PHPUnit skips them);
 - `HydratorTest::can_hydrate_from_snapshot_with_inherited_properties`: see
-  difference 11.
+  difference 10.
 
 The integration tests (`tests/Integration/`) run in `tests/integration/` on
 Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and
@@ -88,7 +90,9 @@ at a time. Ported: `ArrayFactoryTest`, `ObjectFactoryTest`,
 `ORM/EmbeddableEntityFactoryTest`, `ORM/DeferredPersistTest`,
 `ORM/EdgeCasesRelationshipTest`, `ORM/WithoutDoctrineEventsTest`,
 `ORM/CascadePersistPermutationsTest`, `InMemory/`, `Attribute/WithStory/`,
-`Persistence/GenericFactoryUsingBeforeHooksAndResetDatabaseAttributeTest` and
+`Persistence/GenericFactoryUsingBeforeHooksAndResetDatabaseAttributeTest`,
+`ORM/AutoRefreshTest` and `DataProvider/` (with `USE_PHP_84_LAZY_OBJECTS=1`
+where upstream requires it), `tests/WebTestCase/` and
 the classes of `ResetDatabase/`, on their own kernel (`ResetDatabaseTestKernel`). The tests
 that need a PHP process of their own run in a child process of the test
 binary (`tests/kernel/own_process.rs`).
@@ -100,39 +104,17 @@ without DAMA's bundle). Pending:
 
 - every Mongo row (`Mongo/`, the document data providers): `MONGO_URL` is
   unset, so PHPUnit skips them;
-- `ClassExtendingBaseTestCaseUsingFactoriesTest` and
-  `ClassExtendingBaseTestCaseNotUsingFactoriesTest::using_foundry_should_trigger_deprecation`,
-  which also require `LazyProxyTrait::createLazyProxy()`: proxies are not
-  ported;
-- the data provider tests (`DataProvider/*`,
-  `FakerSeedDoNotConflictWithDataProviderTest`,
-  `WithoutDoctrineEventsTest::deferred_factory_from_data_provider_does_not_leak_disabled_listeners`)
-  and `ForceFactoriesTraitUsage/UsingExtension/*`;
-- `DoctrineInMemoryDecoratorTest::it_can_find_by_entity_proxified`: proxies
-  are not ported;
 - `it_runs_the_migrations_of_every_configuration_file` of the
   `ResetDatabase/` classes: Doctrine Migrations is not ported;
-- `AutoRefreshTest` and `DataProviderWithPersistentEntityFactoryTest`: they
-  require `USE_PHP_84_LAZY_OBJECTS=1` (recorded: `0`), so PHPUnit skips
-  them;
 - `ResetDatabaseWithTraitsTest::can_create_object_in_another_schema`
   (PostgreSQL) and `::can_extend_mongo_reset_mechanism_first` (MongoDB):
   upstream skips them on this environment (the same for `ResetDatabaseTest`);
-- `EdgeCasesRelationshipTest::inversed_multiple_mandatory_relationship_to_same_entity`:
-  upstream marks it incomplete;
-- `ForceFactoriesTraitUsage`'s `using_foundry_without_trait_should_throw*`:
-  see difference 13;
-- `WebTestCaseWithBothTraitsInWrongOrderTest::ensure_entity_manager_instance_is_shared`
-  and `FakerSeedIsNotResetDuringRunKernelTest::faker_seed_is_not_reset_within_browser_calls`:
-  the recorded install has no symfony/browser-kit, so the container has no
-  `test.client`;
-- `FakerCustomServiceKernelTest`: its service is a subclass of
-  `Faker\Generator` with a method of its own;
-- `CascadePersistPermutationsTest::its_events_can_be_serialized`: PHPUnit's
-  event objects;
 - the maker tests: symfony/maker-bundle is not ported.
 
-`n/a` in the ledger (197 rows), because symfony/var-exporter 8.2.2 has no
+`n/a` in the ledger (213 rows): 9 tests of the deprecation for a test class
+without the `Factories` trait (difference 12), an incomplete upstream test, a
+test of PHPUnit's event objects, `HydratorTest`'s and the PHP < 8.4 test above,
+and 200 rows because symfony/var-exporter 8.2.2 has no
 `LazyProxyTrait::createLazyProxy()` and PHPUnit skips them:
 `GenericEntityProxyFactoryTest`, `GenericDocumentProxyFactoryTest`,
 `ProxyEntityFactoryRelationshipTest`,

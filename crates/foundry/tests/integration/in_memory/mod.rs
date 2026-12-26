@@ -35,7 +35,7 @@ fn in_memory_test(class: &'static str) -> KernelTest {
 }
 
 /// `self::getContainer()->get($repository)`.
-fn in_memory_repository(test: &KernelTest, repository: &str) -> Arc<dyn InMemoryRepository> {
+pub fn in_memory_repository(test: &KernelTest, repository: &str) -> Arc<dyn InMemoryRepository> {
     ServiceObject::<dyn InMemoryRepository>::of(&test.get(repository)).expect(repository)
 }
 
@@ -52,14 +52,14 @@ fn assert_repository_count<D: FactoryDefinition + Default>(count: usize) {
 }
 
 /// `$this->entityManager->getRepository($class)->count([])`.
-fn database_count(class: &str) -> i64 {
+pub fn database_count(class: &str) -> i64 {
     let repository = ok(entity_manager().get_repository(class));
     repository.count_now(&PhpArray::new()).expect("count()")
 }
 
 /// `self::assertSame($expected, $actual)` of lists of objects.
 #[track_caller]
-fn assert_same_objects(expected: &[Object], actual: &[Object]) {
+pub fn assert_same_objects(expected: &[Object], actual: &[Object]) {
     assert_eq!(expected.len(), actual.len());
     assert!(
         expected

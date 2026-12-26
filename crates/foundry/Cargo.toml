@@ -50,6 +50,9 @@ symfony-config = { workspace = true }
 # Foundry's test kernel (tests/test_kernel.rs).
 doctrine-bundle = { workspace = true }
 symfony-framework-bundle = { workspace = true }
+# WebTestCase's client and the test kernel's controllers.
+symfony-browser-kit = { workspace = true }
+symfony-http-foundation = { workspace = true }
 symfony-console-dependency-injection = { workspace = true }
 symfony-dotenv = { workspace = true }
 symfony-yaml = { workspace = true }

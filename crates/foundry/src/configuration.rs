@@ -3,9 +3,6 @@
 //! The static instance of the PHP class is per thread here: each Rust
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
-//! Not ported: the persisted objects tracker (auto-refresh) and data
-//! providers.
-//!
 //! Upstream: zenstruck/foundry src/Configuration.php
 
 #![expect(
@@ -30,10 +27,12 @@ use crate::factory_registry::FactoryRegistryInterface;
 use crate::faker_adapter::FakerAdapter;
 use crate::in_memory::{InMemoryRepositoryRegistry, no_in_memory_repository_registry};
 use crate::object::instantiator::InstantiatorCallable;
+use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::story::StoryRegistry;
 
 /// `Zenstruck\Foundry\Configuration`.
+#[expect(clippy::struct_excessive_bools, reason = "upstream's properties")]
 pub struct Configuration {
     /// `$factories`.
     pub factories: Arc<dyn FactoryRegistryInterface>,
@@ -47,8 +46,11 @@ pub struct Configuration {
     /// `$flushOnce`.
     pub flush_once: bool,
     in_memory_repository_registry: Option<Arc<InMemoryRepositoryRegistry>>,
+    persisted_objects_tracker: Option<PersistedObjectsTracker>,
+    enable_auto_refresh_with_lazy_objects: bool,
     event_dispatcher: Option<Value>,
     in_memory: AtomicBool,
+    booted_for_data_provider: AtomicBool,
 }
 
 impl fmt::Debug for Configuration {
@@ -97,8 +99,11 @@ impl Configuration {
             persistence,
             flush_once,
             in_memory_repository_registry: None,
+            persisted_objects_tracker: None,
+            enable_auto_refresh_with_lazy_objects: false,
             event_dispatcher,
             in_memory: AtomicBool::new(false),
+            booted_for_data_provider: AtomicBool::new(false),
         }
     }
 
@@ -110,6 +115,25 @@ impl Configuration {
     ) -> Self {
         self.in_memory_repository_registry = registry;
         self
+    }
+
+    /// `$persistedObjectsTracker` and `$enableAutoRefreshWithLazyObjects`
+    /// of the constructor.
+    #[must_use]
+    pub const fn with_auto_refresh(
+        mut self,
+        persisted_objects_tracker: Option<PersistedObjectsTracker>,
+        enable_auto_refresh_with_lazy_objects: bool,
+    ) -> Self {
+        self.persisted_objects_tracker = persisted_objects_tracker;
+        self.enable_auto_refresh_with_lazy_objects = enable_auto_refresh_with_lazy_objects;
+        self
+    }
+
+    /// `$persistedObjectsTracker`.
+    #[must_use]
+    pub const fn persisted_objects_tracker(&self) -> Option<PersistedObjectsTracker> {
+        self.persisted_objects_tracker
     }
 
     /// `$inMemoryRepositoryRegistry`.
@@ -199,11 +223,10 @@ impl Configuration {
             })
     }
 
-    /// `inADataProvider()`: data providers are not ported.
+    /// `inADataProvider()`.
     #[must_use]
-    #[expect(clippy::unused_self, reason = "upstream's instance method")]
-    pub const fn in_a_data_provider(&self) -> bool {
-        false
+    pub fn in_a_data_provider(&self) -> bool {
+        self.booted_for_data_provider.load(Ordering::Relaxed)
     }
 
     /// `enableInMemory()`.
@@ -224,6 +247,15 @@ impl Configuration {
     #[must_use]
     pub fn is_in_memory_enabled(&self) -> bool {
         self.in_memory.load(Ordering::Relaxed)
+    }
+
+    /// `Configuration::autoRefreshWithLazyObjectsIsEnabled()`.
+    ///
+    /// # Errors
+    ///
+    /// What the boot closure throws.
+    pub fn auto_refresh_with_lazy_objects_is_enabled() -> Result<bool, Thrown> {
+        Ok(Self::is_booted() && Self::instance()?.enable_auto_refresh_with_lazy_objects)
     }
 
     /// `Configuration::instance()`.
@@ -252,8 +284,27 @@ impl Configuration {
         INSTANCE.with_borrow_mut(|instance| *instance = Some(configuration));
     }
 
+    /// `Configuration::bootForDataProvider($configuration)`: the closure
+    /// runs now.
+    ///
+    /// # Errors
+    ///
+    /// What the closure throws.
+    pub fn boot_for_data_provider(configuration: Instance) -> Result<(), Thrown> {
+        let configuration = match configuration {
+            Instance::Configuration(configuration) => configuration,
+            Instance::Closure(closure) => closure()?,
+        };
+        configuration
+            .booted_for_data_provider
+            .store(true, Ordering::Relaxed);
+        Self::boot(Instance::Configuration(configuration));
+        Ok(())
+    }
+
     /// `Configuration::shutdown()`.
     pub fn shutdown() {
+        PersistedObjectsTracker::reset();
         StoryRegistry::reset();
         FakerAdapter::reset();
         INSTANCE.with_borrow_mut(|instance| *instance = None);

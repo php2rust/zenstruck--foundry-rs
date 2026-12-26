@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use php2rs_compatibility_tools::value::{Object, PhpArray, php_array};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
 use php2rs_doctrine_orm::collection_object as collection;
 use php2rs_doctrine_orm::run_now::run_now;
 use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
@@ -28,15 +28,15 @@ use crate::fixture::doctrine_events::{
 };
 use crate::fixture::{assert_throws, call, create_one, new, object, objects, prop, text};
 use crate::integration::persistence::generic_factory_test_case::ok;
-use crate::kernel::foundry_test::{KernelTest, Traits};
+use crate::kernel::foundry_test::{KernelTest, TestClass, Traits};
 use crate::kernel::services::DOCTRINE_EVENTS_SUBSCRIBER;
+
+/// `static::class`.
+const CLASS: &str = "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\WithoutDoctrineEventsTest";
 
 /// `WithoutDoctrineEventsTest` (`use Factories, RequiresORM, ResetDatabase;`).
 fn test() -> KernelTest {
-    KernelTest::new(
-        "Zenstruck\\Foundry\\Tests\\Integration\\ORM\\WithoutDoctrineEventsTest",
-        Traits::FactoriesAndResetDatabase,
-    )
+    KernelTest::new(CLASS, Traits::FactoriesAndResetDatabase)
 }
 
 /// `$object->name`.
@@ -496,5 +496,20 @@ fn without_doctrine_events_on_nested_collection_factory_covers_the_root_flush() 
 
     assert_eq!(0, listened_entity_count());
 
+    assert_listener_restored();
+}
+
+#[test]
+fn deferred_factory_from_data_provider_does_not_leak_disabled_listeners() {
+    let class = TestClass::new(CLASS, Traits::ExtensionAndResetDatabase);
+    let entity = class.data_provider(
+        "deferred_factory_from_data_provider_does_not_leak_disabled_listeners",
+        || create(&listened_entity_factory_without_listener(), PhpArray::new()),
+    );
+
+    let _test = KernelTest::with_provided_data(&class, &Value::Object(entity.clone()));
+    assert!(!name(&entity).contains("(from listener)"));
+
+    reset_counts();
     assert_listener_restored();
 }

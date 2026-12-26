@@ -5,7 +5,7 @@
 
 use php2rs_compatibility_tools::value::{Object, Thrown, Value};
 use php2rs_doctrine_orm::collection_object as collection;
-use php2rs_doctrine_orm::object::{Call, invoke, method, register_method, void_method};
+use php2rs_doctrine_orm::object::{Call, construct, invoke, method, register_method, void_method};
 use php2rs_doctrine_orm::run_now::run_now;
 use php2rs_zenstruck_foundry::object::instantiator::Parameter;
 
@@ -42,6 +42,7 @@ pub fn register() {
     register_one_to_many();
     register_entity_with_lifecycle_callback();
     register_inherited_private_property();
+    register_auto_refresh();
 }
 
 /// How `addX($item)` and `removeX($item)` wire the item's side.
@@ -472,6 +473,65 @@ fn register_entity_with_lifecycle_callback() {
             Ok(())
         }),
     );
+}
+
+/// The entities of the auto-refresh tests.
+fn register_auto_refresh() {
+    const DERIVED: &str = edge_case!("DerivedIdentity\\InverseSide");
+    const WITH_CASCADE: &str = edge_case!("ManyToOneWithCascade\\OwningSide");
+
+    promoting_constructor(DERIVED, &["owningSide"]);
+    getter(DERIVED, "getStatus", "status");
+    getter(DERIVED, "getOwningSide", "owningSide");
+    register_method(
+        DERIVED,
+        "setOwningSide",
+        void_method(|this, call| {
+            let owning_side = call.argument(0);
+            set(this, "owningSide", owning_side.clone());
+            if let Value::Object(owning_side) = &owning_side {
+                set(owning_side, "inverseSide", Value::Object(this.clone()));
+            }
+            Ok(())
+        }),
+    );
+
+    register_method(
+        edge_case!("EntityWithCloneMethod"),
+        "__clone",
+        void_method(|this, _| {
+            set(this, "id", Value::Null);
+            Ok(())
+        }),
+    );
+    promoting_constructor(
+        edge_case!("EntityWithReadonly\\EntityWithReadonly"),
+        &["prop", "embedded", "date"],
+    );
+    promoting_constructor(
+        edge_case!("EntityWithReadonly\\EntityWithReadonlyRelationship"),
+        &["relation"],
+    );
+    constructor(
+        edge_case!("EntityWithUnmappedProperty"),
+        Vec::new(),
+        |this, _| {
+            set(this, "unmapped", s("initial"));
+            Ok(())
+        },
+    );
+    constructor(WITH_CASCADE, Vec::new(), |this, _| {
+        set(this, "id", uuid_v7()?);
+        set(
+            this,
+            "inverseSide",
+            Value::Object(construct(
+                edge_case!("ManyToOneWithCascade\\InverseSide"),
+                &[],
+            )?),
+        );
+        Ok(())
+    });
 }
 
 fn register_inherited_private_property() {

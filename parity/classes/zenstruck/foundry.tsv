@@ -84,10 +84,10 @@ src/ObjectFactory.php	ObjectFactory	144	ported	crates/foundry/src/object_factory
 src/PHPUnit/AttributeReader.php	AttributeReader	22	pending	
 src/PHPUnit/BootFoundryOnPreparationStarted.php	BootFoundryOnPreparationStarted	35	ported	crates/foundry/src/phpunit.rs
 src/PHPUnit/BuildStoryOnTestPrepared.php	BuildStoryOnTestPrepared	29	ported	crates/foundry/src/phpunit.rs
-src/PHPUnit/DataProvider/BootFoundryOnDataProviderMethodCalled.php	BootFoundryOnDataProviderMethodCalled	37	pending	
-src/PHPUnit/DataProvider/DataProviderSubscriberInterface.php	DataProviderSubscriberInterface	4	pending	
-src/PHPUnit/DataProvider/ShutdownFoundryOnDataProviderMethodFinished.php	ShutdownFoundryOnDataProviderMethodFinished	16	pending	
-src/PHPUnit/DataProvider/TriggerDataProviderPersistenceOnTestPrepared.php	TriggerDataProviderPersistenceOnTestPrepared	24	pending	
+src/PHPUnit/DataProvider/BootFoundryOnDataProviderMethodCalled.php	BootFoundryOnDataProviderMethodCalled	37	ported	crates/foundry/src/phpunit.rs
+src/PHPUnit/DataProvider/DataProviderSubscriberInterface.php	DataProviderSubscriberInterface	4	ported	crates/foundry/src/phpunit.rs
+src/PHPUnit/DataProvider/ShutdownFoundryOnDataProviderMethodFinished.php	ShutdownFoundryOnDataProviderMethodFinished	16	ported	crates/foundry/src/phpunit.rs
+src/PHPUnit/DataProvider/TriggerDataProviderPersistenceOnTestPrepared.php	TriggerDataProviderPersistenceOnTestPrepared	24	ported	crates/foundry/src/phpunit.rs
 src/PHPUnit/DisplayFakerSeedOnApplicationFinished.php	DisplayFakerSeedOnApplicationFinished	14	pending	
 src/PHPUnit/EnableInMemoryOnPreparationStarted.php	EnableInMemoryOnPreparationStarted	25	ported	crates/foundry/src/in_memory.rs
 src/PHPUnit/FoundryExtension.php	FoundryExtension FoundryExtension	79	pending	
@@ -103,16 +103,16 @@ src/Persistence/Exception/ObjectHasUnsavedChanges.php	ObjectHasUnsavedChanges	11
 src/Persistence/Exception/ObjectNoLongerExist.php	ObjectNoLongerExist	9	ported	crates/foundry/src/exception.rs
 src/Persistence/Exception/RefreshObjectFailed.php	RefreshObjectFailed	5	pending	
 src/Persistence/IdentifierResolver.php	IdentifierResolver	6	pending	
-src/Persistence/InitializeTrackedGhostsBeforeFlushListener.php	InitializeTrackedGhostsBeforeFlushListener	39	pending	
+src/Persistence/InitializeTrackedGhostsBeforeFlushListener.php	InitializeTrackedGhostsBeforeFlushListener	39	ported	crates/foundry/src/persistence/initialize_tracked_ghosts_before_flush_listener.rs
 src/Persistence/IsProxy.php	IsProxy	119	pending	
 src/Persistence/PersistMode.php	PersistMode	12	ported	crates/foundry/src/persistence/persist_mode.rs
-src/Persistence/PersistedObjectsTracker.php	PersistedObjectsTracker	81	pending	
+src/Persistence/PersistedObjectsTracker.php	PersistedObjectsTracker	81	ported	crates/foundry/src/persistence/persisted_objects_tracker.rs
 src/Persistence/PersistenceManager.php	PersistenceManager	346	ported	crates/foundry/src/persistence/persistence_manager.rs
 src/Persistence/PersistenceStrategy.php	PersistenceStrategy	45	ported	crates/foundry/src/persistence/persistence_strategy.rs
 src/Persistence/PersistentObjectFactory.php	PersistentObjectFactory	448	ported	crates/foundry/src/persistence/persistent_object_factory.rs
 src/Persistence/PersistentProxyObjectFactory.php	PersistentProxyObjectFactory	68	pending	
 src/Persistence/Proxy.php	Proxy	18	pending	
-src/Persistence/ProxyGenerator.php	ProxyGenerator	105	pending	
+src/Persistence/ProxyGenerator.php	ProxyGenerator	105	ported	crates/foundry/src/persistence/proxy_generator.rs
 src/Persistence/ProxyRepositoryDecorator.php	ProxyRepositoryDecorator	91	pending	
 src/Persistence/Relationship/ManyToOneRelationship.php	ManyToOneRelationship	14	ported	crates/foundry/src/persistence/relationship.rs
 src/Persistence/Relationship/OneToManyRelationship.php	OneToManyRelationship	14	ported	crates/foundry/src/persistence/relationship.rs

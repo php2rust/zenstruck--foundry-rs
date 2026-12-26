@@ -5,6 +5,7 @@
 //!
 //! Upstream: none
 
+pub mod app;
 pub mod classes;
 pub mod doctrine_events;
 pub mod edge_cases;
@@ -80,9 +81,12 @@ pub fn try_call(object: &Object, method: &str, arguments: &[Value]) -> Result<Va
     invoke(object, method, Call::with(arguments))
 }
 
-/// `$object->$property`.
+/// `$object->$property`, which loads a lazy object.
 pub fn prop(object: &Object, property: &str) -> Value {
-    entity(object).get(property).unwrap_or_default()
+    entity(object)
+        .read(property)
+        .unwrap_or_else(|e| panic!("{}: {}", e.class, e.message.to_string_lossy()))
+        .unwrap_or_default()
 }
 
 /// The entity object of the class registry an object is.

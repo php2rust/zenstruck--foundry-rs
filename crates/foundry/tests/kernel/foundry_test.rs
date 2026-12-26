@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 use php2rs_zenstruck_foundry::in_memory::enable_in_memory;
-use php2rs_zenstruck_foundry::phpunit::build_stories;
+use php2rs_zenstruck_foundry::phpunit::{
+    DataProviderTestCase, build_stories, data_provider, trigger_data_provider_persistence,
+};
 use php2rs_zenstruck_foundry::story::StoryClass;
 use php2rs_zenstruck_foundry::test::factories::{boot_foundry, shutdown_foundry};
 use php2rs_zenstruck_foundry::test::reset_database::{
@@ -24,6 +26,8 @@ use symfony_dependency_injection::exception::Error as DiError;
 use symfony_dotenv::Globals;
 use symfony_framework_bundle::test::kernel_test_case::KernelTestCase;
 use symfony_framework_bundle::test::test_container::TestContainer;
+use symfony_framework_bundle::test::web_test_case::{SharedClient, WebTestCase};
+use symfony_http_kernel::program;
 
 use super::{Hooks, KERNEL_CLASS, globals, kernel_test_case_in, one_at_a_time};
 use crate::fixture;
@@ -137,6 +141,29 @@ impl TestClass {
         )
     }
 
+    /// What `provider`, the data provider of the test `method`, gives: it
+    /// runs before the test, on a kernel of its own.
+    pub fn data_provider<T>(&self, method: &str, provider: impl FnOnce() -> T) -> T {
+        let _one_at_a_time = one_at_a_time();
+        super::declare_orm_classes();
+        fixture::register();
+        program::declare(fixture::app::program());
+        let case = self.test_case();
+        data_provider(
+            &format!("{}::{method}", self.class),
+            &DataProviderTestCase::Kernel {
+                configuration_service: &|| configuration_service(&case),
+                ensure_kernel_shutdown: &|| {
+                    case.ensure_kernel_shutdown()
+                        .expect("ensureKernelShutdown()");
+                },
+            },
+            self.in_memory,
+            || Ok(provider()),
+        )
+        .unwrap_or_else(|e| panic!("{}", fail(&e)))
+    }
+
     /// `ResetDatabase`: before the first test and before each test, each
     /// on a kernel of its own.
     fn reset_database(&self) {
@@ -176,7 +203,7 @@ impl TestClass {
 /// the kernel down (`#[After]`, then `KernelTestCase::tearDown()`).
 pub struct KernelTest {
     /// The test case (`self::getContainer()`, `self::bootKernel()`...).
-    pub case: Rc<KernelTestCase<Hooks>>,
+    pub case: Rc<WebTestCase<Hooks>>,
     _one_at_a_time: MutexGuard<'static, ()>,
 }
 
@@ -200,11 +227,12 @@ impl KernelTest {
         let guard = one_at_a_time();
         super::declare_orm_classes();
         fixture::register();
+        program::declare(fixture::app::program());
         if class.traits.reset_database() {
             class.reset_database();
         }
         let test = Self {
-            case: Rc::new(class.test_case()),
+            case: Rc::new(WebTestCase::new(class.test_case())),
             _one_at_a_time: guard,
         };
         if class.traits.boot_foundry() {
@@ -214,6 +242,13 @@ impl KernelTest {
             enable_in_memory(class.class, true).unwrap_or_else(|e| panic!("{}", fail(&e)));
         }
         build_stories(class.class, true, &class.stories).unwrap_or_else(|e| panic!("{}", fail(&e)));
+        test
+    }
+
+    /// A test of `class` with the arguments that its data provider gave.
+    pub fn with_provided_data(class: &TestClass, provided_data: &Value) -> Self {
+        let test = Self::start(class);
+        trigger_data_provider_persistence(provided_data).unwrap_or_else(|e| panic!("{}", fail(&e)));
         test
     }
 
@@ -229,6 +264,13 @@ impl KernelTest {
             .with_test_container(|container| container.get(id, InvalidBehavior::Exception))
             .expect(id)
             .unwrap_or_default()
+    }
+
+    /// `self::createClient()`.
+    pub fn create_client(&self) -> SharedClient {
+        self.case
+            .create_client(&PhpArray::new(), &PhpArray::new())
+            .unwrap_or_else(|e| panic!("{}", fail(&thrown(&e))))
     }
 
     /// `self::ensureKernelShutdown()`.

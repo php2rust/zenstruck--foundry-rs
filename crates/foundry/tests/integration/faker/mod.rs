@@ -6,8 +6,10 @@
 //!
 //! Upstream: zenstruck/foundry tests/Integration/Faker/ResetFakerTestTrait.php
 
+mod faker_custom_service_kernel_test;
 mod faker_seed_automatically_set_kernel_test;
 mod faker_seed_automatically_set_unit_test;
+mod faker_seed_do_not_conflict_with_data_provider_test;
 mod faker_seed_is_not_reset_during_run_kernel_test;
 mod faker_seed_set_from_env_var_kernel_test;
 mod faker_seed_set_from_env_var_unit_test;

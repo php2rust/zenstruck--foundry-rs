@@ -3,6 +3,7 @@
 //! Upstream: none
 
 mod accessor_directionality_test;
+mod auto_refresh_test;
 mod cascade_persist_permutations_test;
 mod deferred_persist_test;
 pub mod edge_case;

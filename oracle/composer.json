@@ -1,5 +1,5 @@
 {
-    "description": "The recorders' Composer install: zenstruck/foundry with doctrine/doctrine-bundle and the packages symfony/ux-live-component's test kernel installs, at the versions the Rust ports pin (symfony--symfony-rs parity/packages.tsv, doctrine--DoctrineBundle-rs oracle/composer.json); symfony/uid and symfony/routing, which Foundry's test kernel (tests/Fixture/TestKernel.php) needs.",
+    "description": "The recorders' Composer install: zenstruck/foundry with doctrine/doctrine-bundle and the packages symfony/ux-live-component's test kernel installs, at the versions the Rust ports pin (symfony--symfony-rs parity/packages.tsv, doctrine--DoctrineBundle-rs oracle/composer.json); symfony/uid and symfony/routing, which Foundry's test kernel (tests/Fixture/TestKernel.php) needs; symfony/browser-kit, for WebTestCase::createClient().",
     "require": {
         "zenstruck/foundry": "2.18.0",
         "doctrine/doctrine-bundle": "3.4.2",
@@ -11,6 +11,7 @@
         "doctrine/instantiator": "2.1.0",
         "doctrine/lexer": "3.0.3",
         "doctrine/inflector": "2.1.0",
+        "symfony/browser-kit": "8.1.15",
         "symfony/cache": "8.1.10",
         "symfony/config": "8.1.10",
         "symfony/console": "8.1.9",

@@ -10,4 +10,5 @@ mod kernel_test_case_without_factories_trait;
 mod kernel_test_without_factories_test;
 mod unit_test_case_with_factories_trait_test;
 mod unit_test_case_without_factories_trait_test;
+mod using_extension;
 mod web_test_case_with_both_traits_in_wrong_order_test;
