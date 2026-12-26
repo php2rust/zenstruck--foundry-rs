@@ -3,10 +3,8 @@
 //! The static instance of the PHP class is per thread here: each Rust
 //! test runs on its own thread, as each PHP test run is its own process.
 //!
-//! Not ported: the in-memory repositories, the persisted
-//! objects tracker (auto-refresh) and data providers; Foundry's events
-//! (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) are not
-//! dispatched.
+//! Not ported: the persisted objects tracker (auto-refresh) and data
+//! providers.
 //!
 //! Upstream: zenstruck/foundry src/Configuration.php
 
@@ -18,6 +16,7 @@
 use std::cell::RefCell;
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use faker::Generator;
 use php_value::{Thrown, Value};
@@ -27,8 +26,9 @@ use symfony_event_dispatcher::{
 };
 
 use crate::exception::{foundry_not_booted, persistence_disabled, persistence_not_available};
-use crate::factory_registry::FactoryRegistry;
+use crate::factory_registry::FactoryRegistryInterface;
 use crate::faker_adapter::FakerAdapter;
+use crate::in_memory::{InMemoryRepositoryRegistry, no_in_memory_repository_registry};
 use crate::object::instantiator::InstantiatorCallable;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::story::StoryRegistry;
@@ -36,7 +36,7 @@ use crate::story::StoryRegistry;
 /// `Zenstruck\Foundry\Configuration`.
 pub struct Configuration {
     /// `$factories`.
-    pub factories: Arc<FactoryRegistry>,
+    pub factories: Arc<dyn FactoryRegistryInterface>,
     /// `$fakerAdapter`.
     pub faker_adapter: Arc<FakerAdapter>,
     /// `$instantiator`.
@@ -46,7 +46,9 @@ pub struct Configuration {
     persistence: Option<Arc<PersistenceManager>>,
     /// `$flushOnce`.
     pub flush_once: bool,
+    in_memory_repository_registry: Option<Arc<InMemoryRepositoryRegistry>>,
     event_dispatcher: Option<Value>,
+    in_memory: AtomicBool,
 }
 
 impl fmt::Debug for Configuration {
@@ -79,7 +81,7 @@ impl Configuration {
     /// $stories, $persistence, $flushOnce, ..., $eventDispatcher)`.
     #[must_use]
     pub const fn new(
-        factories: Arc<FactoryRegistry>,
+        factories: Arc<dyn FactoryRegistryInterface>,
         faker_adapter: Arc<FakerAdapter>,
         instantiator: InstantiatorCallable,
         stories: Arc<StoryRegistry>,
@@ -94,8 +96,26 @@ impl Configuration {
             stories,
             persistence,
             flush_once,
+            in_memory_repository_registry: None,
             event_dispatcher,
+            in_memory: AtomicBool::new(false),
         }
+    }
+
+    /// `$inMemoryRepositoryRegistry` of the constructor.
+    #[must_use]
+    pub fn with_in_memory_repository_registry(
+        mut self,
+        registry: Option<Arc<InMemoryRepositoryRegistry>>,
+    ) -> Self {
+        self.in_memory_repository_registry = registry;
+        self
+    }
+
+    /// `$inMemoryRepositoryRegistry`.
+    #[must_use]
+    pub const fn in_memory_repository_registry(&self) -> Option<&Arc<InMemoryRepositoryRegistry>> {
+        self.in_memory_repository_registry.as_ref()
     }
 
     /// `faker()`.
@@ -186,11 +206,24 @@ impl Configuration {
         false
     }
 
-    /// `isInMemoryEnabled()`: in-memory repositories are not ported.
+    /// `enableInMemory()`.
+    ///
+    /// # Errors
+    ///
+    /// `CannotEnableInMemory` without a registry of repositories.
+    pub fn enable_in_memory(&self) -> Result<(), Thrown> {
+        if self.in_memory_repository_registry.is_none() {
+            return Err(no_in_memory_repository_registry());
+        }
+
+        self.in_memory.store(true, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// `isInMemoryEnabled()`.
     #[must_use]
-    #[expect(clippy::unused_self, reason = "upstream's instance method")]
-    pub const fn is_in_memory_enabled(&self) -> bool {
-        false
+    pub fn is_in_memory_enabled(&self) -> bool {
+        self.in_memory.load(Ordering::Relaxed)
     }
 
     /// `Configuration::instance()`.

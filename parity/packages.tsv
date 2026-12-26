@@ -1,6 +1,6 @@
-# Upstream packages, at the version the symfony--ux-rs test kernel installs
+# Upstream packages. fakerphp/faker is at the version the symfony--ux-rs test kernel installs
 # (symfony/ux-live-component's require-dev resolved on 2026-12-12).
 # Checked out at upstream/<package> by scripts/fetch-upstream.sh.
 # package	version	reference	repository
-zenstruck/foundry	v2.17.1	47fb82606cffb570f8b4fdb201cb307f238b9bbf	https://github.com/zenstruck/foundry.git
+zenstruck/foundry	v2.18.0	c8a3dd53c43b004434502e9274548f1d27dec33b	https://github.com/zenstruck/foundry.git
 fakerphp/faker	v1.24.1	e0ee18eb1e6dc3cda3ce9fd97e5a0689a88a64b5	https://github.com/FakerPHP/Faker.git

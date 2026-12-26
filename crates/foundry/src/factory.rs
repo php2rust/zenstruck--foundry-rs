@@ -431,6 +431,11 @@ impl Factory {
             inverse_relationship_callbacks: InverseRelationshipCallbacks::default(),
             skip_inverse_wiring_fields: Vec::new(),
         };
+        let factory = if Configuration::is_booted() {
+            Configuration::instance()?.factories.prepare(factory)?
+        } else {
+            factory
+        };
 
         let definition = Arc::clone(&factory.definition);
         Ok(definition

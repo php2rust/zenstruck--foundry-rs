@@ -1,7 +1,7 @@
 //! The Rust constructors of the fixture services the test kernel makes:
 //! PHP's container runs `new $class(...)`, a Rust container calls these.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/InMemory/InMemoryAddressRepository.php tests/Fixture/InMemory/InMemoryContactRepository.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Factories/ArrayFactory.php tests/Fixture/Factories/Object1Factory.php tests/Fixture/DoctrineEvents/DoctrineEventsSubscriber.php tests/Fixture/DoctrineCascadeRelationship/ChangeCascadePersistOnLoadClassMetadataListener.php tests/Fixture/DoctrineCascadeRelationship/DoctrineCascadeRelationshipMetadata.php
 
 #![expect(
     clippy::disallowed_types,
@@ -17,6 +17,7 @@ use doctrine_bundle::services::orm::ListenerObject;
 use foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
+use foundry::in_memory::{InMemoryItems, InMemoryRepository};
 use foundry::services::{ORM_RESETTER, ResetterService, ServiceObject, container_error};
 use foundry::story::{STORY, Story};
 use php_value::{Object, PhpArray, Thrown, Value};
@@ -32,8 +33,10 @@ use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 
 use super::CASCADE_LISTENER;
+use crate::fixture::classes::{ADDRESS, CONTACT};
 use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
+use crate::fixture::in_memory::{IN_MEMORY_ADDRESS_REPOSITORY, IN_MEMORY_CONTACT_REPOSITORY};
 use crate::fixture::reset_database::{
     DOCTRINE_MIDDLEWARE, DoctrineMiddleware, ORM_RESETTER_DECORATOR, OrmResetterDecorator,
 };
@@ -224,9 +227,9 @@ fn add(
     registry.add_class(metadata);
 }
 
-/// `public static function _class(): string { return $target; }` of the
-/// in-memory repository `class`.
-fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str) {
+/// The in-memory repository `class` (`use InMemoryRepositoryTrait;`), with
+/// `public static function _class(): string { return $target; }`.
+fn in_memory_repository(registry: &mut ClassRegistry, class: &'static str, target: &'static str) {
     let Some(metadata) = registry.class(class) else {
         return;
     };
@@ -237,6 +240,14 @@ fn in_memory_repository(registry: &mut ClassRegistry, class: &str, target: &str)
         }
     }
     registry.add_class(metadata);
+    add(registry, class, move |_| {
+        let repository: Arc<dyn InMemoryRepository> = Arc::new(InMemoryItems::new(target));
+        Ok(ServiceObject::value(
+            class,
+            &[InMemoryItems::INTERFACE],
+            repository,
+        ))
+    });
 }
 
 /// The `?UrlGeneratorInterface $router` argument of a factory service.
@@ -342,16 +353,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             Ok(EntityObject::object(class).map_or(Value::Null, Value::Object))
         });
     }
-    in_memory_repository(
-        registry,
-        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryAddressRepository",
-        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Address",
-    );
-    in_memory_repository(
-        registry,
-        "Zenstruck\\Foundry\\Tests\\Fixture\\InMemory\\InMemoryContactRepository",
-        "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\Contact",
-    );
+    in_memory_repository(registry, IN_MEMORY_ADDRESS_REPOSITORY, ADDRESS);
+    in_memory_repository(registry, IN_MEMORY_CONTACT_REPOSITORY, CONTACT);
     register_reset_database_classes(registry);
     add(registry, CASCADE_LISTENER, |_| {
         let listener: Arc<dyn EventListener> =

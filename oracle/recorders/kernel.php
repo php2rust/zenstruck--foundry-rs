@@ -178,8 +178,11 @@ namespace {
     restore_exception_handler();
 
     // The fixture classes the ORM maps and Foundry makes, and the id
-    // generator their mapping names.
-    $fixtures = [\Symfony\Bridge\Doctrine\IdGenerator\UlidGenerator::class];
+    // generators their mapping names.
+    $fixtures = [
+        \Symfony\Bridge\Doctrine\IdGenerator\UlidGenerator::class,
+        \Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator::class,
+    ];
     $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(PROJECT.'/tests/Fixture/Entity', \FilesystemIterator::SKIP_DOTS));
     foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
         $file = (string) $file;

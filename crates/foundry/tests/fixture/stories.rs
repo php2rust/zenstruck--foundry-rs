@@ -299,3 +299,18 @@ pub fn register() {
         story.declare();
     }
 }
+
+/// `ServiceStory`: a story with dependencies, which only the container
+/// makes.
+pub const SERVICE_STORY_CLASS: StoryClass = StoryClass {
+    name: SERVICE_STORY,
+    new: || {
+        Err(Thrown::new(
+            "ArgumentCountError",
+            format!(
+                "Too few arguments to function {SERVICE_STORY}::__construct(), 0 passed and exactly 1 expected"
+            ),
+            0,
+        ))
+    },
+};

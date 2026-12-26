@@ -85,9 +85,15 @@ pub fn flush_after<T>(callback: impl FnOnce() -> Result<T, Thrown>) -> Result<T,
 }
 
 /// `repository($class)`.
-#[must_use]
-pub fn repository(class: &str) -> RepositoryDecorator {
-    RepositoryDecorator::new(class)
+///
+/// # Errors
+///
+/// `FoundryNotBooted`.
+pub fn repository(class: &str) -> Result<RepositoryDecorator, Thrown> {
+    Ok(RepositoryDecorator::new(
+        class,
+        Configuration::instance()?.is_in_memory_enabled(),
+    ))
 }
 
 /// `disable_persisting()`.

@@ -3,8 +3,7 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: the in-memory repositories, auto-refresh, data providers
-//! and Foundry's events.
+//! Not ported: auto-refresh and data providers.
 //!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
@@ -69,8 +68,12 @@ impl Factory {
     pub fn repository(
         definition: &Arc<dyn FactoryDefinition>,
     ) -> Result<RepositoryDecorator, Thrown> {
-        Configuration::instance()?.assert_persistence_enabled()?;
-        Ok(RepositoryDecorator::new(definition.class()))
+        let configuration = Configuration::instance()?;
+        configuration.assert_persistence_enabled()?;
+        Ok(RepositoryDecorator::new(
+            definition.class(),
+            configuration.is_in_memory_enabled(),
+        ))
     }
 
     /// `PersistentObjectFactory::assert()`.
@@ -814,6 +817,13 @@ fn index_key(object: &Object, index_by_path: &[String]) -> Result<Option<Key>, T
     let mut key = Value::Object(object.clone());
     for property in index_by_path {
         key = match &key {
+            // a typed id without default value is not initialized until its generator runs on persist
+            Value::Object(value)
+                if property_locator::find(value.class(), property)
+                    .is_some_and(|property| !property.is_initialized(&**value)) =>
+            {
+                Value::Null
+            }
             Value::Object(value) => hydrator::get(value, property)?,
             _ => Value::Null,
         };

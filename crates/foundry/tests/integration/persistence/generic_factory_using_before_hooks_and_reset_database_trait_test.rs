@@ -28,30 +28,30 @@ fn set_up() {
     ok(Factory::create_one(factory(), Attributes::default()));
 }
 
-/// The test: `#[Before(10)]` `ResetDatabase`, `#[Before(5)]` `Factories`,
-/// then `beforeSetup()` (`#[Before(1)]`), `setUp()` and `afterSetup()`
+/// The test of `class`: the reset and the boot of Foundry
+/// (`#[Before(10)]` and `#[Before(5)]` of the traits), then
+/// `beforeSetup()` (`#[Before(1)]`), `setUp()` and `afterSetup()`
 /// (`#[Before(-1)]`).
-fn test() -> KernelTest {
-    let test = KernelTest::new(
-        "Zenstruck\\Foundry\\Tests\\Integration\\Persistence\\GenericFactoryUsingBeforeHooksAndResetDatabaseTraitTest",
-        Traits::FactoriesAndResetDatabase,
-    );
+#[track_caller]
+pub fn assert_objects(class: &'static str, traits: Traits) {
+    let test = KernelTest::new(class, traits);
     set_up();
     set_up();
     set_up();
-    test
+
+    ok(ok(Factory::assert(&factory())).count(3, &PhpArray::new()));
+    drop(test);
 }
+
+/// `GenericFactoryUsingBeforeHooksAndResetDatabaseTraitTest::class`.
+const CLASS: &str = "Zenstruck\\Foundry\\Tests\\Integration\\Persistence\\GenericFactoryUsingBeforeHooksAndResetDatabaseTraitTest";
 
 #[test]
 fn assert_objects_created() {
-    let _test = test();
-
-    ok(ok(Factory::assert(&factory())).count(3, &PhpArray::new()));
+    assert_objects(CLASS, Traits::FactoriesAndResetDatabase);
 }
 
 #[test]
 fn assert_objects_created_2() {
-    let _test = test();
-
-    ok(ok(Factory::assert(&factory())).count(3, &PhpArray::new()));
+    assert_objects(CLASS, Traits::FactoriesAndResetDatabase);
 }

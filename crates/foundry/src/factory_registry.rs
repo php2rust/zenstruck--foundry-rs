@@ -19,12 +19,33 @@ use std::sync::Arc;
 
 use php_value::Thrown;
 
-use crate::factory::FactoryDefinition;
+use crate::factory::{Factory, FactoryDefinition};
 
 /// The factory services, read when the registry is used (a tagged
 /// iterator).
 pub type FactoryServices =
     Box<dyn Fn() -> Result<Vec<Arc<dyn FactoryDefinition>>, Thrown> + Send + Sync>;
+
+/// `Zenstruck\Foundry\FactoryRegistryInterface`.
+pub trait FactoryRegistryInterface: Send + Sync {
+    /// `get($class)`: the factory service of the class, `None` when the
+    /// class is not a service (PHP: `new $class()`).
+    ///
+    /// # Errors
+    ///
+    /// What making the factory services throws.
+    fn get(&self, class: &str) -> Result<Option<Arc<dyn FactoryDefinition>>, Thrown>;
+
+    /// What `get($class)` does to the factory it returns, which here is
+    /// made after `get()`.
+    ///
+    /// # Errors
+    ///
+    /// What booting Foundry throws.
+    fn prepare(&self, factory: Factory) -> Result<Factory, Thrown> {
+        Ok(factory)
+    }
+}
 
 /// `Zenstruck\Foundry\FactoryRegistry`.
 pub struct FactoryRegistry {
@@ -55,14 +76,10 @@ impl FactoryRegistry {
     pub fn new(factories: FactoryServices) -> Self {
         Self { factories }
     }
+}
 
-    /// `get($class)`: the factory service of the class, `None` when the
-    /// class is not a service (PHP: `new $class()`).
-    ///
-    /// # Errors
-    ///
-    /// What making the factory services throws.
-    pub fn get(&self, class: &str) -> Result<Option<Arc<dyn FactoryDefinition>>, Thrown> {
+impl FactoryRegistryInterface for FactoryRegistry {
+    fn get(&self, class: &str) -> Result<Option<Arc<dyn FactoryDefinition>>, Thrown> {
         Ok((self.factories)()?
             .into_iter()
             .find(|factory| factory.factory_class() == class))

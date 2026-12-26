@@ -5,5 +5,6 @@
 
 mod factory_with_hooks_in_initialize_test;
 pub mod generic_factory_test_case;
+mod generic_factory_using_before_hooks_and_reset_database_attribute_test;
 mod generic_factory_using_before_hooks_and_reset_database_trait_test;
 mod story_test;

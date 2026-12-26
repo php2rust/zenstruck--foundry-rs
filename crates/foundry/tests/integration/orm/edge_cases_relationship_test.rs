@@ -189,6 +189,42 @@ fn indexed_one_to_many_hydrated_from_many_to_one_side() {
 }
 
 #[test]
+fn one_to_many_indexed_by_id_not_yet_initialized() {
+    let _test = test();
+    let parent_factory = factory(edge_case!("IndexedByUninitializedId\\ParentEntity"));
+    let child_factory = factory(edge_case!("IndexedByUninitializedId\\Child"));
+
+    let children = child_factory.with(Attributes::Array(
+        php_array!["parent" => parent_factory.value()],
+    ));
+    let parent = create(
+        &parent_factory,
+        php_array!["items" => ok(children.many(2)).value()],
+    );
+
+    assert_count(&child_factory, 2);
+    let items = ok(run_now(collection::to_array(&get(&parent, "getItems"))));
+    assert_eq!(2, items.len());
+}
+
+#[test]
+fn one_to_many_indexed_by_id_not_yet_initialized_hydrated_from_many_to_one_side() {
+    let _test = test();
+    let parent = create(
+        &factory(edge_case!("IndexedByUninitializedId\\ParentEntity")),
+        PhpArray::new(),
+    );
+    let child = create(
+        &factory(edge_case!("IndexedByUninitializedId\\Child")),
+        php_array!["parent" => Value::Object(parent.clone())],
+    );
+
+    let items = ok(run_now(collection::to_array(&get(&parent, "getItems"))));
+    let child = Value::Object(child);
+    assert!(items.values().any(|item| item.identical(&child)));
+}
+
+#[test]
 fn inverse_collection_not_initialized_in_constructor() {
     let _test = test();
 

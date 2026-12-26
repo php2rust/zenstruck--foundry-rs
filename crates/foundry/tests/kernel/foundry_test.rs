@@ -11,6 +11,9 @@
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use foundry::in_memory::enable_in_memory;
+use foundry::phpunit::build_stories;
+use foundry::story::StoryClass;
 use foundry::test::factories::{boot_foundry, shutdown_foundry};
 use foundry::test::reset_database::{
     reset_database_before_each_test, reset_database_before_first_test,
@@ -63,6 +66,25 @@ pub enum Traits {
     Factories,
     /// `use Factories, ResetDatabase;`
     FactoriesAndResetDatabase,
+    /// None, with Foundry's PHPUnit extension.
+    Extension,
+    /// `#[ResetDatabase]`, with Foundry's PHPUnit extension.
+    ExtensionAndResetDatabase,
+}
+
+impl Traits {
+    /// Whether the database is reset.
+    const fn reset_database(self) -> bool {
+        matches!(
+            self,
+            Self::ResetDatabase | Self::FactoriesAndResetDatabase | Self::ExtensionAndResetDatabase
+        )
+    }
+
+    /// Whether Foundry is booted.
+    const fn boot_foundry(self) -> bool {
+        !matches!(self, Self::None | Self::ResetDatabase)
+    }
 }
 
 /// A test class that extends `KernelTestCase`.
@@ -80,6 +102,11 @@ pub struct TestClass {
     /// Whether a `#[BeforeClass(10)]` hook boots the kernel before the
     /// database reset.
     pub boots_kernel_before_class: bool,
+    /// `#[AsInMemoryTest]` (with the extension).
+    pub in_memory: bool,
+    /// `#[WithStory]` of the class, its parents and the method (with the
+    /// extension).
+    pub stories: Vec<StoryClass>,
 }
 
 impl TestClass {
@@ -92,6 +119,8 @@ impl TestClass {
             environment: None,
             kernel_class: KERNEL_CLASS,
             boots_kernel_before_class: false,
+            in_memory: false,
+            stories: Vec::new(),
         }
     }
 
@@ -120,6 +149,9 @@ impl TestClass {
             },
         )
         .unwrap_or_else(|e| panic!("{}", fail(&e)));
+        if self.in_memory {
+            return;
+        }
         let reset = self.test_case();
         reset_database_before_each_test(
             || configuration_service(&reset),
@@ -164,22 +196,20 @@ impl KernelTest {
         let guard = one_at_a_time();
         super::declare_orm_classes();
         fixture::register();
-        if matches!(
-            class.traits,
-            Traits::ResetDatabase | Traits::FactoriesAndResetDatabase
-        ) {
+        if class.traits.reset_database() {
             class.reset_database();
         }
         let test = Self {
             case: Rc::new(class.test_case()),
             _one_at_a_time: guard,
         };
-        if matches!(
-            class.traits,
-            Traits::Factories | Traits::FactoriesAndResetDatabase
-        ) {
+        if class.traits.boot_foundry() {
             test.boot_foundry();
         }
+        if class.in_memory {
+            enable_in_memory(class.class, true).unwrap_or_else(|e| panic!("{}", fail(&e)));
+        }
+        build_stories(class.class, true, &class.stories).unwrap_or_else(|e| panic!("{}", fail(&e)));
         test
     }
 

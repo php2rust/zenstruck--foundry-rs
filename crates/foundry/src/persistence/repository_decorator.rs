@@ -5,8 +5,7 @@
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
 //! as php2rust-value has none.
 //!
-//! Not ported: the in-memory repositories, the persisted objects tracker
-//! (auto-refresh) and proxies.
+//! Not ported: the persisted objects tracker (auto-refresh) and proxies.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -27,6 +26,7 @@ use rand::Rng;
 use super::repository_assertions::RepositoryAssertions;
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory, FactoryKind};
+use crate::in_memory::InMemoryDoctrineObjectRepositoryAdapter;
 
 /// `Zenstruck\Foundry\Persistence\Exception\NotEnoughObjects`.
 const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\NotEnoughObjects";
@@ -35,17 +35,19 @@ const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\No
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositoryDecorator {
     class: String,
+    in_memory: bool,
 }
 
 impl RepositoryDecorator {
     /// `RepositoryDecorator::class`.
     pub const CLASS: &'static str = "Zenstruck\\Foundry\\Persistence\\RepositoryDecorator";
 
-    /// `new RepositoryDecorator($class)`.
+    /// `new RepositoryDecorator($class, $inMemory)`.
     #[must_use]
-    pub fn new(class: impl Into<String>) -> Self {
+    pub fn new(class: impl Into<String>, in_memory: bool) -> Self {
         Self {
             class: class.into(),
+            in_memory,
         }
     }
 
@@ -189,6 +191,10 @@ impl RepositoryDecorator {
     ///
     /// What the repository throws.
     pub fn count(&self, criteria: &PhpArray) -> Result<usize, Thrown> {
+        if self.in_memory {
+            return Ok(self.inner()?.find_by(criteria, None, None, None)?.len());
+        }
+
         let om = Configuration::instance()?
             .persistence()?
             .object_manager_for(&self.class)?;
@@ -321,13 +327,19 @@ impl RepositoryDecorator {
     }
 
     /// `inner()`: the repository of the class, from the configuration of
-    /// the current test.
+    /// the current test, or the "in memory" one.
     ///
     /// # Errors
     ///
     /// `PersistenceNotAvailable`, `NoPersistenceStrategy`, or what
     /// Doctrine throws.
     pub fn inner(&self) -> Result<Arc<dyn ObjectRepository>, Thrown> {
+        if self.in_memory {
+            return Ok(Arc::new(InMemoryDoctrineObjectRepositoryAdapter::new(
+                self.class.as_str(),
+            )?));
+        }
+
         Configuration::instance()?
             .persistence()?
             .repository_for(&self.class)
@@ -359,6 +371,12 @@ impl RepositoryDecorator {
                 normalized.insert(key.clone(), value);
                 continue;
             };
+
+            if self.in_memory {
+                // embeddables should not be expanded in memory
+                normalized.insert(key.clone(), value);
+                continue;
+            }
 
             // expand embeddables
             let key = String::from_utf8_lossy(&key.bytes()).into_owned();

@@ -233,7 +233,9 @@ pub fn can_delete_a_detached_object<C: GenericFactoryTestCase>() {
 pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     let _test = test::<C>();
 
-    ok(repository(C::MODEL_CLASS).assert().empty(&PhpArray::new()));
+    ok(ok(repository(C::MODEL_CLASS))
+        .assert()
+        .empty(&PhpArray::new()));
 
     let object = ok(persist(
         C::MODEL_CLASS,
@@ -243,7 +245,7 @@ pub fn repository_and_create_function<C: GenericFactoryTestCase>() {
     assert!(!prop(&object, "id").is_null());
     assert_eq!("value", prop1(&object));
 
-    ok(repository(C::MODEL_CLASS)
+    ok(ok(repository(C::MODEL_CLASS))
         .assert()
         .count(1, &PhpArray::new()));
 }

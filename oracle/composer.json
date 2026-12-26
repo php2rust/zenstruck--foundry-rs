@@ -1,7 +1,7 @@
 {
     "description": "The recorders' Composer install: zenstruck/foundry with doctrine/doctrine-bundle and the packages symfony/ux-live-component's test kernel installs, at the versions the Rust ports pin (symfony--symfony-rs parity/packages.tsv, doctrine--DoctrineBundle-rs oracle/composer.json); symfony/uid and symfony/routing, which Foundry's test kernel (tests/Fixture/TestKernel.php) needs.",
     "require": {
-        "zenstruck/foundry": "2.17.1",
+        "zenstruck/foundry": "2.18.0",
         "doctrine/doctrine-bundle": "3.4.2",
         "doctrine/orm": "3.7.5",
         "doctrine/dbal": "4.5.0",
