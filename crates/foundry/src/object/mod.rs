@@ -6,4 +6,5 @@
 pub mod event;
 pub mod hydrator;
 pub mod instantiator;
+pub(crate) mod managed;
 pub mod property_locator;

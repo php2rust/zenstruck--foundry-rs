@@ -24,9 +24,10 @@ use php2rs_compatibility_tools::value::PhpArray;
 use php2rs_zenstruck_foundry::persistence::functions::repository;
 
 use super::persistence::generic_factory_test_case::ok;
+use crate::fixture::documents::GLOBAL_DOCUMENT;
 use crate::fixture::stories::GLOBAL_ENTITY;
-use crate::kernel::RESET_DATABASE_KERNEL_CLASS;
 use crate::kernel::foundry_test::{TestClass, Traits};
+use crate::kernel::{Persistence, RESET_DATABASE_KERNEL_CLASS};
 
 /// A test class of `tests/Integration/ResetDatabase/`.
 #[derive(Debug, Clone, Copy)]
@@ -40,11 +41,11 @@ pub struct Class {
 }
 
 /// The class `class`, whose `getKernelClass()` is
-/// `ResetDatabaseTestKernel::class`.
+/// `ResetDatabaseTestKernel::class`, with both persistence layers.
 fn test_class(class: Class) -> TestClass {
     TestClass {
         kernel_class: RESET_DATABASE_KERNEL_CLASS,
-        ..TestClass::new(class.name, class.traits)
+        ..TestClass::with_persistence(class.name, class.traits, Persistence::OrmAndMongo)
     }
 }
 
@@ -52,6 +53,15 @@ fn test_class(class: Class) -> TestClass {
 #[track_caller]
 fn assert_global_entities(count: i64) {
     ok(ok(repository(GLOBAL_ENTITY))
+        .assert()
+        .count(count, &PhpArray::new()));
+}
+
+/// The same, and `repository(GlobalDocument::class)->assert()->count($count)`.
+#[track_caller]
+fn assert_global_objects(count: i64) {
+    assert_global_entities(count);
+    ok(ok(repository(GLOBAL_DOCUMENT))
         .assert()
         .count(count, &PhpArray::new()));
 }

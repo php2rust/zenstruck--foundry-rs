@@ -11,6 +11,8 @@
     reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
 )]
 
+#[cfg(feature = "maker")]
+mod makers;
 pub mod object;
 
 use std::result::Result as StdResult;
@@ -28,7 +30,7 @@ use symfony_http_kernel::services::argument;
 
 pub use self::object::ServiceObject;
 use crate::command::load_fixtures_command::LoadFixturesCommand;
-pub use crate::config::ORM_RESETTER;
+pub use crate::config::{MONGO_RESETTER, ORM_RESETTER};
 use crate::configuration::Configuration;
 use crate::factory::FactoryDefinition;
 use crate::factory_registry::{FactoryRegistry, FactoryRegistryInterface};
@@ -36,9 +38,15 @@ use crate::faker_adapter::FakerAdapter;
 use crate::in_memory::{
     InMemoryFactoryRegistry, InMemoryItems, InMemoryRepository, InMemoryRepositoryRegistry,
 };
+#[cfg(feature = "mongodb")]
+use crate::mongo::{
+    mongo_persistence_strategy::MongoPersistenceStrategy,
+    mongo_schema_resetter::MongoSchemaResetter,
+};
 use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
+use crate::orm::reset_database::auto_database_resetter::AutoDatabaseResetter;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
 use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
@@ -297,6 +305,53 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_events(registry);
     register_persistence(registry);
     register_load_fixtures_command(registry);
+    #[cfg(feature = "mongodb")]
+    register_mongo(registry);
+    #[cfg(feature = "maker")]
+    makers::register(registry);
+}
+
+/// An instantiator service, with the methods that the bundle's
+/// configuration calls. Each gives a new instantiator.
+fn instantiator_value(instantiator: Instantiator) -> Value {
+    ServiceObject::with_methods(
+        Instantiator::CLASS,
+        &[],
+        Arc::new(instantiator),
+        &[
+            ("allowExtra", |subject, arguments| {
+                let parameters = names(arguments, "allowExtra")?;
+                let parameters: Vec<&str> = parameters.iter().map(String::as_str).collect();
+                Ok(instantiator_value(subject.allow_extra(&parameters)))
+            }),
+            ("alwaysForce", |subject, arguments| {
+                let properties = names(arguments, "alwaysForce")?;
+                let properties: Vec<&str> = properties.iter().map(String::as_str).collect();
+                Ok(instantiator_value(subject.always_force(&properties)))
+            }),
+        ],
+    )
+}
+
+/// The `string ...$names` of a method of the instantiator.
+fn names(arguments: &[Value], method: &str) -> StdResult<Vec<String>, Thrown> {
+    arguments
+        .iter()
+        .enumerate()
+        .map(|(i, name)| match name {
+            Value::String(name) => Ok(name.to_string_lossy().into_owned()),
+            other => Err(Thrown::new(
+                "TypeError",
+                format!(
+                    "{}::{method}(): Argument #{} must be of type string, {} given",
+                    Instantiator::CLASS,
+                    i + 1,
+                    other.debug_type()
+                ),
+                0,
+            )),
+        })
+        .collect()
 }
 
 fn register_events(registry: &mut ClassRegistry) {
@@ -450,13 +505,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
         Instantiator::CLASS,
         "withConstructor",
         Instantiator::CLASS,
-        |_arguments| {
-            Ok(ServiceObject::value(
-                Instantiator::CLASS,
-                &[],
-                Arc::new(Instantiator::with_constructor()),
-            ))
-        },
+        |_arguments| Ok(instantiator_value(Instantiator::with_constructor())),
     );
 
     add_static(
@@ -464,13 +513,7 @@ fn register_configuration(registry: &mut ClassRegistry) {
         Instantiator::CLASS,
         "withoutConstructor",
         Instantiator::CLASS,
-        |_arguments| {
-            Ok(ServiceObject::value(
-                Instantiator::CLASS,
-                &[],
-                Arc::new(Instantiator::without_constructor()),
-            ))
-        },
+        |_arguments| Ok(instantiator_value(Instantiator::without_constructor())),
     );
 
     add(registry, StoryRegistry::CLASS, |arguments| {
@@ -653,6 +696,52 @@ fn register_persistence(registry: &mut ClassRegistry) {
         Ok(ServiceObject::value(
             SchemaDatabaseResetter::CLASS,
             &[ORM_RESETTER],
+            Arc::new(service),
+        ))
+    });
+
+    add(registry, AutoDatabaseResetter::CLASS, |arguments| {
+        let resetter = Arc::new(AutoDatabaseResetter::new(
+            argument(arguments, 0, "registry"),
+            strings(arguments, 1, "managers"),
+            strings(arguments, 2, "connections"),
+            argument(arguments, 3, "dependencyFactory"),
+        ));
+        let service = ResetterService {
+            before_first_test: Some(Arc::clone(&resetter) as Arc<dyn BeforeFirstTestResetter>),
+            before_each_test: Some(resetter as Arc<dyn BeforeEachTestResetter>),
+        };
+        Ok(ServiceObject::value(
+            AutoDatabaseResetter::CLASS,
+            &[ORM_RESETTER],
+            Arc::new(service),
+        ))
+    });
+}
+
+/// The services of `config/mongo.php`.
+#[cfg(feature = "mongodb")]
+fn register_mongo(registry: &mut ClassRegistry) {
+    add(registry, MongoPersistenceStrategy::CLASS, |arguments| {
+        let strategy: Arc<dyn PersistenceStrategy> = Arc::new(MongoPersistenceStrategy::new(
+            argument(arguments, 0, "registry"),
+        ));
+        Ok(ServiceObject::value(
+            MongoPersistenceStrategy::CLASS,
+            &[],
+            strategy,
+        ))
+    });
+
+    add(registry, MongoSchemaResetter::CLASS, |arguments| {
+        let resetter = MongoSchemaResetter::new(strings(arguments, 0, "managers"));
+        let service = ResetterService {
+            before_first_test: None,
+            before_each_test: Some(Arc::new(resetter)),
+        };
+        Ok(ServiceObject::value(
+            MongoSchemaResetter::CLASS,
+            &[MONGO_RESETTER],
             Arc::new(service),
         ))
     });

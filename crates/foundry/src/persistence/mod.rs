@@ -14,5 +14,6 @@ pub mod persistent_object_factory;
 pub mod proxy_generator;
 pub mod relationship;
 pub mod repository_assertions;
+pub mod repository_class;
 pub mod repository_decorator;
 pub mod reset_database;

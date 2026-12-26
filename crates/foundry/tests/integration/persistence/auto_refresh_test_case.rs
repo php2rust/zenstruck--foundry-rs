@@ -14,6 +14,7 @@ use std::sync::Arc;
 use php2rs_compatibility_tools::value::datetime::{DateTimeImmutable, date_default_timezone_get};
 use php2rs_compatibility_tools::value::value::same_object;
 use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_mongodb_odm::object::DocumentObject;
 use php2rs_zenstruck_foundry::configuration::Configuration;
 use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
 use php2rs_zenstruck_foundry::functions::{factory as object_factory, object as create_object};
@@ -83,7 +84,10 @@ pub fn test<C: AutoRefreshTestCase>() -> KernelTest {
 
 /// `(new \ReflectionClass($object))->isUninitializedLazyObject($object)`.
 pub fn is_ghost(object: &Object) -> bool {
-    entity(object).is_uninitialized_lazy_object()
+    DocumentObject::of(&**object).map_or_else(
+        || entity(object).is_uninitialized_lazy_object(),
+        DocumentObject::is_uninitialized_lazy_object,
+    )
 }
 
 /// `$object->getProp1()`.

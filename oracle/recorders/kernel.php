@@ -3,12 +3,12 @@
 // Composer install (scripts/record.sh kernel), booted as the integration
 // tests boot it: in the test environment with debug, with the variables of
 // upstream's .env (DATABASE_URL is SQLite) and MONGO_URL empty, as a
-// .env.local disabling MongoDB would set it. The install has no
-// symfony/maker-bundle: the kernel is TestKernel.php without MakerBundle.
+// .env.local disabling MongoDB would set it; then with MongoDB alone, with
+// both and with neither. No server is asked: the kernels are only
+// compiled, and the mapping is read from the attributes.
 //
-// The checkout is mounted read-only, so the package's tests are copied to
-// /tmp/foundry (the kernel's project directory, where it writes var/),
-// with that TestKernel.php, and loaded from there.
+// The kernel's project directory is a copy of the package's tests
+// (lib/project.php).
 //
 // Records:
 // - "versions": vendor/composer/installed.php's versions (package name to
@@ -22,12 +22,19 @@
 //   the compilation throws;
 // - "reset_database": the same for the kernel of the reset-database test
 //   suite (tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php);
+// - "persistences": the same for the kernel in the test environment, with
+//   MongoDB alone ("mongo"), with the ORM too ("orm_mongo") and with
+//   neither ("none"), and "reset_database_orm_mongo" for the kernel of the
+//   reset-database test suite with both;
 // - "classes": every class PHP declared once the containers were
 //   compiled and the fixture classes loaded (lib/declared_classes.php);
-// - "orm_classes": the fixture classes (tests/Fixture/Entity, Model and
+// - "orm_classes": the fixture classes (tests/Fixture/Entity, Maker/Entity, Model and
 //   the plain objects, and the Doctrine listeners the entities name) in
 //   the format of php2rust-doctrine-orm's model
 //   recorder (lib/orm_classes.php);
+// - "document_classes": the classes MongoDB ODM maps (tests/Fixture/Document
+//   and Model) and their enums in the same format, with the arguments of
+//   their ODM attributes;
 // - "legacy_proxy": FoundryTestKernel::canUseLegacyProxy(), the condition
 //   of the proxy tests.
 //
@@ -40,6 +47,7 @@ namespace {
     ini_set('display_errors', 'stderr');
     error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
     require '/oracle/vendor/autoload.php';
+    require __DIR__.'/lib/project.php';
     require __DIR__.'/lib/declared_classes.php';
     require __DIR__.'/lib/orm_classes.php';
 
@@ -47,46 +55,9 @@ namespace {
     use Symfony\Component\DependencyInjection\Argument\ArgumentInterface;
     use Symfony\Component\DependencyInjection\ContainerBuilder;
     use Symfony\Component\DependencyInjection\Definition;
-    use Symfony\Component\Filesystem\Filesystem;
     use Zenstruck\Foundry\Tests\Fixture\FoundryTestKernel;
     use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\ResetDatabaseTestKernel;
     use Zenstruck\Foundry\Tests\Fixture\TestKernel;
-
-    const PROJECT = '/tmp/foundry';
-
-    $fs = new Filesystem();
-    $fs->remove(PROJECT);
-    $fs->mirror('/work/upstream/zenstruck/foundry/tests', PROJECT.'/tests');
-    $fs->copy('/work/upstream/zenstruck/foundry/composer.json', PROJECT.'/composer.json');
-    // TestKernel.php without MakerBundle (not installed).
-    $kernel = file_get_contents(PROJECT.'/tests/Fixture/TestKernel.php');
-    $kernel = str_replace(
-        ["use Symfony\\Bundle\\MakerBundle\\MakerBundle;\n", "\n        yield new MakerBundle();\n"],
-        ['', ''],
-        $kernel,
-        $count,
-    );
-    if (2 !== $count) {
-        throw new \RuntimeException('TestKernel.php changed');
-    }
-    file_put_contents(PROJECT.'/tests/Fixture/TestKernel.php', $kernel);
-
-    // composer.json's autoload-dev
-    spl_autoload_register(static function (string $class): void {
-        $prefix = 'Zenstruck\\Foundry\\Tests\\';
-        if (str_starts_with($class, $prefix)) {
-            $file = PROJECT.'/tests/'.str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
-            if (is_file($file)) {
-                require $file;
-            }
-        }
-    });
-
-    $root = static fn (string $s): string => str_replace(
-        [PROJECT, '/oracle/vendor'],
-        ['ROOT/project', 'ROOT/vendor'],
-        $s,
-    );
 
     $versions = [];
     foreach (InstalledVersions::getAllRawData() as $data) {
@@ -95,22 +66,6 @@ namespace {
         }
     }
     ksort($versions);
-
-    // upstream's .env, MONGO_URL disabled.
-    $env = [
-        'DATABASE_URL' => 'sqlite:///%kernel.project_dir%/var/data.db',
-        'MONGO_URL' => '',
-        'USE_DAMA_DOCTRINE_TEST_BUNDLE' => '0',
-        'USE_FOUNDRY_PHPUNIT_EXTENSION' => '0',
-        'USE_PHP_84_LAZY_OBJECTS' => '0',
-        'DATABASE_RESET_MODE' => 'schema',
-        'FOUNDRY_FAKER_SEED' => '1234',
-        'APP_ENV' => 'test',
-    ];
-    foreach ($env as $name => $value) {
-        $_SERVER[$name] = $_ENV[$name] = $value;
-        putenv("{$name}={$value}");
-    }
 
     // The classes of the services, which the autoloader loads when a
     // test makes a service: declared here so that "classes" has them.
@@ -169,6 +124,27 @@ namespace {
     }
     $resetDatabase = $record(new ResetDatabaseTestKernel('test', true));
 
+    $persistences = [];
+    foreach (['none' => [false, false], 'orm_mongo' => [true, true], 'mongo' => [false, true]] as $name => [$orm, $mongo]) {
+        $persistence($orm, $mongo);
+        $persistences[$name] = $record(new TestKernel('test', true));
+        if ('orm_mongo' === $name) {
+            $persistences['reset_database_orm_mongo'] = $record(new ResetDatabaseTestKernel('test', true));
+        }
+    }
+
+    // The kernel booted with MongoDB, with every mapping loaded.
+    $kernel = new TestKernel('test', true);
+    $kernel->boot();
+    $documents = [];
+    foreach ($kernel->getContainer()->get('test.service_container')->get('doctrine_mongodb')->getManager()->getMetadataFactory()->getAllMetadata() as $metadata) {
+        $documents[] = $metadata->getName();
+    }
+    $kernel->shutdown();
+    restore_exception_handler();
+    $persistence(true, false);
+    $fs->remove(PROJECT.'/var');
+
     // The kernel booted, as KernelTestCase boots it, with every mapping
     // loaded.
     $kernel = new TestKernel('test', true);
@@ -182,19 +158,29 @@ namespace {
     $fixtures = [
         \Symfony\Bridge\Doctrine\IdGenerator\UlidGenerator::class,
         \Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator::class,
+        ...fixture_classes(),
     ];
-    $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(PROJECT.'/tests/Fixture/Entity', \FilesystemIterator::SKIP_DOTS));
-    foreach ([...$files, ...glob(PROJECT.'/tests/Fixture/Model/*.php'), ...glob(PROJECT.'/tests/Fixture/*.php'), ...glob(PROJECT.'/tests/Fixture/DoctrineEvents/*Listener.php')] as $file) {
-        $file = (string) $file;
-        $class = 'Zenstruck\\Foundry\\Tests\\'.str_replace('/', '\\', substr($file, strlen(PROJECT.'/tests/'), -4));
-        if (str_ends_with($class, 'Kernel')) {
-            continue;
+    sort($fixtures);
+
+    // The documents, and the parents, the embedded documents and the enums
+    // of their properties.
+    for ($i = 0; $i < count($documents); ++$i) {
+        $class = new \ReflectionClass($documents[$i]);
+        $names = $class->getParentClass() ? [$class->getParentClass()->name] : [];
+        foreach ($class->getProperties() as $property) {
+            $type = $property->getType();
+            $names[] = $type instanceof \ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+            foreach ($property->getAttributes() as $attribute) {
+                $names[] = $attribute->getArguments()['enumType'] ?? null;
+            }
         }
-        if (class_exists($class) || interface_exists($class) || enum_exists($class)) {
-            $fixtures[] = $class;
+        foreach (array_filter($names) as $name) {
+            if (str_starts_with($name, 'Zenstruck\\') && !in_array($name, $documents, true)) {
+                $documents[] = $name;
+            }
         }
     }
-    sort($fixtures);
+    sort($documents);
 
     // One class per line: the classes are most of the file.
     $json = static fn (mixed $v, int $flags = 0): string => json_encode($v, $flags | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -214,6 +200,7 @@ namespace {
         'legacy_proxy' => FoundryTestKernel::canUseLegacyProxy(),
         'environments' => $compiled,
         'reset_database' => $resetDatabase,
+        'persistences' => $persistences,
     ] as $key => $value) {
         echo $json($key), ': ', $json($value, JSON_PRETTY_PRINT), ",\n";
     }
@@ -221,5 +208,9 @@ namespace {
     echo '"orm_classes": ', $lines(array_map(
         static fn (array $class): array => $class + ['file' => $root((new ReflectionClass($class['name']))->getFileName())],
         describe_ordered($fixtures),
+    )), ",\n";
+    echo '"document_classes": ', $lines(array_map(
+        static fn (array $class): array => $class + ['file' => $root((new ReflectionClass($class['name']))->getFileName())],
+        describe_ordered($documents, odm_attributes(...)),
     )), "\n}\n";
 }

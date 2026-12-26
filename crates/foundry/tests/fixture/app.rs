@@ -1,14 +1,15 @@
 //! `tests/Fixture/App/`: the controllers and the command of the test
-//! kernel, on Doctrine ORM (their MongoDB actions are not ported).
+//! kernel.
 //!
-//! `HelloWorldController` is not ported: upstream's kernel does not
-//! register it as a service, and no test asks for its route.
+//! `CreateGenericModel` and `HelloWorldController` are not ported:
+//! upstream's kernel does not register them as services, and no test asks
+//! for their routes.
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/App/Controller/CreateContact.php tests/Fixture/App/Controller/DeleteGenericModel.php tests/Fixture/App/Controller/HelloWorld.php tests/Fixture/App/Controller/UpdateGenericModel.php tests/Fixture/App/Command/UpdateGenericModelCommand.php
 
 #![expect(
     clippy::disallowed_types,
-    reason = "Doctrine's entity manager is a shared object (Arc), as PHP shares objects"
+    reason = "Doctrine's managers are shared objects (Arc), as PHP shares objects"
 )]
 
 use std::collections::BTreeMap;
@@ -17,11 +18,14 @@ use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::constants::Registry;
 use php2rs_compatibility_tools::value::ops::to_int;
-use php2rs_compatibility_tools::value::{Handle, Object, Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{Handle, Object, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_mongodb_odm::document_manager::DocumentManager;
+use php2rs_doctrine_mongodb_odm_bundle::services::DocumentManagerObject;
 use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rs_doctrine_orm::exception::from_dbal;
 use php2rs_doctrine_orm::object::construct;
 use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::ObjectManager;
 use symfony_config::Error as ConfigError;
 use symfony_console::command::command::{Command, CommandHandler};
 use symfony_console::exception::{ConsoleError, Result as ConsoleResult};
@@ -41,6 +45,7 @@ use symfony_routing::loader::configurator::RoutingConfigurator;
 use symfony_routing::loader::configurator::traits::{AddTrait as _, RouteTrait as _};
 
 use super::classes::{ADDRESS, CATEGORY, CONTACT, GENERIC_ENTITY};
+use super::documents::GENERIC_DOCUMENT;
 use super::{call, s, text};
 
 /// `CreateContact::class`.
@@ -59,6 +64,7 @@ pub const UPDATE_GENERIC_MODEL_COMMAND: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Command\\UpdateGenericModelCommand";
 
 const ENTITY_MANAGER_INTERFACE: &str = "Doctrine\\ORM\\EntityManagerInterface";
+const DOCUMENT_MANAGER: &str = "Doctrine\\ODM\\MongoDB\\DocumentManager";
 const REQUEST: &str = "Symfony\\Component\\HttpFoundation\\Request";
 
 /// What an action returns.
@@ -89,6 +95,19 @@ fn entity_manager(
         .get(index)
         .and_then(ObjectManagerObject::entity_manager_of)
         .ok_or_else(|| thrown("The entity manager argument is missing."))
+}
+
+/// The `DocumentManager` a value is.
+fn document_manager_in(value: &Value) -> Option<Arc<DocumentManager>> {
+    DocumentManagerObject::of(value)
+}
+
+/// The `DocumentManager` argument at `index`.
+fn document_manager(arguments: &[Value], index: usize) -> Result<Arc<DocumentManager>, Throwable> {
+    arguments
+        .get(index)
+        .and_then(document_manager_in)
+        .ok_or_else(|| thrown("The document manager argument is missing."))
 }
 
 /// The `int $id` argument at `index`.
@@ -182,6 +201,45 @@ fn orm_update(_: &Value, arguments: &[Value]) -> ActionResult {
     response(None)
 }
 
+/// `DeleteGenericModel::mongoDelete($documentManager, $id)`.
+fn mongo_delete(_: &Value, arguments: &[Value]) -> ActionResult {
+    let dm = document_manager(arguments, 0)?;
+    let document = dm
+        .find(GENERIC_DOCUMENT, &id(arguments, 1))
+        .map_err(|e| error(&e))?
+        .ok_or_else(|| thrown("Document not found"))?;
+    dm.remove(&document).map_err(|e| error(&e))?;
+    dm.flush().map_err(|e| error(&e))?;
+
+    response(None)
+}
+
+/// `DeleteGenericModel::mongoDbDelete($documentManager, $id)`.
+fn mongo_db_delete(_: &Value, arguments: &[Value]) -> ActionResult {
+    let dm = document_manager(arguments, 0)?;
+    let filter = Value::Array(php_array!["_id" => id(arguments, 1)]);
+    dm.get_document_collection(GENERIC_DOCUMENT)
+        .and_then(|collection| collection.delete_one(&filter, &PhpArray::new()))
+        .map_err(|e| error(&e))?;
+
+    response(None)
+}
+
+/// `UpdateGenericModel::mongoUpdate($entityManager, $id, $newValue)`.
+fn mongo_update(_: &Value, arguments: &[Value]) -> ActionResult {
+    let dm = document_manager(arguments, 0)?;
+    if let Some(document) = dm
+        .find(GENERIC_DOCUMENT, &id(arguments, 1))
+        .map_err(|e| error(&e))?
+    {
+        let new_value = arguments.get(2).cloned().unwrap_or_else(|| s("foo"));
+        call(&document, "setProp1", &[new_value]);
+    }
+    dm.flush().map_err(|e| error(&e))?;
+
+    response(None)
+}
+
 /// The action `method` of `class`.
 fn action(
     class: &str,
@@ -202,7 +260,13 @@ fn action(
 /// The program the controllers are.
 pub fn program() -> Program {
     let em = || Parameter::new("entityManager").typed(ENTITY_MANAGER_INTERFACE);
+    let dm = |name: &str| Parameter::new(name).typed(DOCUMENT_MANAGER);
     let id = || Parameter::new("id").typed("int");
+    let new_value = || {
+        Parameter::new("newValue")
+            .typed("string")
+            .with_default(s("foo"))
+    };
     let mut classes = ClassRegistry::new();
     for class in [
         Class::new(CREATE_CONTACT)
@@ -222,23 +286,36 @@ pub fn program() -> Program {
             ))
             .with_method(action(
                 DELETE_GENERIC_MODEL,
+                "mongoDelete",
+                [dm("documentManager"), id()],
+                mongo_delete,
+            ))
+            .with_method(action(
+                DELETE_GENERIC_MODEL,
                 "ormDbDelete",
                 [em(), id()],
                 orm_db_delete,
+            ))
+            .with_method(action(
+                DELETE_GENERIC_MODEL,
+                "mongoDbDelete",
+                [dm("documentManager"), id()],
+                mongo_db_delete,
             )),
         Class::new(HELLO_WORLD).with_method(action(HELLO_WORLD, "index", [], hello_world)),
-        Class::new(UPDATE_GENERIC_MODEL).with_method(action(
-            UPDATE_GENERIC_MODEL,
-            "ormUpdate",
-            [
-                em(),
-                id(),
-                Parameter::new("newValue")
-                    .typed("string")
-                    .with_default(s("foo")),
-            ],
-            orm_update,
-        )),
+        Class::new(UPDATE_GENERIC_MODEL)
+            .with_method(action(
+                UPDATE_GENERIC_MODEL,
+                "ormUpdate",
+                [em(), id(), new_value()],
+                orm_update,
+            ))
+            .with_method(action(
+                UPDATE_GENERIC_MODEL,
+                "mongoUpdate",
+                [dm("entityManager"), id(), new_value()],
+                mongo_update,
+            )),
     ] {
         classes.declare_class(class).expect("a controller class");
     }
@@ -264,9 +341,19 @@ pub fn routes(routes: &RoutingConfigurator) -> Result<(), ConfigError> {
             (DELETE_GENERIC_MODEL, "ormDelete"),
         ),
         (
+            "mongo_delete",
+            "/mongo/delete/{id}",
+            (DELETE_GENERIC_MODEL, "mongoDelete"),
+        ),
+        (
             "orm_db_delete",
             "/orm/db/delete/{id}",
             (DELETE_GENERIC_MODEL, "ormDbDelete"),
+        ),
+        (
+            "mongo_db_delete",
+            "/mongo/db/delete/{id}",
+            (DELETE_GENERIC_MODEL, "mongoDbDelete"),
         ),
         ("hello_world", "/hello-world", (HELLO_WORLD, "index")),
     ] {
@@ -275,11 +362,16 @@ pub fn routes(routes: &RoutingConfigurator) -> Result<(), ConfigError> {
             .add(name, path)?
             .controller(format!("{class}::{method}"))?;
     }
-    routes
-        .add("orm_update", "/orm/update/{id}/{newValue}")?
-        .controller(format!("{UPDATE_GENERIC_MODEL}::ormUpdate"))?
-        // the attribute loader reads the parameter's default
-        .defaults(&php_array!["newValue" => "foo"])?;
+    for (dbms, method) in [("orm", "ormUpdate"), ("mongo", "mongoUpdate")] {
+        routes
+            .add(
+                &format!("{dbms}_update"),
+                format!("/{dbms}/update/{{id}}/{{newValue}}"),
+            )?
+            .controller(format!("{UPDATE_GENERIC_MODEL}::{method}"))?
+            // the attribute loader reads the parameter's default
+            .defaults(&php_array!["newValue" => "foo"])?;
+    }
     Ok(())
 }
 
@@ -323,24 +415,29 @@ impl CommandHandler for UpdateGenericModelCommand {
     ) -> ConsoleResult<i64> {
         let runtime =
             |message: &str| ConsoleError::Thrown(Thrown::new("RuntimeException", message, 0));
-        if text(&input.get_argument("dbms")?) != "orm" {
-            return Err(runtime("Invalid dbms"));
-        }
-        let em = self
+        let (service, class) = match text(&input.get_argument("dbms")?).as_str() {
+            "orm" => ("doctrine.orm.entity_manager", GENERIC_ENTITY),
+            "mongo" => ("doctrine_mongodb.odm.document_manager", GENERIC_DOCUMENT),
+            _ => return Err(runtime("Invalid dbms")),
+        };
+        let object_manager = self
             .container
-            .get("doctrine.orm.entity_manager", InvalidBehavior::Exception)
+            .get(service, InvalidBehavior::Exception)
             .map_err(|e| runtime(&e.message()))?
             .as_ref()
-            .and_then(ObjectManagerObject::entity_manager_of)
-            .ok_or_else(|| runtime("no entity manager"))?;
+            .and_then(|manager| {
+                document_manager_in(manager)
+                    .map(|dm| -> Arc<dyn ObjectManager> { dm })
+                    .or_else(|| ObjectManagerObject::manager_of(manager))
+            })
+            .ok_or_else(|| runtime("no object manager"))?;
 
-        let object = em
-            .as_object_manager()
-            .find(GENERIC_ENTITY, &input.get_argument("id")?)
+        let object = object_manager
+            .find(class, &input.get_argument("id")?)
             .map_err(ConsoleError::Thrown)?
             .ok_or_else(|| runtime("object not found"))?;
         call(&object, "setProp1", &[s("foo")]);
-        run_now(em.flush()).map_err(ConsoleError::Thrown)?;
+        object_manager.flush().map_err(ConsoleError::Thrown)?;
 
         Ok(0)
     }

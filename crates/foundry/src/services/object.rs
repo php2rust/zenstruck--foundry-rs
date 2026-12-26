@@ -11,13 +11,17 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Value};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+
+/// A method of a service object: its name and what it does.
+pub type Method<T> = (&'static str, fn(&T, &[Value]) -> Result<Value, Thrown>);
 
 /// A Foundry service: the Rust object, as a PHP object of its class.
 pub struct ServiceObject<T: ?Sized + Send + Sync + 'static> {
     class: String,
     interfaces: &'static [&'static str],
     inner: Arc<T>,
+    methods: &'static [Method<T>],
 }
 
 impl<T: ?Sized + Send + Sync + 'static> fmt::Debug for ServiceObject<T> {
@@ -36,10 +40,21 @@ impl<T: ?Sized + Send + Sync + 'static> ServiceObject<T> {
         interfaces: &'static [&'static str],
         inner: Arc<T>,
     ) -> Value {
+        Self::with_methods(class, interfaces, inner, &[])
+    }
+
+    /// The service, which the container can also call `methods` of.
+    pub fn with_methods(
+        class: impl Into<String>,
+        interfaces: &'static [&'static str],
+        inner: Arc<T>,
+        methods: &'static [Method<T>],
+    ) -> Value {
         Value::new_object(Self {
             class: class.into(),
             interfaces,
             inner,
+            methods,
         })
     }
 
@@ -65,5 +80,19 @@ impl<T: ?Sized + Send + Sync + 'static> PhpObject for ServiceObject<T> {
         self.interfaces
             .iter()
             .any(|i| i.eq_ignore_ascii_case(class))
+    }
+
+    fn methods(&self) -> Vec<String> {
+        self.methods
+            .iter()
+            .map(|(name, _)| (*name).to_owned())
+            .collect()
+    }
+
+    fn call_method(&self, name: &str, arguments: &[Value]) -> Option<Result<Value, Thrown>> {
+        self.methods
+            .iter()
+            .find(|(method, _)| method.eq_ignore_ascii_case(name))
+            .map(|(_, f)| f(&self.inner, arguments))
     }
 }

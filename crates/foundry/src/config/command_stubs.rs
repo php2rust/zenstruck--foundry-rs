@@ -4,7 +4,7 @@
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
-//! Upstream: zenstruck/foundry config/command_stubs.php
+//! Upstream: zenstruck/foundry config/command_stubs.php src/Command/StubCommand.php
 
 #![expect(
     clippy::doc_markdown,

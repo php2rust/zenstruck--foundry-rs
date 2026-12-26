@@ -34,6 +34,19 @@ function orm_attributes(array $reflectionAttributes): array
     return $out;
 }
 
+/** MongoDB ODM's mapping attributes as [class, typed arguments]. */
+function odm_attributes(array $reflectionAttributes): array
+{
+    $out = [];
+    foreach ($reflectionAttributes as $attribute) {
+        if (str_starts_with($attribute->getName(), 'Doctrine\\ODM\\MongoDB\\Mapping\\')) {
+            $out[] = [$attribute->getName(), typed_value($attribute->getArguments())];
+        }
+    }
+
+    return $out;
+}
+
 function orm_type_of(?ReflectionType $type): ?array
 {
     if ($type === null) {
@@ -45,7 +58,7 @@ function orm_type_of(?ReflectionType $type): ?array
     return [$name, $type->allowsNull()];
 }
 
-function orm_describe(ReflectionClass $class): array
+function orm_describe(ReflectionClass $class, Closure $attributes): array
 {
     $kind = match (true) {
         $class->isEnum() => 'enum',
@@ -70,7 +83,7 @@ function orm_describe(ReflectionClass $class): array
             'default' => $property->hasDefaultValue()
                 ? typed_value($property->isStatic() ? $property->getValue() : $defaults[$property->name] ?? null)
                 : null,
-            'attributes' => orm_attributes($property->getAttributes()),
+            'attributes' => $attributes($property->getAttributes()),
         ];
     }
 
@@ -85,7 +98,7 @@ function orm_describe(ReflectionClass $class): array
             'visibility' => $method->isPrivate() ? 'private' : ($method->isProtected() ? 'protected' : 'public'),
             'static' => $method->isStatic(),
             'required' => $method->getNumberOfRequiredParameters(),
-            'attributes' => orm_attributes($method->getAttributes()),
+            'attributes' => $attributes($method->getAttributes()),
         ];
     }
 
@@ -105,16 +118,17 @@ function orm_describe(ReflectionClass $class): array
         'properties' => $properties,
         'methods' => $methods,
         'cases' => $kind === 'enum' ? array_map(typed_value(...), $class->name::cases()) : [],
-        'attributes' => orm_attributes($class->getAttributes()),
+        'attributes' => $attributes($class->getAttributes()),
     ];
 }
 
 /** describe() of the classes, parents and interfaces first. */
-function describe_ordered(array $names): array
+function describe_ordered(array $names, ?Closure $attributes = null): array
 {
+    $attributes ??= orm_attributes(...);
     $described = [];
     foreach ($names as $name) {
-        $described[$name] = orm_describe(new ReflectionClass($name));
+        $described[$name] = orm_describe(new ReflectionClass($name), $attributes);
     }
 
     $ordered = [];

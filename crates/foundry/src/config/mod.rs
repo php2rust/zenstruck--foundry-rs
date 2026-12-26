@@ -3,19 +3,23 @@
 //! what the `PhpFileLoader` that loads it runs.
 //!
 //! `makers.php` (loaded only when symfony/maker-bundle is a bundle of the
-//! kernel) and `mongo.php` (only with `DoctrineMongoDBBundle`) are not
-//! ported: the bundle refuses those kernels.
+//! kernel) needs the feature `maker`, and `mongo.php` (only with
+//! `DoctrineMongoDBBundle`) the feature `mongodb`: without them, the bundle
+//! refuses those kernels.
 //!
 //! Upstream: none
 
 mod command_stubs;
 mod in_memory;
+mod makers;
+mod mongo;
 mod orm;
 mod persistence;
 mod services;
 
 use std::sync::{MutexGuard, PoisonError};
 
+pub use mongo::MONGO_RESETTER;
 pub use orm::ORM_RESETTER;
 use symfony_dependency_injection::class_metadata::ClassKind;
 use symfony_dependency_injection::loader::{
@@ -34,6 +38,8 @@ type Configure = fn(&ConfigArguments) -> Result<()>;
 const FILES: &[(&str, Configure)] = &[
     ("command_stubs.php", command_stubs::configure),
     ("in_memory.php", in_memory::configure),
+    ("makers.php", makers::configure),
+    ("mongo.php", mongo::configure),
     ("orm.php", orm::configure),
     ("persistence.php", persistence::configure),
     ("services.php", services::configure),

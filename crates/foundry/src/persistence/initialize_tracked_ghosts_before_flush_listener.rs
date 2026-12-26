@@ -17,11 +17,14 @@ use std::sync::Arc;
 use php2rs_doctrine_event_manager::{
     EventArgs, EventListener, EventManagerInterface, ListenerError, undefined_method,
 };
+#[cfg(feature = "mongodb")]
+use php2rs_doctrine_mongodb_odm::event::ManagerEventArgs as DocumentManagerEventArgs;
 use php2rs_doctrine_orm::event::ManagerEventArgs;
-use php2rs_doctrine_orm::object::EntityObject;
+use php2rs_doctrine_persistence::ObjectManager;
 
 use super::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::configuration::Configuration;
+use crate::object::managed;
 
 /// `Zenstruck\Foundry\Persistence\InitializeTrackedGhostsBeforeFlushListener`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -44,24 +47,19 @@ impl InitializeTrackedGhostsBeforeFlushListener {
     }
 
     /// `preFlush($args)`.
-    fn pre_flush(args: &ManagerEventArgs) -> Result<(), ListenerError> {
+    fn pre_flush(om: &dyn ObjectManager) -> Result<(), ListenerError> {
         if !Configuration::is_booted() {
             return Ok(());
         }
 
-        let om = args.get_object_manager();
-
         for object in PersistedObjectsTracker::tracked_objects() {
-            let Some(entity) = object
-                .downcast_ref::<EntityObject>()
-                .filter(|entity| entity.is_uninitialized_lazy_object())
-            else {
+            if managed::is_uninitialized_lazy_object(&object) != Some(true) {
                 continue;
-            };
+            }
 
             // contains() only checks the identity map: it does not initialize the ghost
-            if om.contains(&object)? {
-                entity.initialize()?;
+            if om.contains(&object) {
+                managed::initialize_lazy_object(&object)?;
             }
         }
         Ok(())
@@ -73,9 +71,16 @@ impl EventListener for InitializeTrackedGhostsBeforeFlushListener {
         if event_name != "preFlush" {
             return Err(undefined_method(Self::CLASS, event_name));
         }
-        (event_args as &dyn Any)
+        let event_args = event_args as &dyn Any;
+        #[cfg(feature = "mongodb")]
+        if let Some(args) = event_args.downcast_ref::<DocumentManagerEventArgs>() {
+            return Self::pre_flush(&**args.get_document_manager());
+        }
+        event_args
             .downcast_ref::<ManagerEventArgs>()
-            .map_or(Ok(()), Self::pre_flush)
+            .map_or(Ok(()), |args| {
+                Self::pre_flush(args.get_object_manager().as_object_manager())
+            })
     }
 
     fn class(&self) -> &str {

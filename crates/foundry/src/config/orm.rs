@@ -7,7 +7,7 @@
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
-//! Upstream: zenstruck/foundry config/orm.php src/ORM/DoctrineOrmVersionGuesser.php
+//! Upstream: zenstruck/foundry config/orm.php src/ORM/DoctrineOrmVersionGuesser.php src/ORM/ResetDatabase/OrmResetter.php
 
 use php2rs_compatibility_tools::value::php_array;
 use symfony_dependency_injection::loader::ConfigArguments;

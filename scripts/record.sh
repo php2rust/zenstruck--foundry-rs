@@ -4,20 +4,22 @@
 #   scripts/record.sh TARGET
 #
 # Each target runs oracle/recorders/<target>.php in the oracle image
-# (php:8.4.27-cli-bookworm) and writes its JSON under the crate's
+# (php:8.4.27-cli-bookworm; for "kernel" and "makers" with ext-mongodb,
+# oracle/mongodb/Dockerfile, or the image KERNEL_IMAGE names) and writes its JSON under the crate's
 # tests/data/. The recorders load zenstruck/foundry and its
 # dependencies from a Composer install of oracle/composer.json, made in
 # upstream/oracle-vendor/ with the composer:2 image on first use
 # (COMPOSER_PREFER_SOURCE=1 installs from Git where dist archives are not
 # reachable; CA_BUNDLE names a CA file for a proxy).
 #
-# Targets: extension, faker, kernel
+# Targets: extension, faker, kernel, makers
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 docker=${DOCKER:-docker}
 data=crates/foundry/tests/data
+image=php:8.4.27-cli-bookworm
 
 install() {
     local dir=upstream/oracle-vendor
@@ -33,7 +35,7 @@ install() {
 
 oracle() { # recorder
     $docker run --rm -v "$root:/work:ro" -v "$root/upstream/oracle-vendor:/oracle:ro" \
-        -w /work php:8.4.27-cli-bookworm php -d display_errors=stderr -d memory_limit=2G "$@"
+        -w /work --entrypoint php "$image" -d display_errors=stderr -d memory_limit=2G "$@"
 }
 
 record() { # target output
@@ -49,7 +51,11 @@ target=${1:?usage: scripts/record.sh TARGET}
 install
 case "$target" in
     extension) record extension extension.json ;;
-    kernel) record kernel kernel.json ;;
+    kernel | makers)
+        image=${KERNEL_IMAGE:-php2rust-foundry-kernel-oracle:8.4.27}
+        [[ -n ${KERNEL_IMAGE:-} ]] || $docker build -q -t "$image" oracle/mongodb >/dev/null
+        record "$target" "$target.json"
+        ;;
     faker) data=crates/faker/tests/data record faker faker.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

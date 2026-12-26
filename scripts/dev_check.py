@@ -104,6 +104,10 @@ def fmt_commands(metadata: dict, toolchain: str | None = None) -> list[tuple[str
     return commands
 
 
+# The name that all ORM integration tests start with.
+ORM_TESTS = "integration::orm::"
+
+
 def full_commands(bash: str, fmt_toolchain: str | None = None) -> list[tuple[str, ...]]:
     """The `full` gate: tool tests, fmt, clippy, tests and the parity checks."""
     metadata = json.loads(capture(
@@ -111,10 +115,17 @@ def full_commands(bash: str, fmt_toolchain: str | None = None) -> list[tuple[str
     return [
         (sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"),
         *fmt_commands(metadata, fmt_toolchain),
-        # The workspace has no optional features, so one clippy run covers
-        # `--all-features` too; the tests still pass it, for any added later.
+        # Clippy with and without the optional features of
+        # php2rs-zenstruck-foundry (its tests need all of them).
         ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"),
-        ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast"),
+        ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--all-features",
+         "--", "-D", "warnings"),
+        # Each kernel test keeps memory until its process ends, so the ORM
+        # tests run in a process of their own. The two runs contain all tests.
+        ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast",
+         "--", "--skip", ORM_TESTS),
+        ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast",
+         "--", ORM_TESTS),
         *parity_commands(bash),
     ]
 

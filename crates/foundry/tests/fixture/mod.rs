@@ -8,6 +8,7 @@
 pub mod app;
 pub mod classes;
 pub mod doctrine_events;
+pub mod documents;
 pub mod edge_cases;
 pub mod events;
 pub mod factories;
@@ -19,6 +20,7 @@ use std::fmt::Debug;
 use std::sync::{Arc, Once};
 
 use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_mongodb_odm::object::{self as odm, DocumentObject};
 use php2rs_doctrine_orm::object::{Call, EntityObject, invoke};
 use php2rs_zenstruck_foundry::configuration::Configuration;
 use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
@@ -78,15 +80,34 @@ pub fn call(object: &Object, method: &str, arguments: &[Value]) -> Value {
 
 /// `$object->$method(...$arguments)`, or what it throws.
 pub fn try_call(object: &Object, method: &str, arguments: &[Value]) -> Result<Value, Thrown> {
+    if DocumentObject::of(&**object).is_some() {
+        return odm::invoke(object, method, odm::Call::with(arguments));
+    }
     invoke(object, method, Call::with(arguments))
 }
 
 /// `$object->$property`, which loads a lazy object.
 pub fn prop(object: &Object, property: &str) -> Value {
-    entity(object)
-        .read(property)
+    try_prop(object, property)
         .unwrap_or_else(|e| panic!("{}: {}", e.class, e.message.to_string_lossy()))
         .unwrap_or_default()
+}
+
+/// `$object->$property`, or what loading the lazy object throws; `None`
+/// when the object has no such property.
+pub fn try_prop(object: &Object, property: &str) -> Result<Option<Value>, Thrown> {
+    DocumentObject::of(&**object).map_or_else(
+        || entity(object).read(property),
+        |document| document.read(property),
+    )
+}
+
+/// `$object->$property = $value`, whatever the property's visibility.
+pub fn set_property(object: &Object, property: &str, value: Value) {
+    match DocumentObject::of(&**object) {
+        Some(document) => document.set(property, value),
+        None => entity(object).set(property, value),
+    };
 }
 
 /// The entity object of the class registry an object is.

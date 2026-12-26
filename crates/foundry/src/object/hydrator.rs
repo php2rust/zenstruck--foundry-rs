@@ -21,12 +21,13 @@
 use std::slice;
 
 use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
-use php2rs_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
-use php2rs_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
-use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::collection_object::ArrayCollectionObject;
 use php2rs_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
 use symfony_string::inflector::{EnglishInflector, Inflector as _};
 
+use super::managed::{
+    assign, collection_add, collection_contains, collection_to_array, has_method, invoke,
+};
 use super::property_locator;
 use crate::lazy_value::ForceValue;
 
@@ -240,7 +241,7 @@ pub fn add(object: &Object, property: &str, value: &Value, key: Option<Key>) -> 
 
     let is_collection = matches!(&inverse_value, Value::Object(o) if o.instance_of(COLLECTION));
     let should_add = match &inverse_value {
-        _ if is_collection => !run_now(collection::contains(&inverse_value, value))?,
+        _ if is_collection => !collection_contains(&inverse_value, value)?,
         Value::Array(array) => !array.iter().any(|(_, element)| element.identical(value)),
         // `\Traversable` objects other than collections are not ported
         _ => false,
@@ -251,10 +252,7 @@ pub fn add(object: &Object, property: &str, value: &Value, key: Option<Key>) -> 
     }
 
     let inverse_value = if is_collection {
-        match key {
-            None => collection::add(&inverse_value, value.clone())?,
-            Some(key) => run_now(collection::set(&inverse_value, key, value.clone()))?,
-        }
+        collection_add(&inverse_value, key, value.clone())?;
         inverse_value
     } else {
         let Value::Array(mut array) = inverse_value else {
@@ -389,22 +387,22 @@ pub fn set_value(object: &Object, property: &str, value: Value) -> Result<bool, 
     }
 
     let setter = format!("set{}", camelize(property));
-    if find_method(object.class(), &setter).is_some() {
-        invoke(object, &setter, Call::with(&[value]))?;
+    if has_method(object.class(), &setter) {
+        invoke(object, &setter, &[value])?;
         return Ok(true);
     }
 
     // `enable_getter_setter_extraction`: a jQuery style method, `last($item)`
     let getsetter = lcfirst(&camelize(property));
-    if find_method(object.class(), &getsetter).is_some() {
-        invoke(object, &getsetter, Call::with(&[value]))?;
+    if has_method(object.class(), &getsetter) {
+        invoke(object, &getsetter, &[value])?;
         return Ok(true);
     }
 
     match property_locator::find(object.class(), property) {
         Some(reflection) if reflection.is_public() && !reflection.is_static() => {
-            if let Some(entity) = object.downcast_ref::<EntityObject>() {
-                return entity.assign(property, value);
+            if let Some(assigned) = assign(object, property, value.clone()) {
+                return assigned;
             }
             reflection.set_value(object.as_ref(), value)?;
             Ok(true)
@@ -424,8 +422,7 @@ fn adder_and_remover(class: &str, property: &str) -> Option<(String, String)> {
         let singular = String::from_utf8_lossy(singular);
         let adder = format!("add{singular}");
         let remover = format!("remove{singular}");
-        (find_method(class, &adder).is_some() && find_method(class, &remover).is_some())
-            .then_some((adder, remover))
+        (has_method(class, &adder) && has_method(class, &remover)).then_some((adder, remover))
     })
 }
 
@@ -435,7 +432,7 @@ fn elements(value: &Value) -> Result<Option<PhpArray>, Thrown> {
     match value {
         Value::Array(array) => Ok(Some(array.clone())),
         Value::Object(object) if object.instance_of(COLLECTION) => {
-            run_now(collection::to_array(value)).map(Some)
+            collection_to_array(value).map(Some)
         }
         _ => Ok(None),
     }
@@ -462,8 +459,8 @@ fn write_collection(
         ));
     };
     let getter = format!("get{}", camelize(property));
-    let previous = if find_method(object.class(), &getter).is_some() {
-        elements(&invoke(object, &getter, Call::default())?)?
+    let previous = if has_method(object.class(), &getter) {
+        elements(&invoke(object, &getter, &[])?)?
     } else {
         None
     };
@@ -474,7 +471,7 @@ fn write_collection(
     if let Some(previous) = &previous {
         for item in previous.values() {
             if !contains(&new_items, item) {
-                invoke(object, remover, Call::with(slice::from_ref(item)))?;
+                invoke(object, remover, slice::from_ref(item))?;
             }
         }
     }
@@ -483,7 +480,7 @@ fn write_collection(
             .as_ref()
             .is_none_or(|previous| !contains(previous, item))
         {
-            invoke(object, adder, Call::with(slice::from_ref(item)))?;
+            invoke(object, adder, slice::from_ref(item))?;
         }
     }
     Ok(())

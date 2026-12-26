@@ -25,10 +25,10 @@ use std::fmt;
 use std::sync::{Arc, RwLock};
 
 use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
-use php2rs_doctrine_orm::object::{construct, find_method};
 use php2rs_doctrine_persistence::php_reflection::{MethodInfo, ReflectionClass, class_info};
 
 use super::hydrator::Hydrator;
+use super::managed::{construct, has_method};
 use crate::exception::{logic, not_ported};
 use crate::lazy_value::ForceValue;
 use crate::poison::ignore_poison;
@@ -507,7 +507,7 @@ fn constructor_for(class: &str) -> Result<Option<Vec<Parameter>>, Thrown> {
     }
     // A body registered without a declared method still runs as the
     // constructor: its parameters must be known too.
-    if find_method(class, "__construct").is_some() {
+    if has_method(class, "__construct") {
         return Err(not_ported(&format!(
             "Reading the parameters of \"{class}::__construct()\" (they are not registered)"
         )));

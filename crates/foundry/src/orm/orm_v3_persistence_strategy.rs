@@ -43,6 +43,7 @@ use crate::persistence::doctrine_events_scope::Restorer;
 use crate::persistence::initialize_tracked_ghosts_before_flush_listener::InitializeTrackedGhostsBeforeFlushListener;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::relationship::RelationshipMetadata;
+use crate::persistence::repository_class::{RepositoryClass, RepositoryKind};
 
 /// `Zenstruck\Foundry\ORM\OrmV3PersistenceStrategy`.
 pub struct OrmV3PersistenceStrategy {
@@ -290,6 +291,34 @@ fn remove_entity_listeners(
 }
 
 impl PersistenceStrategy for OrmV3PersistenceStrategy {
+    fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        // array_merge(): a later manager's namespace replaces that of the same alias
+        let mut namespaces: Vec<(String, String)> = Vec::new();
+        for manager in self.object_managers()? {
+            let Some(em) = entity_manager_of(manager) else {
+                continue;
+            };
+            for (alias, namespace) in em.get_configuration().get_entity_namespaces() {
+                match namespaces.iter_mut().find(|(known, _)| *known == alias) {
+                    Some(known) => known.1 = namespace,
+                    None => namespaces.push((alias, namespace)),
+                }
+            }
+        }
+        Ok(namespaces.into_iter().map(|(_, n)| n).collect())
+    }
+
+    fn repository_class(&self, class: &str) -> Result<RepositoryClass, Thrown> {
+        Ok(RepositoryClass {
+            name: self
+                .entity_manager_for(class)?
+                .get_repository(class)?
+                .get_repository_class()
+                .to_owned(),
+            kind: RepositoryKind::Entity,
+        })
+    }
+
     fn registry(&self) -> Result<Arc<dyn ManagerRegistry>, Thrown> {
         let registry = initialize_lazy_object(&self.registry)
             .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;

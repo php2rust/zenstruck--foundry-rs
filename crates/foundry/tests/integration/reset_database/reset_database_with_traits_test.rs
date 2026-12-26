@@ -39,3 +39,8 @@ fn can_extend_orm_reset_mechanism_first() {
 fn can_extend_orm_reset_mechanism_second() {
     case::can_extend_orm_reset_mechanism_second(CLASS);
 }
+
+#[test]
+fn can_extend_mongo_reset_mechanism_first() {
+    case::can_extend_mongo_reset_mechanism_first(CLASS);
+}

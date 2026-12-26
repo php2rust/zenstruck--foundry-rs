@@ -15,19 +15,37 @@ use rstest::rstest;
 
 use super::generic_factory_test_case::ok;
 use crate::fixture::classes::{GENERIC_ENTITY, GENERIC_MODEL, OBJECT1};
+use crate::fixture::documents::GenericDocumentFactory;
 use crate::fixture::factories::GenericEntityFactory;
 use crate::fixture::stories::{
-    ENTITY_POOL_STORY, ENTITY_STORY, OBJECT_STORY, PERSISTENCE_DISABLED_STORY,
+    DOCUMENT_POOL_STORY, DOCUMENT_STORY, ENTITY_POOL_STORY, ENTITY_STORY, OBJECT_STORY,
+    PERSISTENCE_DISABLED_STORY,
 };
 use crate::fixture::{call, object, prop, text};
-use crate::kernel::foundry_test::{KernelTest, Traits};
+use crate::kernel::Persistence;
+use crate::kernel::foundry_test::{KernelTest, TestClass, Traits};
 
 /// `StoryTest` (`use Factories, ResetDatabase;`).
-fn test() -> KernelTest {
-    KernelTest::new(
+fn test_with(persistence: Persistence) -> KernelTest {
+    KernelTest::start(&TestClass::with_persistence(
         "Zenstruck\\Foundry\\Tests\\Integration\\Persistence\\StoryTest",
         Traits::FactoriesAndResetDatabase,
-    )
+        persistence,
+    ))
+}
+
+/// The test with Doctrine ORM.
+fn test() -> KernelTest {
+    test_with(Persistence::Orm)
+}
+
+/// The test of a data set, with the persistence layer of `story`.
+fn test_of(story: &StoryClass) -> KernelTest {
+    test_with(if story.name.contains("Document") {
+        Persistence::Mongo
+    } else {
+        Persistence::Orm
+    })
 }
 
 /// `$value->getProp1()`.
@@ -49,14 +67,20 @@ fn generic_entity_factory() -> Arc<dyn FactoryDefinition> {
     Arc::new(GenericEntityFactory)
 }
 
-/// `storiesProvider()`: `DATABASE_URL` is set, `MONGO_URL` is not.
+/// `GenericDocumentFactory::class`.
+fn generic_document_factory() -> Arc<dyn FactoryDefinition> {
+    Arc::new(GenericDocumentFactory)
+}
+
+/// `storiesProvider()`.
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
+#[case::document_story(DOCUMENT_STORY, generic_document_factory())]
 fn stories_only_loaded_once(
     #[case] story: StoryClass,
     #[case] factory: Arc<dyn FactoryDefinition>,
 ) {
-    let _test = test();
+    let _test = test_of(&story);
     let none = PhpArray::new();
 
     ok(ok(Factory::repository(&factory)).assert().empty(&none));
@@ -70,8 +94,9 @@ fn stories_only_loaded_once(
 
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
+#[case::document_story(DOCUMENT_STORY, generic_document_factory())]
 fn can_access_story_state(#[case] story: StoryClass, #[case] _factory: Arc<dyn FactoryDefinition>) {
-    let _test = test();
+    let _test = test_of(&story);
 
     assert_eq!("foo", prop1(&ok(story.get("foo"))));
     assert_eq!("bar", prop1(&ok(story.get("bar"))));
@@ -86,11 +111,12 @@ fn can_access_story_state(#[case] story: StoryClass, #[case] _factory: Arc<dyn F
 /// `$story::$name()`: `__callStatic()`, which is `get($name)`.
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
+#[case::document_story(DOCUMENT_STORY, generic_document_factory())]
 fn can_access_story_state_with_magic_call(
     #[case] story: StoryClass,
     #[case] _factory: Arc<dyn FactoryDefinition>,
 ) {
-    let _test = test();
+    let _test = test_of(&story);
 
     assert_eq!("foo", prop1(&ok(story.get("foo"))));
     assert_eq!("bar", prop1(&ok(story.get("bar"))));
@@ -105,11 +131,12 @@ fn can_access_story_state_with_magic_call(
 /// `$story::load()->$name()`: `__call()`, which is `getState($name)`.
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
+#[case::document_story(DOCUMENT_STORY, generic_document_factory())]
 fn can_access_story_state_with_magic_call_on_instance(
     #[case] story: StoryClass,
     #[case] _factory: Arc<dyn FactoryDefinition>,
 ) {
-    let _test = test();
+    let _test = test_of(&story);
     let state = |name: &str| ok(ok(story.load()).get_state(name));
 
     assert_eq!("foo", prop1(&state("foo")));
@@ -124,21 +151,23 @@ fn can_access_story_state_with_magic_call_on_instance(
 
 #[rstest]
 #[case::entity_story(ENTITY_STORY, generic_entity_factory())]
+#[case::document_story(DOCUMENT_STORY, generic_document_factory())]
 fn cannot_access_invalid_object(
     #[case] story: StoryClass,
     #[case] _factory: Arc<dyn FactoryDefinition>,
 ) {
-    let _test = test();
+    let _test = test_of(&story);
 
     let e = story.get("invalid").expect_err("an exception");
     assert_eq!("InvalidArgumentException", e.class);
 }
 
-/// `poolStoriesProvider()`: `DATABASE_URL` is set, `MONGO_URL` is not.
+/// `poolStoriesProvider()`.
 #[rstest]
 #[case::entity_pool_story(ENTITY_POOL_STORY)]
+#[case::document_pool_story(DOCUMENT_POOL_STORY)]
 fn can_get_random_object_set_from_pool(#[case] story: StoryClass) {
-    let _test = test();
+    let _test = test_of(&story);
 
     let objects = ok(story.get_random_set(story.name, 2));
 
@@ -147,8 +176,9 @@ fn can_get_random_object_set_from_pool(#[case] story: StoryClass) {
 
 #[rstest]
 #[case::entity_pool_story(ENTITY_POOL_STORY)]
+#[case::document_pool_story(DOCUMENT_POOL_STORY)]
 fn can_get_random_object_from_pool(#[case] story: StoryClass) {
-    let _test = test();
+    let _test = test_of(&story);
     let mut ids = Vec::new();
     let unique = |ids: &[Value]| {
         ids.iter()
@@ -168,8 +198,9 @@ fn can_get_random_object_from_pool(#[case] story: StoryClass) {
 
 #[rstest]
 #[case::entity_pool_story(ENTITY_POOL_STORY)]
+#[case::document_pool_story(DOCUMENT_POOL_STORY)]
 fn can_get_random_object_range_from_pool(#[case] story: StoryClass) {
-    let _test = test();
+    let _test = test_of(&story);
     let mut counts = Vec::new();
 
     while 3 != counts.iter().collect::<BTreeSet<_>>().len() {
@@ -186,8 +217,9 @@ fn can_get_random_object_range_from_pool(#[case] story: StoryClass) {
 
 #[rstest]
 #[case::entity_pool_story(ENTITY_POOL_STORY)]
+#[case::document_pool_story(DOCUMENT_POOL_STORY)]
 fn story_can_access_its_own_pool(#[case] story: StoryClass) {
-    let _test = test();
+    let _test = test_of(&story);
 
     let item = object(&ok(story.get("random-from-own-pool")));
 
