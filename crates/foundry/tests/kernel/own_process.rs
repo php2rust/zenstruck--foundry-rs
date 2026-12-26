@@ -7,6 +7,8 @@
 use std::env;
 use std::process::Command;
 
+use super::one_at_a_time;
+
 /// Set in the process [`in_own_process()`] starts.
 const CHILD: &str = "FOUNDRY_TEST_OWN_PROCESS";
 
@@ -30,6 +32,8 @@ pub fn in_own_process(module: &str, name: &str, faker_seed: Option<&str>, body: 
     if let Some(seed) = faker_seed {
         command.env("FOUNDRY_FAKER_SEED", seed);
     }
+    // The two processes have the MongoDB server in common.
+    let _one_at_a_time = one_at_a_time();
     let output = command.output().expect("the test process");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(

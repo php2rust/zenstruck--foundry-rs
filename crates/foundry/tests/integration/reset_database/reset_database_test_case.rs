@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use php2rs_compatibility_tools::value::{PhpArray, php_array};
 use php2rs_doctrine_dbal::schema::AbstractSchemaManager as _;
 use php2rs_doctrine_orm::run_now::run_now;
-use php2rs_zenstruck_foundry::factory::Factory;
+use php2rs_zenstruck_foundry::factory::{Factory, FactoryDefinition};
 use symfony_console::application::Application as BaseApplication;
 use symfony_console::exception::ConsoleError;
 use symfony_console::input::input::Input;
@@ -13,9 +13,11 @@ use symfony_console::output::output::BufferedOutput;
 use symfony_framework_bundle::console::application::Application;
 
 use super::{Class, test_class};
+use crate::fixture::documents::GenericDocumentFactory;
 use crate::fixture::factories::GenericEntityFactory;
 use crate::fixture::reset_database::{
-    CALLED_BEFORE_EACH_TEST, CALLED_BEFORE_FIRST_TEST, OrmResetterDecorator,
+    CALLED_BEFORE_EACH_TEST, CALLED_BEFORE_FIRST_TEST, MONGO_CALLED_BEFORE_EACH_TEST,
+    OrmResetterDecorator,
 };
 use crate::fixture::{create_one, new};
 use crate::integration::orm::edge_case::entity_manager;
@@ -28,11 +30,10 @@ fn test(class: Class) -> KernelTest {
     KernelTest::start(&test_class(class))
 }
 
-/// `GenericEntityFactory::assert()->count($count)`.
+/// `$factory::assert()->count($count)`.
 #[track_caller]
-fn assert_count(count: i64) {
-    let factory = new::<GenericEntityFactory>();
-    ok(ok(Factory::assert(factory.definition())).count(count, &PhpArray::new()));
+fn assert_count<F: FactoryDefinition + Default>(count: i64) {
+    ok(ok(Factory::assert(new::<F>().definition())).count(count, &PhpArray::new()));
 }
 
 /// `it_generates_valid_schema()`.
@@ -97,9 +98,13 @@ pub fn it_resets_with_the_expected_mode(class: Class) {
 /// `it_can_store_object()`.
 fn store_object(class: Class) {
     let _test = test(class);
-    assert_count(0);
+    assert_count::<GenericEntityFactory>(0);
     create_one::<GenericEntityFactory>(PhpArray::new());
-    assert_count(1);
+    assert_count::<GenericEntityFactory>(1);
+
+    assert_count::<GenericDocumentFactory>(0);
+    create_one::<GenericDocumentFactory>(PhpArray::new());
+    assert_count::<GenericDocumentFactory>(1);
 }
 
 /// `it_can_store_object()`.
@@ -112,7 +117,8 @@ pub fn it_still_starts_from_fresh_db(class: Class) {
     store_object(class);
 
     let _test = test(class);
-    assert_count(0);
+    assert_count::<GenericEntityFactory>(0);
+    assert_count::<GenericDocumentFactory>(0);
 }
 
 /// `can_extend_orm_reset_mechanism_first()`.
@@ -146,6 +152,19 @@ pub fn can_extend_orm_reset_mechanism_second(class: Class) {
             let _test = test(class);
             assert!(!CALLED_BEFORE_FIRST_TEST.load(Ordering::SeqCst));
             assert!(CALLED_BEFORE_EACH_TEST.load(Ordering::SeqCst));
+        },
+    );
+}
+
+/// `can_extend_mongo_reset_mechanism_first()`.
+pub fn can_extend_mongo_reset_mechanism_first(class: Class) {
+    in_own_process(
+        class.module,
+        "can_extend_mongo_reset_mechanism_first",
+        None,
+        || {
+            let _test = test(class);
+            assert!(MONGO_CALLED_BEFORE_EACH_TEST.load(Ordering::SeqCst));
         },
     );
 }

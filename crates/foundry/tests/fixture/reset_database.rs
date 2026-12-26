@@ -1,6 +1,6 @@
 //! The services of the reset-database suite's kernel.
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/ResetDatabase/DoctrineMiddleware.php tests/Fixture/ResetDatabase/OrmResetterDecorator.php
+//! Upstream: zenstruck/foundry tests/Fixture/ResetDatabase/DoctrineMiddleware.php tests/Fixture/ResetDatabase/OrmResetterDecorator.php tests/Fixture/ResetDatabase/MongoResetterDecorator.php
 
 #![expect(
     clippy::disallowed_types,
@@ -84,6 +84,40 @@ impl BeforeFirstTestResetter for OrmResetterDecorator {
 impl BeforeEachTestResetter for OrmResetterDecorator {
     fn reset_before_each_test(&self) -> Result<(), Thrown> {
         CALLED_BEFORE_EACH_TEST.store(true, Ordering::SeqCst);
+
+        self.decorated
+            .before_each_test
+            .as_ref()
+            .map_or(Ok(()), |decorated| decorated.reset_before_each_test())
+    }
+}
+
+/// `MongoResetterDecorator::class`.
+pub const MONGO_RESETTER_DECORATOR: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\ResetDatabase\\MongoResetterDecorator";
+
+/// `MongoResetterDecorator::$calledBeforeEachTest`.
+pub static MONGO_CALLED_BEFORE_EACH_TEST: AtomicBool = AtomicBool::new(false);
+
+/// `#[AsDecorator(MongoResetter::class)] final class MongoResetterDecorator
+/// implements MongoResetter`.
+pub struct MongoResetterDecorator {
+    decorated: ResetterService,
+}
+
+impl MongoResetterDecorator {
+    /// `new MongoResetterDecorator($decorated)`, as a service.
+    pub fn service(decorated: ResetterService) -> ResetterService {
+        ResetterService {
+            before_first_test: None,
+            before_each_test: Some(Arc::new(Self { decorated })),
+        }
+    }
+}
+
+impl BeforeEachTestResetter for MongoResetterDecorator {
+    fn reset_before_each_test(&self) -> Result<(), Thrown> {
+        MONGO_CALLED_BEFORE_EACH_TEST.store(true, Ordering::SeqCst);
 
         self.decorated
             .before_each_test

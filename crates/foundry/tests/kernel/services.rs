@@ -26,7 +26,7 @@ use php2rs_zenstruck_foundry::factory::{
 };
 use php2rs_zenstruck_foundry::in_memory::{InMemoryItems, InMemoryRepository};
 use php2rs_zenstruck_foundry::services::{
-    ORM_RESETTER, ResetterService, ServiceObject, container_error,
+    MONGO_RESETTER, ORM_RESETTER, ResetterService, ServiceObject, container_error,
 };
 use php2rs_zenstruck_foundry::story::{STORY, Story};
 use symfony_console::application::SharedCommand;
@@ -39,11 +39,16 @@ use symfony_http_kernel::services::argument;
 
 use super::CASCADE_LISTENER;
 use crate::fixture::classes::{ADDRESS, CONTACT, EXTENDED_GENERATOR};
+use crate::fixture::documents::{
+    DocumentForDoctrineEventsFactory, DocumentWithListenedRelationFactory,
+    MONGO_DOCTRINE_EVENTS_LISTENER, MongoDoctrineEventsListener,
+};
 use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
 use crate::fixture::in_memory::{IN_MEMORY_ADDRESS_REPOSITORY, IN_MEMORY_CONTACT_REPOSITORY};
 use crate::fixture::reset_database::{
-    DOCTRINE_MIDDLEWARE, DoctrineMiddleware, ORM_RESETTER_DECORATOR, OrmResetterDecorator,
+    DOCTRINE_MIDDLEWARE, DoctrineMiddleware, MONGO_RESETTER_DECORATOR, MongoResetterDecorator,
+    ORM_RESETTER_DECORATOR, OrmResetterDecorator,
 };
 use crate::fixture::stories::{
     FIXTURE_STORIES, GLOBAL_INVOKABLE_SERVICE, GlobalInvokableService, SERVICE_STORY, ServiceStory,
@@ -285,15 +290,46 @@ fn register_reset_database_classes(registry: &mut ClassRegistry) {
             Arc::new(MiddlewareService::Other(Arc::new(DoctrineMiddleware))),
         ))
     });
-    add(registry, ORM_RESETTER_DECORATOR, |arguments| {
-        let decorated = ServiceObject::<ResetterService>::of(&argument(arguments, 0, "decorated"))
-            .ok_or_else(|| container_error(&Thrown::new("TypeError", "$decorated", 0)))?;
+    let decorated = |arguments: &PhpArray| {
+        ServiceObject::<ResetterService>::of(&argument(arguments, 0, "decorated"))
+            .ok_or_else(|| container_error(&Thrown::new("TypeError", "$decorated", 0)))
+    };
+    add(registry, ORM_RESETTER_DECORATOR, move |arguments| {
         Ok(ServiceObject::value(
             ORM_RESETTER_DECORATOR,
             &[ORM_RESETTER],
-            Arc::new(OrmResetterDecorator::service((*decorated).clone())),
+            Arc::new(OrmResetterDecorator::service(
+                (*decorated(arguments)?).clone(),
+            )),
         ))
     });
+    add(registry, MONGO_RESETTER_DECORATOR, move |arguments| {
+        Ok(ServiceObject::value(
+            MONGO_RESETTER_DECORATOR,
+            &[MONGO_RESETTER],
+            Arc::new(MongoResetterDecorator::service(
+                (*decorated(arguments)?).clone(),
+            )),
+        ))
+    });
+}
+
+/// The factories of the tests of Doctrine's events.
+fn register_doctrine_events_factories(registry: &mut ClassRegistry) {
+    let documents: [Arc<dyn FactoryDefinition>; 2] = [
+        Arc::new(DocumentForDoctrineEventsFactory),
+        Arc::new(DocumentWithListenedRelationFactory),
+    ];
+    for factory in doctrine_events::services().into_iter().chain(documents) {
+        let class = factory.factory_class().to_owned();
+        add(registry, &class.clone(), move |_arguments| {
+            Ok(factory_service(
+                &class,
+                &[FACTORY, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY],
+                Arc::clone(&factory),
+            ))
+        });
+    }
 }
 
 /// Adds the constructors of the fixture services to `registry`.
@@ -309,16 +345,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             }),
         ))
     });
-    for factory in doctrine_events::services() {
-        let class = factory.factory_class().to_owned();
-        add(registry, &class.clone(), move |_arguments| {
-            Ok(factory_service(
-                &class,
-                &[FACTORY, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY],
-                Arc::clone(&factory),
-            ))
-        });
-    }
+    register_doctrine_events_factories(registry);
     add(registry, SERVICE_STORY, |arguments| {
         let story: Arc<dyn Story> = Arc::new(ServiceStory {
             router: argument(arguments, 0, "router"),
@@ -340,6 +367,14 @@ pub fn register_classes(registry: &mut ClassRegistry) {
         let listener: Arc<dyn EventListener> = Arc::new(DoctrineEventsSubscriber);
         Ok(ListenerObject::value(
             DOCTRINE_EVENTS_SUBSCRIBER,
+            &[],
+            listener,
+        ))
+    });
+    add(registry, MONGO_DOCTRINE_EVENTS_LISTENER, |_| {
+        let listener: Arc<dyn EventListener> = Arc::new(MongoDoctrineEventsListener);
+        Ok(ListenerObject::value(
+            MONGO_DOCTRINE_EVENTS_LISTENER,
             &[],
             listener,
         ))

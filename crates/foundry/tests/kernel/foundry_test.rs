@@ -13,6 +13,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 use php2rs_zenstruck_foundry::in_memory::enable_in_memory;
+use php2rs_zenstruck_foundry::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
+use php2rs_zenstruck_foundry::persistence::reset_database::resetter::BeforeEachTestResetter as _;
 use php2rs_zenstruck_foundry::phpunit::{
     DataProviderTestCase, build_stories, data_provider, trigger_data_provider_persistence,
 };
@@ -29,7 +31,7 @@ use symfony_framework_bundle::test::test_container::TestContainer;
 use symfony_framework_bundle::test::web_test_case::{SharedClient, WebTestCase};
 use symfony_http_kernel::program;
 
-use super::{Hooks, KERNEL_CLASS, globals, kernel_test_case_in, one_at_a_time};
+use super::{Hooks, KERNEL_CLASS, Persistence, globals_with, kernel_test_case_in, one_at_a_time};
 use crate::fixture;
 
 /// `Zenstruck\Foundry\Configuration`'s service.
@@ -118,12 +120,30 @@ pub struct TestClass {
 }
 
 impl TestClass {
-    /// The class `class`, which uses `traits`.
+    /// The class `class`, which uses `traits`, with MongoDB when it needs
+    /// it (`RequiresMongo`, `#[RequiresEnvironmentVariable('MONGO_URL')]`),
+    /// else with Doctrine ORM.
     pub fn new(class: &'static str, traits: Traits) -> Self {
+        let requires_mongo = class.contains("\\Integration\\Mongo\\")
+            || class.ends_with("\\DataProviderWithPersistentDocumentFactoryTest");
+        Self::with_persistence(
+            class,
+            traits,
+            if requires_mongo {
+                Persistence::Mongo
+            } else {
+                Persistence::Orm
+            },
+        )
+    }
+
+    /// The class `class`, which uses `traits`, with the persistence layers
+    /// `persistence`.
+    pub fn with_persistence(class: &'static str, traits: Traits, persistence: Persistence) -> Self {
         Self {
             class,
             traits,
-            globals: globals(),
+            globals: globals_with(persistence),
             environment: None,
             kernel_class: KERNEL_CLASS,
             boots_kernel_before_class: false,
@@ -145,6 +165,7 @@ impl TestClass {
     /// runs before the test, on a kernel of its own.
     pub fn data_provider<T>(&self, method: &str, provider: impl FnOnce() -> T) -> T {
         let _one_at_a_time = one_at_a_time();
+        Persistence::start(&self.globals);
         super::declare_orm_classes();
         fixture::register();
         program::declare(fixture::app::program());
@@ -182,6 +203,17 @@ impl TestClass {
         .unwrap_or_else(|e| panic!("{}", fail(&e)));
         if self.in_memory {
             return;
+        }
+        if Persistence::of(&self.globals) == Persistence::Mongo {
+            // PHP runs all tests of a process with the same databases. Here
+            // a test with a relational database can come after this one: its
+            // schema must then be made, so the first test is over for the
+            // ORM's resetter too.
+            // (An error comes when it is over already: there is no registry.)
+            drop(
+                SchemaDatabaseResetter::new(Value::Null, Vec::new(), Vec::new())
+                    .reset_before_each_test(),
+            );
         }
         let reset = self.test_case();
         reset_database_before_each_test(
@@ -225,6 +257,7 @@ impl KernelTest {
     /// A test of `class`.
     pub fn start(class: &TestClass) -> Self {
         let guard = one_at_a_time();
+        Persistence::start(&class.globals);
         super::declare_orm_classes();
         fixture::register();
         program::declare(fixture::app::program());

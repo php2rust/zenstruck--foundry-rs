@@ -8,13 +8,12 @@
 //! Upstream: zenstruck/foundry src/Persistence/ProxyGenerator.php
 
 use php2rs_compatibility_tools::value::{Object, Thrown, Value};
-use php2rs_doctrine_orm::object::EntityObject;
 
 use crate::configuration::Configuration;
 use crate::exception::logic;
 use crate::factory::{Attributes, Factory};
-use crate::object::hydrator;
 use crate::object::instantiator::InstantiatorCallable;
+use crate::object::{hydrator, managed};
 
 /// `ProxyGenerator::wrapFactory($factory)`: an uninitialized lazy ghost of
 /// the factory's class, whose first use creates the object.
@@ -24,7 +23,7 @@ use crate::object::instantiator::InstantiatorCallable;
 /// PHP's `ReflectionException` for a class that does not exist.
 pub fn wrap_factory(factory: Factory) -> Result<Object, Thrown> {
     let class = factory.class().to_owned();
-    EntityObject::new_lazy_ghost(&class, move |ghost| {
+    managed::new_lazy_ghost(&class, move |ghost| {
         if Configuration::instance()?.in_a_data_provider() && factory.is_persisting()? {
             return Err(logic(
                 "Cannot access to a persisted object inside a data provider.",
@@ -64,7 +63,7 @@ pub fn wrap_factory(factory: Factory) -> Result<Object, Thrown> {
 pub fn unwrap(what: &Value) -> Result<(), Thrown> {
     match what {
         Value::Array(array) => array.iter().try_for_each(|(_, value)| unwrap(value)),
-        Value::Object(object) => object.initialize_lazy(),
+        Value::Object(object) => managed::initialize_lazy_object(object),
         _ => Ok(()),
     }
 }

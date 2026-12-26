@@ -23,8 +23,10 @@ pub fn global_story_is_rebuilt_locally_when_persistence_is_not_available(class: 
     assert!(!Rc::ptr_eq(&global_instance, &story));
     assert!(Rc::ptr_eq(&story, &ok(GLOBAL_STORY.load())));
 
-    assert!(
-        prop(&object(&ok(GLOBAL_STORY.get("globalEntity"))), "id").is_null(),
-        "The story state should have been rebuilt locally, without persistence."
-    );
+    for state in ["globalEntity", "globalDocument"] {
+        assert!(
+            prop(&object(&ok(GLOBAL_STORY.get(state))), "id").is_null(),
+            "The story state should have been rebuilt locally, without persistence."
+        );
+    }
 }

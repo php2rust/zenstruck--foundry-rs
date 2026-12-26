@@ -20,7 +20,7 @@ package substitutes. Supported behavior is limited to each project's
 documented scope.
 
 An unofficial Rust port of [zenstruck/foundry](https://github.com/zenstruck/foundry),
-2.18.0, in progress. The upstream revision is pinned in `parity/packages.tsv`; each crate's
+2.18.0. The upstream revision is pinned in `parity/packages.tsv`; each crate's
 README lists its contract, and [docs/differences.md](docs/differences.md) the known differences
 from PHP. The old crate names forward to the new ones (`old-names/`).
 
@@ -38,11 +38,19 @@ python scripts/port_check.py
 ```
 
 It runs `cargo +nightly fmt --check` (rustfmt.toml has nightly-only options),
-clippy with `-D warnings` (the workspace has no optional features, so
-this covers `--all-features`), `cargo test --workspace --all-features`,
+clippy with `-D warnings` without and with `--all-features`, `cargo test --workspace --all-features`,
 the script tests and the sources, parity and classes checks.
 It reuses `dev_check.py full`, which runs the same with
 the pinned toolchain's `cargo fmt`. Every check runs even after a
 failure; the failures are listed at the end.
+
+The MongoDB tests need a MongoDB replica set. Give its address in
+`MONGODB_URI`, for example `mongodb://127.0.0.1:27017`. Without it these
+tests fail. `port_check.py` runs the ORM tests in a second process,
+because each kernel test keeps memory until its process ends. All the tests in one
+process need more than 16 GB.
+
+`scripts/record.sh kernel` and `scripts/record.sh makers` record what PHP
+does (the test kernels, and the files that the maker commands write).
 
 Not affiliated with or endorsed by the Foundry, Doctrine or Symfony projects. See LICENSE and LICENSE-UPSTREAM for the MIT licenses and copyright notices.

@@ -1,10 +1,8 @@
 //! Port of `PersistenceStrategy`: how the persistence manager reaches the
-//! object managers of one kind of persistence (the ORM here).
+//! object managers of one kind of persistence (the ORM or the ODM).
 //!
-//! The methods of the abstract class that the ported factories do not
-//! call are not ported (`truncate()`, `managedNamespaces()`,
-//! `embeddablePropertiesFor()`); `disableDoctrineEvents()` fails unless a
-//! strategy gives it.
+//! `disableDoctrineEvents()` and `truncate()` fail unless a strategy gives
+//! them.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceStrategy.php
 
@@ -20,6 +18,7 @@ use php2rs_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
 use super::doctrine_events_scope::Restorer;
 use super::relationship::RelationshipMetadata;
+use super::repository_class::RepositoryClass;
 use crate::exception::{logic, not_ported};
 
 /// `Zenstruck\Foundry\Persistence\PersistenceStrategy`.
@@ -167,6 +166,24 @@ pub trait PersistenceStrategy: Send + Sync {
     /// What the object manager throws.
     fn truncate(&self, _class: &str) -> Result<(), Thrown> {
         Err(not_ported("truncate()"))
+    }
+
+    /// `managedNamespaces()`: the namespaces of the entities.
+    ///
+    /// # Errors
+    ///
+    /// What the registry throws.
+    fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        Ok(Vec::new())
+    }
+
+    /// `$objectManager->getRepository($class)::class`.
+    ///
+    /// # Errors
+    ///
+    /// What the object manager throws.
+    fn repository_class(&self, _class: &str) -> Result<RepositoryClass, Thrown> {
+        Err(not_ported("getRepository()::class"))
     }
 
     /// `isScheduledForInsert($object)`.

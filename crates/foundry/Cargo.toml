@@ -18,6 +18,13 @@ autotests = false
 [[test]]
 name = "integration"
 path = "tests/main.rs"
+required-features = ["maker", "mongodb"]
+
+[features]
+# MongoDB documents (the Zenstruck\Foundry\Mongo namespace, config/mongo.php).
+mongodb = ["dep:php2rs-doctrine-mongodb-odm"]
+# The make:factory and make:story commands (config/makers.php).
+maker = ["dep:maker-bundle", "dep:symfony-property-info", "dep:symfony-type-info"]
 
 [dependencies]
 php2rs-compatibility-tools = { workspace = true, features = ["value"] }
@@ -35,12 +42,16 @@ php2rs-doctrine-orm = { workspace = true }
 php2rs-doctrine-persistence = { workspace = true }
 php2rs-doctrine-event-manager = { workspace = true }
 php2rs-doctrine-dbal = { workspace = true }
+php2rs-doctrine-mongodb-odm = { workspace = true, optional = true }
+maker-bundle = { workspace = true, optional = true }
+symfony-property-info = { workspace = true, optional = true }
+symfony-type-info = { workspace = true, optional = true }
 php2rs-fakerphp-faker = { workspace = true }
 # PHP's random_int() of RepositoryDecorator::random() (compatibility-tools has none).
 rand = { workspace = true }
 
 [dev-dependencies]
-php2rs-compatibility-tools = { workspace = true, features = ["value", "vectors"] }
+php2rs-compatibility-tools = { workspace = true, features = ["hash", "value", "vectors"] }
 rstest = { workspace = true }
 serde_json = { workspace = true }
 # recorded_classes, for the classes PHP declared.
@@ -49,12 +60,16 @@ symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 symfony-config = { workspace = true }
 # Foundry's test kernel (tests/test_kernel.rs).
 doctrine-bundle = { workspace = true }
+php2rs-doctrine-mongodb-odm-bundle = { workspace = true }
 symfony-framework-bundle = { workspace = true }
 # WebTestCase's client and the test kernel's controllers.
 symfony-browser-kit = { workspace = true }
 symfony-http-foundation = { workspace = true }
 symfony-console-dependency-injection = { workspace = true }
 symfony-dotenv = { workspace = true }
+# The autoloader of the maker commands, and what they know of the classes.
+symfony-error-handler = { workspace = true }
+symfony-type-info = { workspace = true }
 symfony-yaml = { workspace = true }
 symfony-routing = { workspace = true }
 symfony-uid = { workspace = true }

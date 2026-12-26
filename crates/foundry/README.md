@@ -18,8 +18,11 @@ port names, on the ux test kernel's install (DoctrineBundle, doctrine/orm,
 symfony/form, validator and security-core; no maker-bundle, no
 MongoDB bundle, no migrations bundle).
 
+Optional features: `mongodb` (documents of the MongoDB ODM) and `maker`
+(`make:factory` and `make:story`). The tests need the two.
+
 The service files `config/command_stubs.php`, `config/in_memory.php`,
-`config/orm.php`, `config/persistence.php` and `config/services.php` are
+`config/makers.php`, `config/mongo.php`, `config/orm.php`, `config/persistence.php` and `config/services.php` are
 embedded under `vendor://zenstruck/foundry/config` with their Rust ports,
 which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 
@@ -43,7 +46,7 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | `RepositoryDecorator` (`find()` by id or criteria, `findOrFail()`, `findAll()`, `findBy()` with factories in the criteria, `findOneBy()`, `first()`, `last()`, `count()`, `truncate()`, `random()`, `randomSet()`, `randomRange()`, iteration), `RepositoryAssertions` (zenstruck/assert's messages, recorded), `PersistentObjectFactory`'s repository helpers (`repository()`, `assert()`, `find()`, `findBy()`, `first()`, `last()`, `random()`, `randomSet()`, `randomRange()`, `count()`, `truncate()`, `all()`, `findOrCreate()`, `randomOrCreate()`, `randomRangeOrCreate()`), `PersistenceManager::flushAfter()`, `repositoryFor()` and `truncate()`, the ORM strategy's `truncate()`, the `save()`, `flush_after()`, `repository()`, `disable_persisting()` and `enable_persisting()` functions | `src/Persistence/RepositoryDecorator.php`, `src/Persistence/RepositoryAssertions.php`, `src/Persistence/PersistentObjectFactory.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php`, `src/Persistence/functions.php` | `tests/integration/orm/` (`GenericEntityFactoryTest`, `GenericEntityRepositoryDecoratorTest`, `PersistenceManagerTest`, `RefreshDirtyCheckTest`) |
 | `FactoryRegistry` (factories taken from the container, `InMemoryFactoryRegistry` delegating to it), `Story` (`load()`, `get()`, states, pools, `getPool()`, `getRandom()`, `getRandomSet()`, `getRandomRange()`, upstream's messages), `StoryRegistry` (story services, then `new $class()`) | `src/FactoryRegistry.php`, `src/InMemory/InMemoryFactoryRegistry.php`, `src/Story.php`, `src/StoryRegistry.php` | `ArrayFactoryTest`, `ObjectFactoryTest`, `ServiceStoryTest`, `FactoryWithHooksInInitializeTest`, `StoryTest` (`tests/integration/`) |
 | `PersistentObjectFactory`'s relationships: the inverse side of a `OneToOne` (nullable checks with `PropertyLocator`, upstream's messages), of a `OneToMany` (`skipInverseWiringFor()`, indexed collections, `Hydrator::addAll()`), `NO_PERSIST_BUT_SCHEDULE_FOR_INSERT`; `Hydrator` with `PropertyAccessor`'s getter-setter methods (`addContact` as an attribute); `RepositoryDecorator` criteria with embeddables expanded (`embeddablePropertiesFor()`) | `src/Persistence/PersistentObjectFactory.php`, `src/Object/Hydrator.php`, `src/Persistence/RepositoryDecorator.php`, `src/Persistence/PersistenceManager.php`, `src/ORM/AbstractORMPersistenceStrategy.php` | `ORM/EntityRelationship/` (`Standard*`, `StandardEntityFlushOnceDisabled*`, `Polymorphic*`), `ORM/ReuseEntityTest`, `ORM/AccessorDirectionalityTest`, `ORM/EmbeddableEntityFactoryTest` |
-| Foundry's test kernel (`TestKernel` on `FoundryTestKernel`): FrameworkBundle, DoctrineBundle with `DATABASE_URL` on a SQLite file in a temporary directory, the bundle, the fixture services and the `config/*.yaml` environments; `MONGO_URL` unset | `tests/Fixture/TestKernel.php`, `tests/Fixture/FoundryTestKernel.php`, `tests/Fixture/config/*.yaml` | `tests/kernel/` on `tests/data/kernel.json` (`scripts/record.sh kernel`: the classes PHP declared, the fixture entities' mapping, each environment's public services or compile error) |
+| Foundry's test kernel (`TestKernel` on `FoundryTestKernel`): FrameworkBundle, DoctrineBundle with `DATABASE_URL` on a SQLite file in a temporary directory, DoctrineMongoDBBundle with `MONGO_URL`, MakerBundle, the bundle, the fixture services and the `config/*.yaml` environments | `tests/Fixture/TestKernel.php`, `tests/Fixture/FoundryTestKernel.php`, `tests/Fixture/config/*.yaml` | `tests/kernel/` on `tests/data/kernel.json` (`scripts/record.sh kernel`: the classes PHP declared, the fixture entities' mapping, each environment's public services or compile error) |
 | Doctrine events turned off while a factory creates (`withoutDoctrineEvents()`: global listeners and the entity listeners of a class hierarchy, all or by class), collections indexed by a join column, deferred persists of `create()` calls in hooks | `src/ORM/AbstractORMPersistenceStrategy.php`, `src/ORM/OrmV3PersistenceStrategy.php`, `src/Persistence/PersistentObjectFactory.php` | `WithoutDoctrineEventsTest`, `EdgeCasesRelationshipTest`, `DeferredPersistTest`, `CascadePersistPermutationsTest` |
 | Foundry's events (`BeforeInstantiate`, `AfterInstantiate`, `AfterPersist`) dispatched on the application's dispatcher, and the `#[AsFoundryHook]` listeners | `src/Object/Event/*.php`, `src/Persistence/Event/AfterPersist.php`, `src/ObjectFactory.php`, `src/Persistence/PersistentObjectFactory.php` | `EventsTest` |
 | `foundry:load-fixtures` (names and groups, `--append`, `--no-transaction`, the questions) and `FixtureStoryResolver` | `src/Command/LoadFixturesCommand.php`, `src/Story/FixtureStoryResolver.php`, `src/Story/FixtureStoryNotFound.php` | `LoadFixturesCommandTest` |
@@ -52,14 +55,16 @@ which the `PhpFileLoader` that loads them runs (`config::php_files()`).
 | Factories in data providers (`phpunit::data_provider()`, `phpunit::trigger_data_provider_persistence()`) | `src/PHPUnit/DataProvider/*.php`, `src/Persistence/ProxyGenerator.php` (`wrapFactory()`, `unwrap()`) | `tests/integration/data_provider/` |
 | `build_stories()` (`#[WithStory]` of a class, its parents and a method) | `src/PHPUnit/BuildStoryOnTestPrepared.php` | `tests/integration/attribute/with_story_test.rs` |
 | Global stories (`global_state`: story classes and invokable services), loaded at each database reset; the application's own resetters (`ResetterService`) | `src/StoryRegistry.php`, `src/Persistence/ResetDatabase/ResetDatabaseManager.php` | `tests/integration/reset_database/` on `ResetDatabaseTestKernel` |
+| `AutoDatabaseResetter` without the migrations bundle | `src/ORM/ResetDatabase/AutoDatabaseResetter.php` | `AutoDatabaseResetterTest` |
+| Documents of the MongoDB ODM (feature `mongodb`): persistence, repositories, auto-refresh, embedded documents, Doctrine events turned off, `MongoSchemaResetter` | `src/Mongo/*.php`, `config/mongo.php` | `tests/integration/mongo/`, `DataProviderWithPersistentDocumentFactoryTest`, the `ResetDatabase/` classes |
+| `make:factory` and `make:story` (feature `maker`), which write the PHP classes that upstream's commands write | `src/Maker/`, `config/makers.php`, `skeleton/*.tpl.php` | `tests/integration/maker/`: upstream's tests with its expected files, and `tests/data/makers.json` (`scripts/record.sh makers`), the files that PHP writes |
 
 ## Known differences from PHP
 
 See [docs/differences.md](../../docs/differences.md).
 
-Not ported: `config/makers.php` and `config/mongo.php` (a kernel with
-symfony/maker-bundle or `DoctrineMongoDBBundle` gets an error), the Behat
-extension and proxies. The upstream PHPUnit
+Not ported: the Behat extension, the Rector rules, the migrations and DAMA
+resetters, and proxies. The upstream PHPUnit
 tests are listed in `parity/zenstruck/foundry.tsv`. The unit tests
 (`tests/Unit/`) are ported in `tests/unit/`, on the fixture classes and
 factories of `tests/fixture/`, except:
@@ -69,15 +74,15 @@ factories of `tests/fixture/`, except:
   below;
 - `ZenstruckFoundryBundleTest::cannot_enable_auto_refresh_with_lazy_objects_if_not_php84`:
   it requires PHP < 8.4;
-- `AutoDatabaseResetterTest` and `DamaDatabaseResetterTest`: they need
-  doctrine/migrations and dama/doctrine-test-bundle, which the install has
-  not (PHPUnit skips them);
+- two tests of `AutoDatabaseResetterTest`, and `DamaDatabaseResetterTest`:
+  they need doctrine/migrations and dama/doctrine-test-bundle, which are not
+  ported;
 - `HydratorTest::can_hydrate_from_snapshot_with_inherited_properties`: see
   difference 10.
 
 The integration tests (`tests/Integration/`) run in `tests/integration/` on
-Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and
-`MONGO_URL` unset; each test takes the kernel lock, as PHPUnit runs one test
+Foundry's test kernel (`tests/kernel/`), with `DATABASE_URL` on SQLite and,
+for the tests with documents, `MONGO_URL` from `MONGODB_URI`; each test takes the kernel lock, as PHPUnit runs one test
 at a time. Ported: `ArrayFactoryTest`, `ObjectFactoryTest`,
 `ServiceStoryTest`, `Persistence/FactoryWithHooksInInitializeTest`,
 `Persistence/GenericFactoryUsingBeforeHooksAndResetDatabaseTraitTest`,
@@ -100,18 +105,14 @@ binary (`tests/kernel/own_process.rs`).
 register the extension whose parser makes them, so each relationship test
 runs once on the entities' mapping (`CascadePersistPermutationsTest`, which
 requires PHPUnit 13.1 and that extension, on the one data set it gives
-without DAMA's bundle). Pending:
+without DAMA's bundle). Not ported:
 
-- every Mongo row (`Mongo/`, the document data providers): `MONGO_URL` is
-  unset, so PHPUnit skips them;
 - `it_runs_the_migrations_of_every_configuration_file` of the
   `ResetDatabase/` classes: Doctrine Migrations is not ported;
-- `ResetDatabaseWithTraitsTest::can_create_object_in_another_schema`
-  (PostgreSQL) and `::can_extend_mongo_reset_mechanism_first` (MongoDB):
-  upstream skips them on this environment (the same for `ResetDatabaseTest`);
-- the maker tests: symfony/maker-bundle is not ported.
+- `can_create_object_in_another_schema` of the same classes: upstream skips
+  it without PostgreSQL.
 
-`n/a` in the ledger (213 rows): 9 tests of the deprecation for a test class
+`n/a` in the ledger (220 rows): these 4, the 3 resetter tests above, 9 tests of the deprecation for a test class
 without the `Factories` trait (difference 12), an incomplete upstream test, a
 test of PHPUnit's event objects, `HydratorTest`'s and the PHP < 8.4 test above,
 and 200 rows because symfony/var-exporter 8.2.2 has no

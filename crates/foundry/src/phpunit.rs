@@ -29,7 +29,7 @@
 //! [`reset_database_before_each_test()`]: crate::test::reset_database::reset_database_before_each_test
 //! [`enable_in_memory()`]: crate::in_memory::enable_in_memory
 //!
-//! Upstream: zenstruck/foundry src/PHPUnit/BuildStoryOnTestPrepared.php src/PHPUnit/BootFoundryOnPreparationStarted.php src/PHPUnit/ShutdownFoundryOnTestFinished.php src/PHPUnit/ResetDatabase/ResetDatabaseOnPreparationStarted.php src/PHPUnit/ResetDatabase/ResetDatabaseOnTestSuiteStarted.php src/PHPUnit/DataProvider/BootFoundryOnDataProviderMethodCalled.php src/PHPUnit/DataProvider/DataProviderSubscriberInterface.php src/PHPUnit/DataProvider/ShutdownFoundryOnDataProviderMethodFinished.php src/PHPUnit/DataProvider/TriggerDataProviderPersistenceOnTestPrepared.php
+//! Upstream: zenstruck/foundry src/Attribute/ResetDatabase.php src/Attribute/WithStory.php src/PHPUnit/FoundryExtension.php src/PHPUnit/BuildStoryOnTestPrepared.php src/PHPUnit/BootFoundryOnPreparationStarted.php src/PHPUnit/ShutdownFoundryOnTestFinished.php src/PHPUnit/ResetDatabase/ResetDatabaseOnPreparationStarted.php src/PHPUnit/ResetDatabase/ResetDatabaseOnTestSuiteStarted.php src/PHPUnit/DataProvider/BootFoundryOnDataProviderMethodCalled.php src/PHPUnit/DataProvider/DataProviderSubscriberInterface.php src/PHPUnit/DataProvider/ShutdownFoundryOnDataProviderMethodFinished.php src/PHPUnit/DataProvider/TriggerDataProviderPersistenceOnTestPrepared.php
 
 #![expect(
     clippy::disallowed_types,

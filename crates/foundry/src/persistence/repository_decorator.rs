@@ -9,7 +9,7 @@
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
-//! Upstream: zenstruck/foundry src/Persistence/RepositoryDecorator.php
+//! Upstream: zenstruck/foundry src/Persistence/RepositoryDecorator.php src/Persistence/Exception/NotEnoughObjects.php
 
 #![expect(
     clippy::disallowed_types,

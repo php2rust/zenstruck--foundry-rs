@@ -22,13 +22,13 @@ use std::sync::{Arc, Mutex, Weak};
 
 use php2rs_compatibility_tools::value::value::same_object;
 use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown};
-use php2rs_doctrine_orm::object::EntityObject;
 use symfony_event_dispatcher::{
     Callable, EventDispatcherInterface, EventObject, Throwable, UndefinedMethod,
 };
 
 use super::event::AfterPersist;
 use crate::configuration::Configuration;
+use crate::object::managed;
 use crate::poison::ignore_poison;
 
 /// A tracked object, with its identifier values.
@@ -180,17 +180,14 @@ impl PersistedObjectsTracker {
 
 /// `resetObjectAsLazyGhost($object, $id)`.
 fn reset_object_as_lazy_ghost(object: &Object, id: PhpArray) -> Result<(), Thrown> {
-    let Some(entity) = object.downcast_ref::<EntityObject>() else {
-        return Ok(());
-    };
-    if entity.is_uninitialized_lazy_object() {
+    if managed::is_uninitialized_lazy_object(object) != Some(false) {
         return Ok(());
     }
 
     // reset_as_lazy_ghost() destroys the object's state: capture it so it can be
     // restored if the database row no longer exists when the ghost initializes
-    let snapshot = Mutex::new(entity.magic_serialize());
-    entity.reset_as_lazy_ghost(move |object| {
+    let snapshot = Mutex::new(object.magic_serialize());
+    managed::reset_as_lazy_ghost(object, move |object| {
         // prevent some weird recursion in some edge cases, caused by kernel.reset
         untrack(object);
 

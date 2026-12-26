@@ -4,7 +4,7 @@
 //! The strategies are a tagged iterator in the container: they are read
 //! at each use, as PHP iterates them ([`Strategies`]).
 //!
-//! Not ported: proxies and the metadata helpers.
+//! Not ported: proxies.
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistenceManager.php
 
@@ -18,17 +18,19 @@ use std::{fmt, mem};
 
 use php2rs_compatibility_tools::value::value::same_object;
 use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
-use php2rs_doctrine_persistence::{ObjectManager, ObjectRepository};
+use php2rs_doctrine_persistence::mapping::ClassMetadata;
+use php2rs_doctrine_persistence::{ManagerRegistry, ObjectManager, ObjectRepository};
 
 use super::doctrine_events_scope::{DisableDoctrineEvents, Restorer};
 use super::persistence_strategy::PersistenceStrategy;
 use super::relationship::RelationshipMetadata;
+use super::repository_class::RepositoryClass;
 use super::reset_database::reset_database_manager::ResetDatabaseManager;
 use crate::exception::{
     NO_PERSISTENCE_STRATEGY, no_persistence_strategy, object_has_unsaved_changes,
     object_no_longer_exist,
 };
-use crate::object::hydrator;
+use crate::object::{hydrator, managed};
 use crate::poison::ignore_poison;
 
 /// `iterable $strategies`: read at each use.
@@ -250,6 +252,56 @@ impl PersistenceManager {
         self.object_manager_for(class)?.get_repository(class)
     }
 
+    /// `$this->repositoryFor($class)::class`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn repository_class(&self, class: &str) -> Result<RepositoryClass, Thrown> {
+        self.strategy_for(class)?.repository_class(class)
+    }
+
+    /// `metadataFor($class)`.
+    ///
+    /// # Errors
+    ///
+    /// `NoPersistenceStrategy`, or what Doctrine throws.
+    pub fn metadata_for(&self, class: &str) -> Result<Arc<dyn ClassMetadata>, Thrown> {
+        self.object_manager_for(class)?.get_class_metadata(class)
+    }
+
+    /// `allMetadata()`.
+    ///
+    /// # Errors
+    ///
+    /// What the registries and the mapping throw.
+    pub fn all_metadata(&self) -> Result<Vec<Arc<dyn ClassMetadata>>, Thrown> {
+        let mut all = Vec::new();
+        for strategy in (self.strategies)()? {
+            for object_manager in strategy.object_managers()? {
+                all.extend(object_manager.get_metadata_factory().get_all_metadata()?);
+            }
+        }
+        Ok(all)
+    }
+
+    /// `managedNamespaces()`.
+    ///
+    /// # Errors
+    ///
+    /// What the registries throw.
+    pub fn managed_namespaces(&self) -> Result<Vec<String>, Thrown> {
+        let mut namespaces = Vec::new();
+        for strategy in (self.strategies)()? {
+            for namespace in strategy.managed_namespaces()? {
+                if !namespaces.contains(&namespace) {
+                    namespaces.push(namespace);
+                }
+            }
+        }
+        Ok(namespaces)
+    }
+
     /// The object manager of `$class`, from its strategy.
     pub(crate) fn object_manager_for(&self, class: &str) -> Result<Arc<dyn ObjectManager>, Thrown> {
         self.strategy_for(class)?.object_manager_for(class)
@@ -289,7 +341,7 @@ impl PersistenceManager {
             return Ok(object.clone());
         }
 
-        object.initialize_lazy()?;
+        managed::initialize_lazy_object(object)?;
 
         let strategy = self.strategy_for(object.class())?;
 
@@ -341,7 +393,7 @@ impl PersistenceManager {
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn delete(&self, object: &Object) -> Result<Object, Thrown> {
-        object.initialize_lazy()?;
+        managed::initialize_lazy_object(object)?;
 
         // Doctrine cannot remove a detached object
         let object = self.reattach(object)?;
@@ -459,7 +511,7 @@ impl PersistenceManager {
     ///
     /// `NoPersistenceStrategy`, or what Doctrine throws.
     pub fn is_persisted(&self, object: &Object) -> Result<bool, Thrown> {
-        object.initialize_lazy()?;
+        managed::initialize_lazy_object(object)?;
 
         let persistence_strategy = self.strategy_for(object.class())?;
 
@@ -550,6 +602,18 @@ impl PersistenceManager {
             managers.extend(strategy.object_managers()?);
         }
         Ok(managers)
+    }
+
+    /// The registries of the strategies.
+    ///
+    /// # Errors
+    ///
+    /// What the container throws.
+    pub fn registries(&self) -> Result<Vec<Arc<dyn ManagerRegistry>>, Thrown> {
+        (self.strategies)()?
+            .iter()
+            .map(|strategy| strategy.registry())
+            .collect()
     }
 
     /// `callPostPersistCallbacks()`.

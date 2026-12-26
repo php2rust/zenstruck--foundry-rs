@@ -6,7 +6,16 @@
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/Object1.php tests/Fixture/Object2.php tests/Fixture/SimpleObject.php tests/Fixture/Model/Base.php tests/Fixture/Model/GenericModel.php tests/Fixture/Entity/GenericEntity.php tests/Fixture/Entity/Contact.php tests/Fixture/Entity/Address.php tests/Fixture/Entity/Category.php tests/Fixture/Entity/ChildContact.php tests/Fixture/Entity/Tag.php tests/Fixture/Model/Embeddable.php tests/Fixture/Model/WithEmbeddable.php tests/Fixture/Entity/WithEmbeddableEntity.php tests/Fixture/Entity/EntityForDoctrineEvents.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/Entity.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/EntityInterface.php tests/Fixture/Entity/EdgeCases/RelationshipOnInterface/OtherEntity.php tests/Fixture/ExtendedGenerator.php tests/Fixture/Entity/EntityWithUid.php tests/Fixture/Entity/WithUniqueColumn.php tests/Fixture/Entity/EdgeCases/RelationshipWithGlobalEntity/RelationshipWithGlobalEntity.php
 
+#![expect(
+    clippy::disallowed_types,
+    reason = "a method body is shared by two registries (Arc)"
+)]
+
+use std::sync::Arc;
+
 use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_mongodb_odm::object as odm;
+use php2rs_doctrine_mongodb_odm::persistent_collection::PersistentCollection;
 use php2rs_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rs_doctrine_orm::object::{Call, construct, invoke, method, register_method};
 use php2rs_doctrine_orm::run_now::run_now;
@@ -16,7 +25,7 @@ use php2rs_zenstruck_foundry::object::instantiator::{
 use symfony_uid::Uuid;
 use symfony_uid::value::{Uid, UidValue};
 
-use super::{entity, prop, s, text};
+use super::{prop, s, set_property, text, try_prop};
 use crate::kernel;
 
 /// `Zenstruck\Foundry\Tests\Fixture\Object1`.
@@ -95,6 +104,7 @@ pub fn register() {
     );
     super::edge_cases::register();
     super::doctrine_events::register();
+    super::documents::register();
     super::events::register();
     super::stories::register();
 }
@@ -102,33 +112,52 @@ pub fn register() {
 /// `$this->$name = $value`, which loads a lazy object.
 pub(super) fn set(this: &Object, name: &str, value: Value) {
     this.initialize_lazy().expect("the object loads");
-    entity(this).set(name, value);
+    set_property(this, name, value);
+}
+
+/// The body of a method, for the entities and for the documents: the two
+/// mappers have one registry each.
+fn register_body(
+    class: &str,
+    name: &str,
+    body: impl Fn(&Object, &[Value]) -> Result<Value, Thrown> + Send + Sync + 'static,
+) {
+    let body = Arc::new(body);
+    let document_body = Arc::clone(&body);
+    register_method(
+        class,
+        name,
+        method(move |this, call| body(this, call.arguments)),
+    );
+    odm::register_method(
+        class,
+        name,
+        odm::method(move |this, call| document_body(this, call.arguments)),
+    );
 }
 
 /// A getter: `return $this->$property;`.
 pub(super) fn getter(class: &str, name: &str, property: &'static str) {
-    register_method(
-        class,
-        name,
-        method(move |this, _| Ok(entity(this).read(property)?.unwrap_or_default())),
-    );
+    register_body(class, name, move |this, _| {
+        Ok(try_prop(this, property)?.unwrap_or_default())
+    });
 }
 
 /// A setter: `$this->$property = $value;` (`void`), returning `$this`
 /// when `fluent`.
 pub(super) fn setter(class: &str, name: &str, property: &'static str, fluent: bool) {
-    register_method(
-        class,
-        name,
-        method(move |this, call| {
-            set(this, property, call.argument(0));
-            Ok(if fluent {
-                Value::Object(this.clone())
-            } else {
-                Value::Null
-            })
-        }),
-    );
+    register_body(class, name, move |this, arguments| {
+        set(
+            this,
+            property,
+            arguments.first().cloned().unwrap_or_default(),
+        );
+        Ok(if fluent {
+            Value::Object(this.clone())
+        } else {
+            Value::Null
+        })
+    });
 }
 
 /// A constructor: its parameters, and its body.
@@ -138,15 +167,11 @@ pub(super) fn constructor(
     body: impl Fn(&Object, &[Value]) -> Result<(), Thrown> + Send + Sync + 'static,
 ) {
     register_constructor(class, parameters);
-    register_method(
-        class,
-        "__construct",
-        method(move |this, call| {
-            // the defaults of the optional parameters PHP fills in
-            body(this, call.arguments)?;
-            Ok(Value::Null)
-        }),
-    );
+    register_body(class, "__construct", move |this, arguments| {
+        // the defaults of the optional parameters PHP fills in
+        body(this, arguments)?;
+        Ok(Value::Null)
+    });
 }
 
 /// The argument at `index`, or the parameter's default.
@@ -358,14 +383,15 @@ fn register_with_embeddable() {
         },
     );
     getter(WITH_EMBEDDABLE, "getEmbeddable", "embeddable");
-    register_method(
-        WITH_EMBEDDABLE,
-        "addEmbeddable",
-        method(|this, call| {
-            collection::add(&prop(this, "embeddables"), call.argument(0))?;
-            Ok(Value::Null)
-        }),
-    );
+    register_body(WITH_EMBEDDABLE, "addEmbeddable", |this, arguments| {
+        let embeddables = prop(this, "embeddables");
+        let embeddable = arguments.first().cloned().unwrap_or_default();
+        match PersistentCollection::of(&embeddables) {
+            Some(embeddables) => embeddables.add(embeddable)?,
+            None => collection::add(&embeddables, embeddable)?,
+        }
+        Ok(Value::Null)
+    });
     remover(WITH_EMBEDDABLE, "removeEmbeddable", "embeddables");
     getter(WITH_EMBEDDABLE, "getEmbeddables", "embeddables");
 }

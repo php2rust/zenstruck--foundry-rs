@@ -4,14 +4,12 @@
 //!
 //! What PHP decides with `class_exists()` and `is_a()` is decided by the
 //! container's class registry. `PHP_VERSION_ID` is 8.4 (the oracle's
-//! PHP). Kernels with symfony/maker-bundle or `DoctrineMongoDBBundle` are
-//! refused: `config/makers.php` and `config/mongo.php` are not ported.
-//! `boot()` (`Configuration::boot()`) is not ported yet: it needs Foundry's
-//! run-time services.
+//! PHP). A kernel with symfony/maker-bundle needs the crate's feature
+//! `maker`, one with `DoctrineMongoDBBundle` the feature `mongodb`.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
-//! Upstream: zenstruck/foundry src/ZenstruckFoundryBundle.php
+//! Upstream: zenstruck/foundry src/ZenstruckFoundryBundle.php src/ORM/ResetDatabase/ResetDatabaseMode.php src/Attribute/AsFixture.php src/Attribute/AsFoundryHook.php
 
 #![expect(
     clippy::disallowed_types,
@@ -37,12 +35,13 @@ use symfony_dependency_injection::kernel::AbstractBundleSubclass;
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{IgnoreErrors, PhpFile, SharedContainer};
 use symfony_dependency_injection::{
-    ContainerBuilder, Definition, Error, InvalidBehavior, Reference, Result,
+    ContainerBuilder, ContainerInterface, Definition, Error, InvalidBehavior, Reference, Result,
 };
 use symfony_finder::{embedded, fs};
 use symfony_http_kernel::bundle::AbstractBundle;
 
-use crate::config::{self, ORM_RESETTER};
+use crate::config::{self, MONGO_RESETTER, ORM_RESETTER};
+use crate::configuration::{Configuration, Instance};
 use crate::dependency_injection::{AsFixtureStoryCompilerPass, InMemoryCompilerPass};
 use crate::services;
 
@@ -447,7 +446,7 @@ impl ConfigurableExtensionInterface for ZenstruckFoundryBundle {
         configure_instantiator(&array(config, "instantiator"), &mut lock(container))?;
         configure_faker(&array(config, "faker"), &mut lock(container))?;
         configure_global_state(&array(config, "global_state"), &lock(container))?;
-        configure_makers(configurator, container)?;
+        configure_makers(configurator, container, config)?;
         configure_persistence(container, configurator, config)?;
         configure_in_memory(configurator, container)?;
         configure_fixtures_story(&mut lock(container));
@@ -521,6 +520,26 @@ impl AbstractBundleSubclass for ZenstruckFoundryBundle {
             return Err(Error::logic(format!(
                 "\"{BEHAT_SERVICES_COMPILER_PASS}\" (zenstruck/foundry-behat) is not ported."
             )));
+        }
+        Ok(())
+    }
+
+    /// `boot()`: boots Foundry with the application's configuration,
+    /// when it is not booted yet.
+    fn boot(&self, container: Option<&Arc<dyn ContainerInterface>>) -> Result<()> {
+        if let Some(container) = container
+            && !Configuration::is_booted()
+        {
+            let configuration = container
+                .get(
+                    ".zenstruck_foundry.configuration",
+                    InvalidBehavior::Exception,
+                )?
+                .unwrap_or_default();
+            Configuration::boot(Instance::Configuration(
+                services::configuration_of(&configuration)
+                    .map_err(|e| services::container_error(&e))?,
+            ));
         }
         Ok(())
     }
@@ -673,6 +692,7 @@ fn bundles(container: &SharedContainer) -> Result<PhpArray> {
 fn configure_makers(
     configurator: &ContainerConfigurator,
     container: &SharedContainer,
+    config: &PhpArray,
 ) -> Result<()> {
     let bundles = bundles(container)?;
 
@@ -680,9 +700,53 @@ fn configure_makers(
         return import(configurator, "../config/command_stubs.php");
     }
 
-    Err(Error::logic(
-        "zenstruck/foundry's config/makers.php (symfony/maker-bundle) is not ported.",
-    ))
+    if cfg!(not(feature = "maker")) {
+        return Err(Error::logic(
+            "MakerBundle needs the feature \"maker\" of php2rs-zenstruck-foundry.",
+        ));
+    }
+
+    import(configurator, "../config/makers.php")?;
+
+    let mut c = lock(container);
+    let make_factory = array(config, "make_factory");
+    c.get_definition(".zenstruck_foundry.maker.factory")?
+        .set_argument(
+            "$defaultNamespace",
+            get(&make_factory, "default_namespace").clone(),
+        )
+        .set_argument("$addHints", get(&make_factory, "add_hints").clone());
+
+    c.get_definition(".zenstruck_foundry.maker.story")?
+        .set_argument(
+            "$defaultNamespace",
+            get(&array(config, "make_story"), "default_namespace").clone(),
+        );
+
+    let doctrine = bundles.contains_key(&Key::from("DoctrineBundle"));
+    let mongo = bundles.contains_key(&Key::from("DoctrineMongoDBBundle"));
+
+    if !doctrine {
+        c.remove_definition(".zenstruck_foundry.maker.factory.orm_default_properties_guesser");
+    }
+
+    if !mongo {
+        c.remove_definition(".zenstruck_foundry.maker.factory.odm_default_properties_guesser");
+    }
+
+    if !doctrine && !mongo {
+        c.remove_definition(
+            ".zenstruck_foundry.maker.factory.doctrine_scalar_fields_default_properties_guesser",
+        );
+    }
+
+    c.get_definition(".zenstruck_foundry.maker.factory.generator")?
+        .set_argument(
+            "$forceProperties",
+            get(&array(config, "instantiator"), "always_force_properties").clone(),
+        );
+    drop(c);
+    Ok(())
 }
 
 /// `configurePersistence($container, $configurator, $config)`.
@@ -717,9 +781,7 @@ fn configure_persistence(
     }
 
     if mongo {
-        return Err(Error::logic(
-            "zenstruck/foundry's config/mongo.php (DoctrineMongoDBBundle) is not ported.",
-        ));
+        configure_mongo(configurator, container, &array(config, "mongo"))?;
     }
     Ok(())
 }
@@ -777,6 +839,27 @@ fn configure_orm(
         resetter.replace_argument("$configurations", configurations)?;
     }
     drop(c);
+    Ok(())
+}
+
+/// `configureMongo($configurator, $container, $mongoConfig)`.
+fn configure_mongo(
+    configurator: &ContainerConfigurator,
+    container: &SharedContainer,
+    mongo_config: &PhpArray,
+) -> Result<()> {
+    if cfg!(not(feature = "mongodb")) {
+        return Err(Error::logic(
+            "DoctrineMongoDBBundle needs the feature \"mongodb\" of php2rs-zenstruck-foundry.",
+        ));
+    }
+
+    import(configurator, "../config/mongo.php")?;
+
+    let managers = get(&array(mongo_config, "reset"), "document_managers").clone();
+    lock(container)
+        .get_definition(MONGO_RESETTER)?
+        .replace_argument(0, managers)?;
     Ok(())
 }
 

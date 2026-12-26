@@ -1,7 +1,7 @@
 //! The stories of `tests/Fixture/Stories/`: each PHP story class is a
 //! [`StoryClass`] and its [`Story`].
 //!
-//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Stories/EntityStory.php tests/Fixture/Stories/EntityPoolStory.php tests/Fixture/Stories/ObjectStory.php tests/Fixture/Stories/PersistenceDisabledStory.php tests/Fixture/Stories/GlobalStory.php tests/Fixture/Stories/GlobalInvokableService.php tests/Fixture/Stories/Fixtures/FixtureStory.php tests/Fixture/Stories/Fixtures/FixtureInGroupStory.php tests/Fixture/Stories/Fixtures/FixtureUsingAnotherFixtureStory.php tests/Fixture/Stories/Fixtures/FailingFixtureStory.php
+//! Upstream: zenstruck/foundry tests/Fixture/Stories/ServiceStory.php tests/Fixture/Stories/EntityStory.php tests/Fixture/Stories/EntityPoolStory.php tests/Fixture/Stories/DocumentStory.php tests/Fixture/Stories/DocumentPoolStory.php tests/Fixture/Stories/ObjectStory.php tests/Fixture/Stories/PersistenceDisabledStory.php tests/Fixture/Stories/GlobalStory.php tests/Fixture/Stories/GlobalInvokableService.php tests/Fixture/Stories/Fixtures/FixtureStory.php tests/Fixture/Stories/Fixtures/FixtureInGroupStory.php tests/Fixture/Stories/Fixtures/FixtureUsingAnotherFixtureStory.php tests/Fixture/Stories/Fixtures/FailingFixtureStory.php
 
 #![expect(
     clippy::disallowed_types,
@@ -11,11 +11,13 @@
 use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value, php_array};
-use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
 use php2rs_zenstruck_foundry::persistence::functions::persist;
 use php2rs_zenstruck_foundry::story::{Story, StoryClass, StoryObject};
 
+use super::documents::{GLOBAL_DOCUMENT, GenericDocumentFactory};
 use super::factories::{GenericEntityFactory, Object1Factory};
+use crate::kernel::Persistence;
 
 /// `ServiceStory::class`.
 pub const SERVICE_STORY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\ServiceStory";
@@ -60,83 +62,112 @@ impl Story for ServiceStory {
     }
 }
 
-/// `final class EntityStory extends Story`.
-struct EntityStory;
-
-impl Story for EntityStory {
-    fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
-        story.add_state(
-            "foo",
-            generic_entity(php_array!["prop1" => "foo"])?,
-            Some("pool"),
+/// `build()` of `EntityStory` and of `DocumentStory`; the entities, but not
+/// the documents, are in the pool `$pool`.
+fn build_model_story(
+    story: &StoryObject,
+    factory: &Arc<dyn FactoryDefinition>,
+    pool: Option<&str>,
+) -> Result<(), Thrown> {
+    for prop1 in ["foo", "bar"] {
+        let object = Factory::create_one(
+            Arc::clone(factory),
+            Attributes::Array(php_array!["prop1" => prop1]),
         )?;
-        story.add_state(
-            "bar",
-            generic_entity(php_array!["prop1" => "bar"])?,
-            Some("pool"),
-        )?;
-        story.add_state("int", Value::Int(12), None)?;
-        story.add_state("float", Value::Float(12.12), None)?;
-        story.add_state("string", Value::from("dummyString"), None)?;
-        story.add_state("bool", Value::Bool(true), None)?;
-        story.add_state(
-            "array",
-            Value::Array(PhpArray::list(vec![
-                Value::Int(12),
-                Value::from("dummyString"),
-                Value::Array(PhpArray::list(vec![Value::Bool(true), Value::Float(12.12)])),
-            ])),
-            None,
-        )?;
-        story.add_state("null", Value::Null, None)?;
-        Ok(())
+        story.add_state(prop1, object, pool)?;
     }
+    story.add_state("int", Value::Int(12), None)?;
+    story.add_state("float", Value::Float(12.12), None)?;
+    story.add_state("string", Value::from("dummyString"), None)?;
+    story.add_state("bool", Value::Bool(true), None)?;
+    story.add_state(
+        "array",
+        Value::Array(PhpArray::list(vec![
+            Value::Int(12),
+            Value::from("dummyString"),
+            Value::Array(PhpArray::list(vec![Value::Bool(true), Value::Float(12.12)])),
+        ])),
+        None,
+    )?;
+    story.add_state("null", Value::Null, None)?;
+    Ok(())
 }
 
-/// `EntityStory::class`.
-pub const ENTITY_STORY: StoryClass = StoryClass {
-    name: "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\EntityStory",
-    new: || Ok(Box::new(EntityStory)),
-};
+/// `build()` of `EntityPoolStory` and of `DocumentPoolStory` (`$class`).
+fn build_model_pool_story(
+    story: &StoryObject,
+    factory: &Arc<dyn FactoryDefinition>,
+    class: &StoryClass,
+) -> Result<(), Thrown> {
+    let pool = class.name;
+    let object = Factory::create_one(
+        Arc::clone(factory),
+        Attributes::Array(php_array!["prop1" => "foo"]),
+    )?;
+    story.add_state("foo", object, Some(pool))?;
+    story.add_to_pool(
+        pool,
+        Value::Array(PhpArray::list(Factory::create_many(
+            Arc::clone(factory),
+            2,
+            Attributes::default(),
+        )?)),
+    )?;
 
-/// `final class EntityPoolStory extends Story`.
-struct EntityPoolStory;
+    // story can access its own state
+    story.add_state("foo2", story.get_state("foo")?, Some(pool))?;
 
-impl Story for EntityPoolStory {
-    fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
-        let class = ENTITY_POOL_STORY.name;
-        story.add_state(
-            "foo",
-            generic_entity(php_array!["prop1" => "foo"])?,
-            Some(class),
-        )?;
-        story.add_to_pool(
-            class,
-            Value::Array(PhpArray::list(Factory::create_many(
-                Arc::new(GenericEntityFactory),
-                2,
-                Attributes::default(),
-            )?)),
-        )?;
-
-        // story can access its own state
-        story.add_state("foo2", story.get_state("foo")?, Some(class))?;
-
-        // story can access its own pool
-        story.add_state(
-            "random-from-own-pool",
-            ENTITY_POOL_STORY.get_random(class)?,
-            None,
-        )?;
-        Ok(())
-    }
+    // story can access its own pool
+    story.add_state("random-from-own-pool", class.get_random(pool)?, None)?;
+    Ok(())
 }
 
-/// `EntityPoolStory::class`.
-pub const ENTITY_POOL_STORY: StoryClass = StoryClass {
-    name: "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\EntityPoolStory",
-    new: || Ok(Box::new(EntityPoolStory)),
-};
+/// A story of generic entities or documents: its class, name and `build()`.
+macro_rules! model_story {
+    ($constant:ident, $story:ident, $build:expr) => {
+        #[doc = concat!("`final class ", stringify!($story), " extends Story`.")]
+        struct $story;
+
+        impl Story for $story {
+            fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
+                let build: fn(&StoryObject) -> Result<(), Thrown> = $build;
+                build(story)
+            }
+        }
+
+        #[doc = concat!("`", stringify!($story), "::class`.")]
+        pub const $constant: StoryClass = StoryClass {
+            name: concat!(
+                "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\",
+                stringify!($story)
+            ),
+            new: || Ok(Box::new($story)),
+        };
+    };
+}
+
+/// `GenericEntityFactory::class`.
+fn entities() -> Arc<dyn FactoryDefinition> {
+    Arc::new(GenericEntityFactory)
+}
+
+/// `GenericDocumentFactory::class`.
+fn documents() -> Arc<dyn FactoryDefinition> {
+    Arc::new(GenericDocumentFactory)
+}
+
+model_story!(ENTITY_STORY, EntityStory, |story| {
+    build_model_story(story, &entities(), Some("pool"))
+});
+model_story!(ENTITY_POOL_STORY, EntityPoolStory, |story| {
+    build_model_pool_story(story, &entities(), &ENTITY_POOL_STORY)
+});
+model_story!(DOCUMENT_STORY, DocumentStory, |story| {
+    build_model_story(story, &documents(), None)
+});
+model_story!(DOCUMENT_POOL_STORY, DocumentPoolStory, |story| {
+    build_model_pool_story(story, &documents(), &DOCUMENT_POOL_STORY)
+});
 
 /// `final class ObjectStory extends Story`.
 struct ObjectStory;
@@ -180,23 +211,33 @@ pub const PERSISTENCE_DISABLED_STORY: StoryClass = StoryClass {
 /// `GlobalEntity::class`.
 pub const GLOBAL_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\GlobalEntity";
 
-/// `final class GlobalStory extends Story` (its ORM part: MongoDB is not
-/// configured).
+/// `final class GlobalStory extends Story`.
 struct GlobalStory;
 
 impl Story for GlobalStory {
     fn build(&self, story: &StoryObject) -> Result<(), Thrown> {
-        let global_entity = Value::Object(persist(GLOBAL_ENTITY, Attributes::default())?);
-        story.add_state(
-            "globalEntity",
-            global_entity.clone(),
-            Some("globalEntities"),
-        )?;
-        story.add_state(
-            "globalEntitiesArray",
-            Value::Array(PhpArray::list(vec![global_entity])),
-            None,
-        )?;
+        let add = |class: &str, name: &str, pool: &str, array: &str| -> Result<(), Thrown> {
+            let object = Value::Object(persist(class, Attributes::default())?);
+            story.add_state(name, object.clone(), Some(pool))?;
+            story.add_state(array, Value::Array(PhpArray::list(vec![object])), None)?;
+            Ok(())
+        };
+        if Persistence::current().has_orm() {
+            add(
+                GLOBAL_ENTITY,
+                "globalEntity",
+                "globalEntities",
+                "globalEntitiesArray",
+            )?;
+        }
+        if Persistence::current().has_mongo() {
+            add(
+                GLOBAL_DOCUMENT,
+                "globalDocument",
+                "globalDocuments",
+                "globalDocumentsArray",
+            )?;
+        }
         Ok(())
     }
 }
@@ -211,7 +252,7 @@ pub const GLOBAL_STORY: StoryClass = StoryClass {
 pub const GLOBAL_INVOKABLE_SERVICE: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Stories\\GlobalInvokableService";
 
-/// `final class GlobalInvokableService` (its ORM part).
+/// `final class GlobalInvokableService`.
 #[derive(Debug)]
 pub struct GlobalInvokableService;
 
@@ -225,8 +266,15 @@ impl PhpObject for GlobalInvokableService {
     }
 
     fn call_method(&self, name: &str, _arguments: &[Value]) -> Option<Result<Value, Thrown>> {
-        name.eq_ignore_ascii_case("__invoke")
-            .then(|| persist(GLOBAL_ENTITY, Attributes::default()).map(|_| Value::Null))
+        name.eq_ignore_ascii_case("__invoke").then(|| {
+            if Persistence::current().has_orm() {
+                persist(GLOBAL_ENTITY, Attributes::default())?;
+            }
+            if Persistence::current().has_mongo() {
+                persist(GLOBAL_DOCUMENT, Attributes::default())?;
+            }
+            Ok(Value::Null)
+        })
     }
 }
 

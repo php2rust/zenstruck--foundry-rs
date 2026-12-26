@@ -18,6 +18,10 @@ pub mod faker_adapter;
 pub mod functions;
 pub mod in_memory;
 pub mod lazy_value;
+#[cfg(feature = "maker")]
+pub mod maker;
+#[cfg(feature = "mongodb")]
+pub mod mongo;
 pub mod object;
 mod object_factory;
 pub mod orm;
