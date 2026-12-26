@@ -8,7 +8,7 @@ there is one.
 Review: the ported code and tests compared with the PHP source of 2.18.0 on 2026-12-26.
 Differences 1 to 3 are the parts that are not ported; the tests of these parts are `n/a`
 in `parity/zenstruck/foundry.tsv`.
-Not yet approved by the owner.
+Approved by the owner on 2026-12-26.
 
 ## zenstruck/foundry
 
