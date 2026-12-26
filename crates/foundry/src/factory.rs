@@ -29,8 +29,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::{fmt, mem};
 
-use faker::Generator;
-use php_value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_fakerphp_faker::Generator;
 
 use crate::configuration::Configuration;
 use crate::exception::logic;
@@ -1004,7 +1004,7 @@ impl PhpObject for FactoryObject {
 
 #[cfg(test)]
 mod tests {
-    use php_value::{PhpArray, Value, php_array};
+    use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 
     use super::array_merge;
 

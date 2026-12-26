@@ -1,9 +1,9 @@
 //! Upstream: zenstruck/foundry tests/Integration/ORM/ReuseEntityTest.php
 
-use foundry::factory::{Attributes, Factory};
-use php_value::{Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
 
 use crate::fixture::factories::{AddressFactory, CategoryFactory, ContactFactory, TagFactory};
 use crate::fixture::{call, create_one, new, new_with, object};

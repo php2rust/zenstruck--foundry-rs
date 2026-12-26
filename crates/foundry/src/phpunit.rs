@@ -27,13 +27,15 @@
 //!
 //! Upstream: zenstruck/foundry src/PHPUnit/BuildStoryOnTestPrepared.php src/PHPUnit/BootFoundryOnPreparationStarted.php src/PHPUnit/ShutdownFoundryOnTestFinished.php src/PHPUnit/ResetDatabase/ResetDatabaseOnPreparationStarted.php src/PHPUnit/ResetDatabase/ResetDatabaseOnTestSuiteStarted.php
 
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
 
 use crate::story::StoryClass;
 
 /// `BuildStoryOnTestPrepared::notify()`: loads the stories of the
-/// attributes `#[WithStory]` of the test class, then of its parents, then
-/// of the test method. `is_kernel_test_case` says whether the class
+/// `#[WithStory]` attributes.
+///
+/// They are those of the test class, then of its parents, then of the test
+/// method. `is_kernel_test_case` says whether the class
 /// extends `KernelTestCase`.
 ///
 /// # Errors

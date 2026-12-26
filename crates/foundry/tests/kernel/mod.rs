@@ -37,9 +37,9 @@ use std::result::Result as StdResult;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Once, PoisonError};
 use std::{env, fs, process};
 
-use ::foundry::ZenstruckFoundryBundle;
 use doctrine_bundle::DoctrineBundle;
-use php_value::{Key, PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::ZenstruckFoundryBundle;
 use serde_json::Value as Json;
 use symfony_config::loader::LoaderInterface;
 use symfony_config::{Error as ConfigError, composer};

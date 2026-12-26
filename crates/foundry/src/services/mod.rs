@@ -16,8 +16,8 @@ pub mod object;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
-use faker::{Factory, Generator};
-use php_value::{PhpArray, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_fakerphp_faker::{Factory, Generator};
 use symfony_console::application::SharedCommand;
 use symfony_dependency_injection::argument::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};

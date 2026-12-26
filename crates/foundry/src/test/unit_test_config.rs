@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use std::env;
 use std::sync::Arc;
 
-use faker::Generator;
+use php2rs_fakerphp_faker::Generator;
 
 use crate::configuration::Configuration;
 use crate::factory_registry::FactoryRegistry;
@@ -70,7 +70,7 @@ impl UnitTestConfig {
                 statics.manage_faker_seed,
             )
         });
-        let faker = faker.unwrap_or_else(|| Arc::new(faker::Factory::create()));
+        let faker = faker.unwrap_or_else(|| Arc::new(php2rs_fakerphp_faker::Factory::create()));
         let seed_from_env = env::var("FOUNDRY_FAKER_SEED")
             .ok()
             .and_then(|seed| seed.trim().parse::<i64>().ok());

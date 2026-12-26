@@ -23,15 +23,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fmt, fs};
 
-use php_value::{Key, Thrown, Value};
-use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_dbal::platforms::SQLitePlatform;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::exception::from_dbal;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_orm::tools::schema_tool::SchemaTool;
-use php2rust_doctrine_persistence::ManagerRegistry;
-use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
+use php2rs_compatibility_tools::value::{Key, Thrown, Value};
+use php2rs_doctrine_dbal::Connection;
+use php2rs_doctrine_dbal::platforms::SQLitePlatform;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::exception::from_dbal;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::tools::schema_tool::SchemaTool;
+use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 

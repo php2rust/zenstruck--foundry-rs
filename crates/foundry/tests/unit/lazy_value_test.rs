@@ -2,9 +2,11 @@
 
 use std::sync::Arc;
 
-use foundry::lazy_value::{LazyValue, lazy as lazy_value, memoize as memoized_value};
-use php_value::object::StdClass;
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_zenstruck_foundry::lazy_value::{
+    LazyValue, lazy as lazy_value, memoize as memoized_value,
+};
 use symfony_deprecation_contracts::collect;
 
 use crate::fixture::classes::SIMPLE_OBJECT;

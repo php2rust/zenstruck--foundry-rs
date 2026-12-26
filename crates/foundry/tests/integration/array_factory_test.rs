@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::lazy_value::LazyValue;
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::lazy_value::LazyValue;
 
 use crate::fixture::factories::ArrayFactory;
 use crate::integration::persistence::generic_factory_test_case::ok;

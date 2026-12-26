@@ -4,7 +4,7 @@
 //!
 //! Upstream: zenstruck/foundry src/ArrayFactory.php
 
-use php_value::{PhpArray, Thrown};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown};
 
 use crate::factory::{Attributes, Factory};
 

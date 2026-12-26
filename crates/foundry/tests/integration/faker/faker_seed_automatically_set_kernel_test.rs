@@ -1,7 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Integration/Faker/FakerSeedAutomaticallySetKernelTest.php
 
-use foundry::faker_adapter::FakerAdapter;
-use foundry::functions::faker;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
+use php2rs_zenstruck_foundry::functions::faker;
 
 use super::save_and_reset_faker_seed;
 use crate::integration::persistence::generic_factory_test_case::ok;

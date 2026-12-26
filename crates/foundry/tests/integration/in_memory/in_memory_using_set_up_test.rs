@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/InMemory/InMemoryUsingSetUpTest.php
 
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
 
 use super::{assert_repository_count, assert_same_objects, in_memory_repository, in_memory_test};
 use crate::fixture::create_one;

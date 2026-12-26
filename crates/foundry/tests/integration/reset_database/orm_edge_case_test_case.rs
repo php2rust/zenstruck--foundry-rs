@@ -1,8 +1,10 @@
 //! Upstream: zenstruck/foundry tests/Integration/ResetDatabase/OrmEdgeCaseTestCase.php
 
-use foundry::factory::Attributes;
-use foundry::persistence::functions::{flush_after, persistent_factory, repository};
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::Attributes;
+use php2rs_zenstruck_foundry::persistence::functions::{
+    flush_after, persistent_factory, repository,
+};
 
 use super::{Class, assert_global_entities, test_class};
 use crate::fixture::classes::RELATIONSHIP_WITH_GLOBAL_ENTITY;

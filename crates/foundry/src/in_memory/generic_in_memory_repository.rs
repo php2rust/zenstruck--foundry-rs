@@ -7,7 +7,7 @@
 //!
 //! Upstream: zenstruck/foundry src/InMemory/GenericInMemoryRepository.php
 
-use php_value::{Object, Thrown};
+use php2rs_compatibility_tools::value::{Object, Thrown};
 
 use super::in_memory_repository::{InMemoryItems, InMemoryRepository};
 

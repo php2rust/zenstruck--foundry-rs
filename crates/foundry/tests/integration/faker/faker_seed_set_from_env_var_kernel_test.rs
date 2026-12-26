@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/Faker/FakerSeedSetFromEnvVarKernelTest.php
 
-use foundry::faker_adapter::FakerAdapter;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
 
 use super::{save_and_reset_faker_seed, word};
 use crate::kernel::foundry_test::{KernelTest, TestClass, Traits};

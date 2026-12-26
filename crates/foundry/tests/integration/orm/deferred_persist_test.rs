@@ -8,13 +8,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use foundry::factory::Attributes;
-use foundry::persistence::persistent_object_factory::PRIORITY_SCHEDULE_FOR_INSERT;
-use php_value::{PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_orm::{collection_object as collection, events};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::{collection_object as collection, events};
+use php2rs_zenstruck_foundry::factory::Attributes;
+use php2rs_zenstruck_foundry::persistence::persistent_object_factory::PRIORITY_SCHEDULE_FOR_INSERT;
 
 use super::edge_case::{
     assert_collection_count, assert_count, create, entity_manager, factory, int, many, with,

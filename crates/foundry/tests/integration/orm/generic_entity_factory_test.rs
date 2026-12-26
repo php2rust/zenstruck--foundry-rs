@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{AfterPersist, Attributes, Factory, FactoryDefinition};
-use foundry::persistence::functions::{disable_persisting, enable_persisting};
-use php_value::{Object, PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{AfterPersist, Attributes, Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::persistence::functions::{disable_persisting, enable_persisting};
 use rstest::rstest;
 
 use crate::fixture::classes::GENERIC_ENTITY;

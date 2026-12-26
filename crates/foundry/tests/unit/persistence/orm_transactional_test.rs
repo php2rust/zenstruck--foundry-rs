@@ -2,8 +2,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use foundry::orm::orm_v3_persistence_strategy::{TransactionalConnection, transactional_on};
-use php_value::{Thrown, Value};
+use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_zenstruck_foundry::orm::orm_v3_persistence_strategy::{
+    TransactionalConnection, transactional_on,
+};
 
 /// `createMock(Connection::class)`: counts its calls, and throws what the
 /// test configures.

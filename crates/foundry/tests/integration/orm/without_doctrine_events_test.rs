@@ -8,11 +8,11 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::flush_after;
-use php_value::{Object, PhpArray, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{Object, PhpArray, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::flush_after;
 
 use super::edge_case::{create, entity_manager, many};
 use crate::fixture::doctrine_events::{

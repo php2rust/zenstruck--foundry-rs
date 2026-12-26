@@ -14,8 +14,8 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use faker::Generator;
-use faker::mt_rand::MtRand;
+use php2rs_fakerphp_faker::Generator;
+use php2rs_fakerphp_faker::mt_rand::MtRand;
 
 /// The static properties of `FakerAdapter`.
 #[expect(clippy::struct_excessive_bools, reason = "upstream's static flags")]

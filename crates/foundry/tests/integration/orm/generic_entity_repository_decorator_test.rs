@@ -8,11 +8,11 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::Sequence;
-use foundry::persistence::functions::repository;
-use php_value::value::same_object;
-use php_value::{Object, PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::Sequence;
+use php2rs_zenstruck_foundry::persistence::functions::repository;
 
 use crate::fixture::classes::GENERIC_ENTITY;
 use crate::fixture::factories::GenericEntityFactory;

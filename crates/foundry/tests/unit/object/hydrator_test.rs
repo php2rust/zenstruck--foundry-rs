@@ -2,15 +2,15 @@
 
 use std::sync::Once;
 
-use foundry::lazy_value::force;
-use foundry::object::hydrator::{Hydrator, force_set, hydrate_from_snapshot};
-use php_value::{Key, Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::collection_object::{ArrayCollectionObject, to_array};
-use php2rust_doctrine_orm::object::{construct, method, register_method};
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::php_reflection::{
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::collection_object::{ArrayCollectionObject, to_array};
+use php2rs_doctrine_orm::object::{construct, method, register_method};
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::php_reflection::{
     ClassInfo, PropertyInfo, ReflectionProperty, class_info, register_class,
 };
+use php2rs_zenstruck_foundry::lazy_value::force;
+use php2rs_zenstruck_foundry::object::hydrator::{Hydrator, force_set, hydrate_from_snapshot};
 
 use crate::fixture::classes::OBJECT1;
 use crate::fixture::{call, entity, prop, register, s};

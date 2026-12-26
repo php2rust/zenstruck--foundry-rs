@@ -2,10 +2,10 @@
 
 use std::sync::atomic::Ordering;
 
-use foundry::factory::Factory;
-use php_value::{PhpArray, php_array};
-use php2rust_doctrine_dbal::schema::AbstractSchemaManager as _;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{PhpArray, php_array};
+use php2rs_doctrine_dbal::schema::AbstractSchemaManager as _;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::Factory;
 use symfony_console::application::Application as BaseApplication;
 use symfony_console::exception::ConsoleError;
 use symfony_console::input::input::Input;

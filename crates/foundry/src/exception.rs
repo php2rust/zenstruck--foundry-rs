@@ -4,7 +4,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Exception/FoundryNotBooted.php src/Exception/PersistenceDisabled.php src/Exception/PersistenceNotAvailable.php src/Persistence/Exception/NoPersistenceStrategy.php src/Persistence/Exception/ObjectHasUnsavedChanges.php src/Persistence/Exception/ObjectNoLongerExist.php
 
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
 
 /// `new FoundryNotBooted()` (no PHPUnit extension).
 #[must_use]

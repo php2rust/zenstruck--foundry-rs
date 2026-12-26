@@ -22,11 +22,11 @@
 
 use std::slice;
 
-use php_value::{Key, Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
-use php2rust_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::php_reflection::ReflectionProperty;
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
+use php2rs_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::php_reflection::ReflectionProperty;
 use symfony_string::inflector::{EnglishInflector, Inflector as _};
 
 use super::property_locator;

@@ -14,18 +14,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use doctrine_bundle::services::ServiceObject as BundleServiceObject;
 use doctrine_bundle::services::dbal::{MIDDLEWARE_INTERFACES, MiddlewareService};
 use doctrine_bundle::services::orm::ListenerObject;
-use foundry::factory::{
-    ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
-};
-use foundry::in_memory::{InMemoryItems, InMemoryRepository};
-use foundry::services::{ORM_RESETTER, ResetterService, ServiceObject, container_error};
-use foundry::story::{STORY, Story};
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
-use php2rust_doctrine_orm::event::{
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
+use php2rs_doctrine_orm::event::{
     LifecycleEventArgs, LoadClassMetadataEventArgs, PreUpdateEventArgs,
 };
-use php2rust_doctrine_orm::object::EntityObject;
+use php2rs_doctrine_orm::object::EntityObject;
+use php2rs_zenstruck_foundry::factory::{
+    ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
+};
+use php2rs_zenstruck_foundry::in_memory::{InMemoryItems, InMemoryRepository};
+use php2rs_zenstruck_foundry::services::{
+    ORM_RESETTER, ResetterService, ServiceObject, container_error,
+};
+use php2rs_zenstruck_foundry::story::{STORY, Story};
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
 use symfony_doctrine_bridge::id_generator;

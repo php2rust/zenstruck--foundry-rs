@@ -34,7 +34,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::{Key, Object, PhpArray, Thrown, Value, random};
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value, random};
 
 use crate::configuration::Configuration;
 use crate::factory::{Attributes, Factory};

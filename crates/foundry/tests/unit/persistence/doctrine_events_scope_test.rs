@@ -2,10 +2,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use foundry::persistence::doctrine_events_scope::{
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_zenstruck_foundry::persistence::doctrine_events_scope::{
     DisableDoctrineEvents, DoctrineEventsScope, Restorer,
 };
-use php_value::Thrown;
 
 const SOME_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Unit\\Persistence\\SomeEntity";
 const OTHER_ENTITY: &str = "Zenstruck\\Foundry\\Tests\\Unit\\Persistence\\OtherEntity";

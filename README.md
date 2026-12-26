@@ -20,8 +20,14 @@ package substitutes. Supported behavior is limited to each project's
 documented scope.
 
 An unofficial Rust port of [zenstruck/foundry](https://github.com/zenstruck/foundry),
-in progress: the whole package is being ported, in steps. The upstream revision is recorded in `parity/packages.tsv`;
-the current scope is in the [crate README](crates/foundry/README.md).
+2.18.0, in progress. The upstream revision is pinned in `parity/packages.tsv`; each crate's
+README lists its contract, and [docs/differences.md](docs/differences.md) the known differences
+from PHP. The old crate names forward to the new ones (`old-names/`).
+
+| Crate | Package | Ports |
+|---|---|---|
+| [`crates/foundry/`](crates/foundry) | php2rs-zenstruck-foundry | zenstruck/foundry |
+| [`crates/faker/`](crates/faker) | php2rs-fakerphp-faker | the parts of fakerphp/faker 1.24.1 that the factories of the ported tests use |
 
 ## Checks
 

@@ -3,7 +3,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Persistence/Event/AfterPersist.php
 
-use php_value::{Object, PhpArray};
+use php2rs_compatibility_tools::value::{Object, PhpArray};
 use symfony_event_dispatcher::EventObject;
 
 use crate::factory::Factory;

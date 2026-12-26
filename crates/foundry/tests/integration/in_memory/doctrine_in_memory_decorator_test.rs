@@ -1,11 +1,11 @@
 //! Upstream: zenstruck/foundry tests/Integration/InMemory/DoctrineInMemoryDecoratorTest.php
 
-use foundry::factory::{Attributes, Factory, FactoryDefinition};
-use foundry::functions;
-use foundry::functions::faker;
-use foundry::persistence::functions::persistent_factory;
-use foundry::persistence::repository_decorator::RepositoryDecorator;
-use php_value::{Object, PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::functions;
+use php2rs_zenstruck_foundry::functions::faker;
+use php2rs_zenstruck_foundry::persistence::functions::persistent_factory;
+use php2rs_zenstruck_foundry::persistence::repository_decorator::RepositoryDecorator;
 
 use super::{assert_same_objects, repository};
 use crate::fixture::classes::{EMBEDDABLE, WITH_EMBEDDABLE_ENTITY};
@@ -317,7 +317,7 @@ fn a_negative_offset_or_limit_counts_from_the_end() {
     assert_eq!(vec![3, 4], found(None, Some(-2)));
     assert_eq!(vec![1, 2, 3], found(Some(-1), None));
     assert_eq!(vec![1, 2, 3, 4], found(None, Some(-9)));
-    assert!(found(Some(-9), None).is_empty());
-    assert!(found(Some(0), None).is_empty());
-    assert!(found(None, Some(9)).is_empty());
+    assert_eq!(found(Some(-9), None), [] as [i64; 0]);
+    assert_eq!(found(Some(0), None), [] as [i64; 0]);
+    assert_eq!(found(None, Some(9)), [] as [i64; 0]);
 }

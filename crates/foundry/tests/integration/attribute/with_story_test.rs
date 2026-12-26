@@ -3,10 +3,10 @@
 //!
 //! Upstream: zenstruck/foundry tests/Integration/Attribute/WithStory/WithStoryOnClassTest.php tests/Integration/Attribute/WithStory/WithStoryOnMethodTest.php tests/Integration/Attribute/WithStory/WithStoryOnParentClassTest.php tests/Integration/Attribute/WithStory/ParentClassWithStoryAttributeTestCase.php
 
-use foundry::factory::Factory;
-use foundry::phpunit::build_stories;
-use foundry::story::StoryClass;
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
+use php2rs_zenstruck_foundry::factory::Factory;
+use php2rs_zenstruck_foundry::phpunit::build_stories;
+use php2rs_zenstruck_foundry::story::StoryClass;
 
 use crate::fixture::factories::GenericEntityFactory;
 use crate::fixture::stories::{ENTITY_POOL_STORY, ENTITY_STORY, SERVICE_STORY_CLASS};
@@ -33,8 +33,8 @@ fn assert_count(count: i64) {
 /// `$story::foo()->getProp1()`.
 #[track_caller]
 fn assert_foo(expected: &str, story: StoryClass) {
-    let foo = object(&ok(story.get("foo")));
-    assert_eq!(s(expected), call(&foo, "getProp1", &[]));
+    let foo_object = object(&ok(story.get("foo")));
+    assert_eq!(s(expected), call(&foo_object, "getProp1", &[]));
 }
 
 mod with_story_on_class_test {

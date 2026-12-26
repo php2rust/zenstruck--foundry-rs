@@ -6,7 +6,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Persistence/ResetDatabase/BeforeFirstTestResetter.php src/Persistence/ResetDatabase/BeforeEachTestResetter.php
 
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
 
 /// `BeforeFirstTestResetter`.
 pub trait BeforeFirstTestResetter: Send + Sync {

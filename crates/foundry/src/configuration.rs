@@ -18,8 +18,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use faker::Generator;
-use php_value::{Thrown, Value};
+use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_fakerphp_faker::Generator;
 use symfony_event_dispatcher::dependency_injection::dispatcher_of;
 use symfony_event_dispatcher::{
     ContractsEventDispatcherInterface as EventDispatcherInterface, EventObject,

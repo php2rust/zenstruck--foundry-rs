@@ -23,18 +23,18 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::{Key, Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_event_manager::EventListener;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::events;
-use php2rust_doctrine_orm::exception::from_dbal;
-use php2rust_doctrine_orm::mapping::association_mapping::AssociationMapping;
-use php2rust_doctrine_orm::mapping::class_metadata::{ClassMetadataInfo, EntityListener};
-use php2rust_doctrine_orm::mapping::ordered_map::OrderedMap;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::ManagerRegistry;
-use php2rust_doctrine_persistence::php_reflection::is_a;
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::Connection;
+use php2rs_doctrine_event_manager::EventListener;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::events;
+use php2rs_doctrine_orm::exception::from_dbal;
+use php2rs_doctrine_orm::mapping::association_mapping::AssociationMapping;
+use php2rs_doctrine_orm::mapping::class_metadata::{ClassMetadataInfo, EntityListener};
+use php2rs_doctrine_orm::mapping::ordered_map::OrderedMap;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::php_reflection::is_a;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 

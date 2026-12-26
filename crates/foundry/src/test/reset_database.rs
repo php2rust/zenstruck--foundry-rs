@@ -12,7 +12,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Test/ResetDatabase.php
 
-use php_value::{Thrown, Value};
+use php2rs_compatibility_tools::value::{Thrown, Value};
 
 use crate::configuration::{Configuration, Instance};
 use crate::exception::logic;

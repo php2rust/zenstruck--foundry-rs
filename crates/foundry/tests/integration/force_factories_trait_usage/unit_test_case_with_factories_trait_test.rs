@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ForceFactoriesTraitUsage/UnitTestCaseWithFactoriesTraitTest.php
 
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
 
 use crate::fixture::factories::Object1Factory;
 use crate::fixture::{create_one, factories};

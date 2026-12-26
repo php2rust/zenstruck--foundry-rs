@@ -20,8 +20,8 @@ mod reset_database_test;
 mod reset_database_test_case;
 mod reset_database_with_traits_test;
 
-use foundry::persistence::functions::repository;
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
+use php2rs_zenstruck_foundry::persistence::functions::repository;
 
 use super::persistence::generic_factory_test_case::ok;
 use crate::fixture::stories::GLOBAL_ENTITY;

@@ -16,9 +16,9 @@
 
 use std::sync::Arc;
 
-use php_value::object::EnumCase;
-use php_value::{Key, Object, PhpArray, Thrown, Value, random};
-use php2rust_doctrine_persistence::php_reflection::PropertyType;
+use php2rs_compatibility_tools::value::object::EnumCase;
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value, random};
+use php2rs_doctrine_persistence::php_reflection::PropertyType;
 
 use super::doctrine_events_scope::DoctrineEventsScope;
 use super::event;

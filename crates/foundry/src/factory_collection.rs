@@ -23,8 +23,8 @@ use std::cell::RefCell;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use faker::mt_rand::MtRand;
-use php_value::{Key, PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_fakerphp_faker::mt_rand::MtRand;
 
 use crate::configuration::Configuration;
 use crate::exception::not_ported;

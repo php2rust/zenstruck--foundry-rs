@@ -11,7 +11,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::{PhpArray, PhpObject, Value};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Value};
 
 /// A Foundry service: the Rust object, as a PHP object of its class.
 pub struct ServiceObject<T: ?Sized + Send + Sync + 'static> {

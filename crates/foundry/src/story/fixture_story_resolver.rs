@@ -3,7 +3,7 @@
 //!
 //! Upstream: zenstruck/foundry src/Story/FixtureStoryResolver.php src/Story/FixtureStoryNotFound.php
 
-use php_value::{Key, PhpArray, Thrown, Value};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Thrown, Value};
 
 /// `Zenstruck\Foundry\Story\FixtureStoryResolver`.
 #[derive(Debug, Clone, Default)]

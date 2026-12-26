@@ -2,12 +2,14 @@
 
 use std::sync::{Arc, Once};
 
-use foundry::factory::{Attributes, Factory, FactoryDefinition, FactoryKind, FactoryMethod};
-use foundry::factory_collection::StateAttributes;
-use foundry::object::instantiator::Parameter;
-use php_value::{PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_persistence::php_reflection::{ClassInfo, PropertyInfo, register_class};
+use php2rs_zenstruck_foundry::factory::{
+    Attributes, Factory, FactoryDefinition, FactoryKind, FactoryMethod,
+};
+use php2rs_zenstruck_foundry::factory_collection::StateAttributes;
+use php2rs_zenstruck_foundry::object::instantiator::Parameter;
 use rstest::rstest;
 
 use crate::fixture::{assert_throws, factories, new, object, prop};

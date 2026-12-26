@@ -2,12 +2,12 @@
 //!
 //! Upstream: none
 
-use foundry::configuration::Configuration;
-use foundry::in_memory::{
+use php2rs_compatibility_tools::value::PhpArray;
+use php2rs_zenstruck_foundry::configuration::Configuration;
+use php2rs_zenstruck_foundry::in_memory::{
     CANNOT_ENABLE_IN_MEMORY, GenericInMemoryRepository, InMemoryDoctrineObjectRepositoryAdapter,
     InMemoryRepository as _, enable_in_memory,
 };
-use php_value::PhpArray;
 
 use super::assert_same_objects;
 use crate::fixture::classes::{ADDRESS, CONTACT};

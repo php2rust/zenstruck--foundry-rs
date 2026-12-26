@@ -6,7 +6,7 @@
 //!
 //! Upstream: zenstruck/foundry src/AnonymousFactoryGenerator.php
 
-use php_value::{PhpArray, Thrown};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown};
 
 use crate::factory::{Attributes, FactoryDefinition, FactoryKind};
 

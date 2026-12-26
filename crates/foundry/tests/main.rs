@@ -6,9 +6,10 @@
 #![allow(
     clippy::disallowed_types,
     clippy::expect_used,
+    clippy::significant_drop_tightening,
     clippy::unwrap_used,
     non_snake_case,
-    reason = "test code: PHPUnit's test names, and a panic is a test failure"
+    reason = "test code: PHPUnit's test names, a panic is a test failure, and a test keeps its kernel to its end"
 )]
 
 mod dump;

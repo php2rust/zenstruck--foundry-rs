@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
 
 use super::generic_in_memory_repository::GenericInMemoryRepository;
 use super::in_memory_repository::InMemoryRepository;
@@ -59,13 +59,12 @@ impl InMemoryRepositoryRegistry {
             return Ok(repository);
         }
 
-        let mut generic = self
-            .generic_in_memory_repositories
-            .lock()
-            .unwrap_or_else(ignore_poison);
-        let repository = generic
-            .entry(class.to_owned())
-            .or_insert_with(|| Arc::new(GenericInMemoryRepository::new(class)));
-        Ok(Arc::clone(repository))
+        Ok(Arc::clone(
+            self.generic_in_memory_repositories
+                .lock()
+                .unwrap_or_else(ignore_poison)
+                .entry(class.to_owned())
+                .or_insert_with(|| Arc::new(GenericInMemoryRepository::new(class))),
+        ))
     }
 }

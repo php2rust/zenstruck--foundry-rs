@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use faker::Generator;
-use php_value::{Object, Thrown, Value};
+use php2rs_compatibility_tools::value::{Object, Thrown, Value};
+use php2rs_fakerphp_faker::Generator;
 
 use crate::anonymous_factory_generator::AnonymousFactory;
 use crate::configuration::Configuration;

@@ -1,7 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Unit/ServiceStoryTest.php tests/Fixture/Stories/ServiceStory.php
 
-use foundry::story::{Story, StoryClass};
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_zenstruck_foundry::story::{Story, StoryClass};
 
 use crate::fixture::{assert_throws, factories};
 

@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Unit/WithoutDoctrineEventsUnitTest.php
 
-use php_value::php_array;
+use php2rs_compatibility_tools::value::php_array;
 
 use crate::fixture::doctrine_events::EntityForDoctrineEventsFactory;
 use crate::fixture::{attributes, factories, new, prop, s};

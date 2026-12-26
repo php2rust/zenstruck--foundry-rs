@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use faker::{Factory, Generator};
-use foundry::faker_adapter::FakerAdapter;
+use php2rs_fakerphp_faker::{Factory, Generator};
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
 
 use crate::fixture::{Booted, factories};
 

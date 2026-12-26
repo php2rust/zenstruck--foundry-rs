@@ -1,0 +1,16 @@
+[package]
+name = "php2rust-fakerphp-faker"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The old name of php2rs-fakerphp-faker; use that crate instead"
+
+[lib]
+name = "faker"
+
+[dependencies]
+php2rs-fakerphp-faker = { path = "../../crates/faker", default-features = false }
+
+[lints]
+workspace = true

@@ -15,12 +15,12 @@ mod in_memory_using_set_up_test;
 
 use std::sync::Arc;
 
-use foundry::factory::{Factory, FactoryDefinition};
-use foundry::in_memory::InMemoryRepository;
-use foundry::persistence::repository_decorator::RepositoryDecorator;
-use foundry::services::ServiceObject;
-use php_value::value::same_object;
-use php_value::{Object, PhpArray};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, PhpArray};
+use php2rs_zenstruck_foundry::factory::{Factory, FactoryDefinition};
+use php2rs_zenstruck_foundry::in_memory::InMemoryRepository;
+use php2rs_zenstruck_foundry::persistence::repository_decorator::RepositoryDecorator;
+use php2rs_zenstruck_foundry::services::ServiceObject;
 
 use super::orm::edge_case::entity_manager;
 use super::persistence::generic_factory_test_case::ok;

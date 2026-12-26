@@ -1,9 +1,11 @@
 //! Upstream: zenstruck/foundry tests/Integration/InMemory/InMemoryTest.php
 
-use foundry::factory::Attributes;
-use php_value::{Object, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::collection_object as collection;
-use php2rust_doctrine_orm::run_now::run_now;
+use std::slice;
+
+use php2rs_compatibility_tools::value::{Object, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::collection_object as collection;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_zenstruck_foundry::factory::Attributes;
 
 use super::{
     assert_repository_count, assert_same_objects, database_count, in_memory_repository,
@@ -119,7 +121,7 @@ fn one_to_many() {
     assert_eq!(2, contacts.len());
     for contact in contacts {
         assert_same_objects(
-            &[category.clone()],
+            slice::from_ref(&category),
             &[object(&call(&contact, "getCategory", &[]))],
         );
     }

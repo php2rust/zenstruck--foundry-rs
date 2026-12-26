@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
 
 use super::generic_factory_test_case::ok;
 use crate::fixture::factories::WithHooksInInitializeFactory;

@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use foundry::factory::FactoryDefinition;
+use php2rs_zenstruck_foundry::factory::FactoryDefinition;
 
 use super::entity_factory_relationship_test_case::{Case, entity_factory_relationship_tests};
 use crate::fixture::factories::{AddressFactory, CategoryFactory, ChildContactFactory, TagFactory};

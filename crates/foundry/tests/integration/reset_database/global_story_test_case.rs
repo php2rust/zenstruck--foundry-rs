@@ -1,6 +1,6 @@
 //! Upstream: zenstruck/foundry tests/Integration/ResetDatabase/GlobalStoryTestCase.php
 
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
 
 use super::{Class, assert_global_entities, test_class};
 use crate::fixture::object;

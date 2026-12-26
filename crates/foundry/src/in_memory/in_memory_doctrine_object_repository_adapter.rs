@@ -11,8 +11,8 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown, Value, ops};
-use php2rust_doctrine_persistence::ObjectRepository;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value, ops};
+use php2rs_doctrine_persistence::ObjectRepository;
 
 use super::in_memory_repository::InMemoryRepository;
 use crate::configuration::Configuration;

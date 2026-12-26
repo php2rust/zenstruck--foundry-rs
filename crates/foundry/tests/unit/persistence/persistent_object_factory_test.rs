@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::{FactoryCollection, Sequence};
-use php_value::compare::loose_equals;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_orm::object::construct;
+use php2rs_compatibility_tools::value::compare::loose_equals;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::{FactoryCollection, Sequence};
 use rstest::rstest;
 
 use crate::fixture::classes::GENERIC_ENTITY;

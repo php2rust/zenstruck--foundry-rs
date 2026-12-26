@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::factory_collection::Sequence;
-use foundry::lazy_value::LazyValue;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::factory_collection::Sequence;
+use php2rs_zenstruck_foundry::lazy_value::LazyValue;
 
 use crate::fixture::factories::ArrayFactory;
 use crate::fixture::{factories, new_with};

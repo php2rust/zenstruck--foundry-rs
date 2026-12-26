@@ -17,9 +17,9 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::{fmt, mem};
 
-use php_value::value::same_object;
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_persistence::{ObjectManager, ObjectRepository};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_persistence::{ObjectManager, ObjectRepository};
 
 use super::doctrine_events_scope::{DisableDoctrineEvents, Restorer};
 use super::persistence_strategy::PersistenceStrategy;

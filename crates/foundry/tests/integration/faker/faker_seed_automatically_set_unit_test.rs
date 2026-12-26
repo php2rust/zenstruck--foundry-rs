@@ -1,7 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Integration/Faker/FakerSeedAutomaticallySetUnitTest.php
 
-use foundry::faker_adapter::FakerAdapter;
-use foundry::functions::faker;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
+use php2rs_zenstruck_foundry::functions::faker;
 
 use crate::fixture::factories;
 use crate::integration::persistence::generic_factory_test_case::ok;

@@ -16,7 +16,7 @@ pub mod in_memory_factory_registry;
 pub mod in_memory_repository;
 pub mod in_memory_repository_registry;
 
-use php_value::Thrown;
+use php2rs_compatibility_tools::value::Thrown;
 
 pub use self::generic_in_memory_repository::GenericInMemoryRepository;
 pub use self::in_memory_doctrine_object_repository_adapter::InMemoryDoctrineObjectRepositoryAdapter;

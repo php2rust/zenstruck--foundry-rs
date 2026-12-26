@@ -1,9 +1,9 @@
 //! Port of `RepositoryDecorator`: the repository of a class, read through
 //! the persistence manager at each use (so it outlives a kernel reboot).
 //!
-//! `shuffle()` and `mt_rand()` are php2rust-value's (PHP's engine, per
+//! `shuffle()` and `mt_rand()` are compatibility-tools' (PHP's engine, per
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
-//! as php2rust-value has none.
+//! as compatibility-tools has none.
 //!
 //! Not ported: the persisted objects tracker (auto-refresh) and proxies.
 //!
@@ -18,9 +18,9 @@
 
 use std::sync::Arc;
 
-use php_value::{Object, PhpArray, Thrown, Value, php_array, random};
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
-use php2rust_doctrine_persistence::ObjectRepository;
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value, php_array, random};
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rs_doctrine_persistence::ObjectRepository;
 use rand::Rng;
 
 use super::repository_assertions::RepositoryAssertions;

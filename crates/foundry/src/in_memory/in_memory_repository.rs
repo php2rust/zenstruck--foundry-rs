@@ -5,8 +5,8 @@
 
 use std::sync::Mutex;
 
-use php_value::value::same_object;
-use php_value::{Object, Thrown};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, Thrown};
 
 use crate::poison::ignore_poison;
 

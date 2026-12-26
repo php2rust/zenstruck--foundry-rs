@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::persist;
-use foundry::story::{Story, StoryClass, StoryObject};
-use php_value::{PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value, php_array};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::persist;
+use php2rs_zenstruck_foundry::story::{Story, StoryClass, StoryObject};
 
 use super::factories::{GenericEntityFactory, Object1Factory};
 

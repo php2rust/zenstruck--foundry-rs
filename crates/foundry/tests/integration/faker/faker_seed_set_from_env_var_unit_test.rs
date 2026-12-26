@@ -2,7 +2,7 @@
 
 use std::env;
 
-use foundry::faker_adapter::FakerAdapter;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
 
 use super::word;
 use crate::fixture::factories;

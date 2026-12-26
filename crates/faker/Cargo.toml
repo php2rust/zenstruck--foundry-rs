@@ -1,14 +1,18 @@
 [package]
-name = "php2rust-fakerphp-faker"
-version = "0.1.0"
+name = "php2rs-fakerphp-faker"
+# This crate's own version, then the version of fakerphp/faker it ports.
+version = "0.1.0+1.24.1"
 edition = "2024"
 license = "MIT"
+# Not published before the owner's decision.
 publish = false
-description = "Port of fakerphp/faker: the parts that Foundry's factories use"
+description = "Port of fakerphp/faker to Rust, with the behaviour of the PHP package"
+repository = "https://github.com/php2rust/zenstruck--foundry-rs"
+homepage = "https://www.php2rust.io/"
+readme = "README.md"
+keywords = ["php", "php2rust", "faker", "fixtures", "testing"]
+include = ["/src", "/README.md", "/LICENSE*", "/NOTICE*"]
 autotests = false
-
-[lib]
-name = "faker"
 
 [[test]]
 name = "integration"

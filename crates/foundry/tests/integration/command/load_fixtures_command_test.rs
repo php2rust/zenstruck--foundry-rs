@@ -1,8 +1,8 @@
 //! Upstream: zenstruck/foundry tests/Integration/Command/LoadFixturesCommandTest.php
 
-use foundry::factory::{Attributes, Factory};
-use foundry::persistence::functions::repository;
-use php_value::{PhpArray, Thrown, Value, php_array, random};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array, random};
+use php2rs_zenstruck_foundry::factory::{Attributes, Factory};
+use php2rs_zenstruck_foundry::persistence::functions::repository;
 use rstest::rstest;
 use symfony_console::application::Application as BaseApplication;
 use symfony_console::exception::ConsoleError;

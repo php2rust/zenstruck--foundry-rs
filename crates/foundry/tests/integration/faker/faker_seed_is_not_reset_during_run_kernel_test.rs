@@ -1,7 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Integration/Faker/FakerSeedIsNotResetDuringRunKernelTest.php
 
-use foundry::faker_adapter::FakerAdapter;
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
+use php2rs_zenstruck_foundry::faker_adapter::FakerAdapter;
 
 use crate::fixture::factories::WithUniqueColumnFactory;
 use crate::fixture::{call, create_one, text};

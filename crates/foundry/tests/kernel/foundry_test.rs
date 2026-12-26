@@ -11,14 +11,14 @@
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use foundry::in_memory::enable_in_memory;
-use foundry::phpunit::build_stories;
-use foundry::story::StoryClass;
-use foundry::test::factories::{boot_foundry, shutdown_foundry};
-use foundry::test::reset_database::{
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_zenstruck_foundry::in_memory::enable_in_memory;
+use php2rs_zenstruck_foundry::phpunit::build_stories;
+use php2rs_zenstruck_foundry::story::StoryClass;
+use php2rs_zenstruck_foundry::test::factories::{boot_foundry, shutdown_foundry};
+use php2rs_zenstruck_foundry::test::reset_database::{
     reset_database_before_each_test, reset_database_before_first_test,
 };
-use php_value::{PhpArray, Thrown, Value};
 use symfony_dependency_injection::container_interface::InvalidBehavior;
 use symfony_dependency_injection::exception::Error as DiError;
 use symfony_dotenv::Globals;
@@ -88,6 +88,10 @@ impl Traits {
 }
 
 /// A test class that extends `KernelTestCase`.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one attribute or hook of the class"
+)]
 pub struct TestClass {
     /// `static::class`.
     pub class: &'static str,

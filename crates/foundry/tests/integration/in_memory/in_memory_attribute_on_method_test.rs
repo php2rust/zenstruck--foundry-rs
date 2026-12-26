@@ -1,7 +1,7 @@
 //! Upstream: zenstruck/foundry tests/Integration/InMemory/InMemoryAttributeOnMethodTest.php
 
-use foundry::persistence::functions::delete;
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
+use php2rs_zenstruck_foundry::persistence::functions::delete;
 
 use super::{database_count, in_memory_test};
 use crate::fixture::classes::ADDRESS;
