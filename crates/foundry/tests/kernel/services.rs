@@ -20,6 +20,7 @@ use php2rs_doctrine_orm::event::{
     LifecycleEventArgs, LoadClassMetadataEventArgs, PreUpdateEventArgs,
 };
 use php2rs_doctrine_orm::object::EntityObject;
+use php2rs_fakerphp_faker::Generator;
 use php2rs_zenstruck_foundry::factory::{
     ARRAY_FACTORY, FACTORY, FactoryDefinition, OBJECT_FACTORY, PERSISTENT_OBJECT_FACTORY,
 };
@@ -28,14 +29,16 @@ use php2rs_zenstruck_foundry::services::{
     ORM_RESETTER, ResetterService, ServiceObject, container_error,
 };
 use php2rs_zenstruck_foundry::story::{STORY, Story};
+use symfony_console::application::SharedCommand;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::exception::Result;
+use symfony_dependency_injection::service_object::ServiceObject as DiServiceObject;
 use symfony_doctrine_bridge::id_generator;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::argument;
 
 use super::CASCADE_LISTENER;
-use crate::fixture::classes::{ADDRESS, CONTACT};
+use crate::fixture::classes::{ADDRESS, CONTACT, EXTENDED_GENERATOR};
 use crate::fixture::events::{FOUNDRY_EVENT_LISTENER, FoundryEventListener};
 use crate::fixture::factories::{ArrayFactory, Object1Factory};
 use crate::fixture::in_memory::{IN_MEMORY_ADDRESS_REPOSITORY, IN_MEMORY_CONTACT_REPOSITORY};
@@ -45,7 +48,7 @@ use crate::fixture::reset_database::{
 use crate::fixture::stories::{
     FIXTURE_STORIES, GLOBAL_INVOKABLE_SERVICE, GlobalInvokableService, SERVICE_STORY, ServiceStory,
 };
-use crate::fixture::{doctrine_events, entity, prop, text};
+use crate::fixture::{app, doctrine_events, entity, prop, text};
 
 /// A poisoned lock as the panic left it (PHP has no poisoning).
 #[expect(clippy::disallowed_methods, reason = "PHP has no lock poisoning")]
@@ -347,6 +350,13 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             Ok(ServiceObject::value(class.name, &[STORY], story))
         });
     }
+    add(registry, EXTENDED_GENERATOR, |_| {
+        Ok(ServiceObject::value(
+            EXTENDED_GENERATOR,
+            &["Faker\\Generator"],
+            Arc::new(Generator::new()),
+        ))
+    });
     add(registry, FOUNDRY_EVENT_LISTENER, |_| {
         Ok(CallableObject::new(Arc::new(FoundryEventListener)).into_value())
     });
@@ -355,6 +365,21 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             Ok(EntityObject::object(class).map_or(Value::Null, Value::Object))
         });
     }
+    for class in [
+        app::CREATE_CONTACT,
+        app::DELETE_GENERIC_MODEL,
+        app::HELLO_WORLD,
+        app::UPDATE_GENERIC_MODEL,
+    ] {
+        add(registry, class, move |_| {
+            Ok(DiServiceObject::new(class).into_value())
+        });
+    }
+    add(registry, app::UPDATE_GENERIC_MODEL_COMMAND, |arguments| {
+        app::update_generic_model_command(&argument(arguments, 0, "container"))
+            .map(|command| SharedCommand::new(command).to_value())
+            .map_err(|e| container_error(&e.into_thrown()))
+    });
     in_memory_repository(registry, IN_MEMORY_ADDRESS_REPOSITORY, ADDRESS);
     in_memory_repository(registry, IN_MEMORY_CONTACT_REPOSITORY, CONTACT);
     register_reset_database_classes(registry);

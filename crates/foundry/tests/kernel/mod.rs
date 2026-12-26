@@ -10,7 +10,7 @@
 //!
 //! The environment is upstream's `.env` with MongoDB disabled: an SQLite
 //! `DATABASE_URL` (`hasORM()`) and an empty `MONGO_URL` (`hasMongo()`), no
-//! DAMA bundle, no PHP 8.4 lazy objects.
+//! DAMA bundle, and no PHP 8.4 lazy objects but in the auto-refresh tests.
 //!
 //! The kernel builds its container at each boot (PHP keeps it in its cache
 //! directory). The project directory is a directory under the system's
@@ -18,8 +18,8 @@
 //! package (the mapping driver finds the entities by their files) and the
 //! configuration files of `tests/Fixture/config`.
 //!
-//! Not ported: `configureRoutes()` (the `App\Controller` attribute routes);
-//! no ported test makes a request.
+//! `configureRoutes()` adds the routes of the `App\Controller` attributes
+//! by name (`fixture::app`): the fixture files are empty here.
 //!
 //! Upstream: zenstruck/foundry tests/Fixture/FoundryTestKernel.php tests/Fixture/TestKernel.php tests/Fixture/ResetDatabase/ResetDatabaseTestKernel.php
 
@@ -63,6 +63,7 @@ use symfony_framework_bundle::test::{
 use symfony_http_kernel::kernel::Kernel;
 use symfony_routing::loader::configurator::RoutingConfigurator;
 
+use crate::fixture::app;
 use crate::fixture::reset_database::{DOCTRINE_MIDDLEWARE, ORM_RESETTER_DECORATOR};
 use crate::fixture::stories::{GLOBAL_INVOKABLE_SERVICE, GLOBAL_STORY};
 
@@ -250,9 +251,25 @@ fn has_mongo() -> bool {
     !env_var("MONGO_URL").is_empty()
 }
 
+/// The variable of [`use_php84_lazy_objects()`].
+pub const USE_PHP_84_LAZY_OBJECTS: &str = "USE_PHP_84_LAZY_OBJECTS";
+
 /// `FoundryTestKernel::usePHP84LazyObjects()` (PHP 8.4).
-fn use_php84_lazy_objects() -> bool {
-    !matches!(env_var("USE_PHP_84_LAZY_OBJECTS").as_str(), "" | "0")
+fn use_php84_lazy_objects(globals: &Mutex<Globals>) -> bool {
+    lock_globals(globals)
+        .env
+        .get(&Key::from(USE_PHP_84_LAZY_OBJECTS))
+        .is_some_and(Value::is_truthy)
+}
+
+/// The globals of a test.
+pub fn lock_globals(globals: &Mutex<Globals>) -> MutexGuard<'_, Globals> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a failed test leaves nothing to undo"
+    )]
+    let guard = globals.lock().unwrap_or_else(PoisonError::into_inner);
+    guard
 }
 
 /// `final class TestKernel extends FoundryTestKernel`, or
@@ -261,6 +278,8 @@ pub struct TestKernel {
     /// [`KERNEL_CLASS`] or [`RESET_DATABASE_KERNEL_CLASS`].
     class: &'static str,
     classes: Arc<ClassRegistry>,
+    /// [`use_php84_lazy_objects()`].
+    php84_lazy_objects: bool,
 }
 
 impl TestKernel {
@@ -333,6 +352,7 @@ impl TestKernel {
     /// `ResetDatabaseTestKernel::configureContainer()`, after its
     /// parent's (no migrations: `DATABASE_RESET_MODE` is `schema`).
     fn configure_reset_database_test_kernel(
+        &self,
         container: &ContainerConfigurator,
         builder: &SharedContainer,
     ) -> Result<()> {
@@ -340,7 +360,7 @@ impl TestKernel {
             "zenstruck_foundry",
             php_array![
                 "persistence" => php_array!["flush_once" => true],
-                "enable_auto_refresh_with_lazy_objects" => use_php84_lazy_objects(),
+                "enable_auto_refresh_with_lazy_objects" => self.php84_lazy_objects,
                 "global_state" => PhpArray::list([
                     Value::from(GLOBAL_STORY.name),
                     Value::from(GLOBAL_INVOKABLE_SERVICE),
@@ -403,10 +423,10 @@ const ORM_SERVICES: [&str; 16] = [
 /// The controllers and the command `TestKernel::configureContainer()`
 /// registers (the controllers tagged `controller.service_arguments`).
 const CONTROLLERS: [&str; 4] = [
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\DeleteGenericModel",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\UpdateGenericModel",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\CreateContact",
-    "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Controller\\HelloWorld",
+    app::DELETE_GENERIC_MODEL,
+    app::UPDATE_GENERIC_MODEL,
+    app::CREATE_CONTACT,
+    app::HELLO_WORLD,
 ];
 
 impl MicroKernelSubclass for TestKernel {
@@ -446,14 +466,14 @@ impl MicroKernelSubclass for TestKernel {
     ) -> Result<()> {
         self.configure_foundry_test_kernel(container, builder)?;
         if self.class == RESET_DATABASE_KERNEL_CLASS {
-            return Self::configure_reset_database_test_kernel(container, builder);
+            return self.configure_reset_database_test_kernel(container, builder);
         }
 
         container.extension(
             "zenstruck_foundry",
             php_array![
                 "persistence" => php_array!["flush_once" => true],
-                "enable_auto_refresh_with_lazy_objects" => use_php84_lazy_objects(),
+                "enable_auto_refresh_with_lazy_objects" => self.php84_lazy_objects,
                 "orm" => php_array!["reset" => php_array!["mode" => "schema"]],
             ],
             false,
@@ -486,20 +506,17 @@ impl MicroKernelSubclass for TestKernel {
                 .get_definition(class)?
                 .add_tag("controller.service_arguments", PhpArray::new());
         }
-        register(
-            builder,
-            "Zenstruck\\Foundry\\Tests\\Fixture\\App\\Command\\UpdateGenericModelCommand",
-        )?;
+        register(builder, app::UPDATE_GENERIC_MODEL_COMMAND)?;
         Ok(())
     }
 
-    /// Not ported: the `App\Controller` attribute routes.
+    /// The `App\Controller` attribute routes.
     fn configure_routes(
         &self,
         _kernel: &MicroAppKernel<Self>,
-        _routes: &RoutingConfigurator,
+        routes: &RoutingConfigurator,
     ) -> StdResult<(), ConfigError> {
-        Ok(())
+        app::routes(routes)
     }
 
     /// symfony/console is installed.
@@ -532,6 +549,7 @@ fn kernel(
         Kernel::wrap(MicroKernel::new(TestKernel {
             class,
             classes: CLASSES.clone(),
+            php84_lazy_objects: use_php84_lazy_objects(&globals),
         })),
         globals,
     )?;

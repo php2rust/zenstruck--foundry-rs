@@ -6,12 +6,14 @@
 mod array_factory_test;
 mod attribute;
 mod command;
+mod data_provider;
 mod events_test;
 mod faker;
 mod force_factories_trait_usage;
-mod in_memory;
+pub mod in_memory;
 mod object_factory_test;
 mod orm;
 pub mod persistence;
 mod reset_database;
 mod service_story_test;
+mod web_test_case;

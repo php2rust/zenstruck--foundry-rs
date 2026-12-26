@@ -23,7 +23,7 @@ use symfony_dependency_injection::argument::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::service_locator::{SERVICE_LOCATOR_CLASS, ServiceLocator};
-use symfony_event_dispatcher::dependency_injection::CallableObject;
+use symfony_event_dispatcher::dependency_injection::{CallableObject, callable_of};
 use symfony_http_kernel::services::argument;
 
 pub use self::object::ServiceObject;
@@ -40,6 +40,7 @@ use crate::object::event::HookListenerFilter;
 use crate::object::instantiator::Instantiator;
 use crate::orm::orm_v3_persistence_strategy::OrmV3PersistenceStrategy;
 use crate::orm::reset_database::schema_database_resetter::SchemaDatabaseResetter;
+use crate::persistence::persisted_objects_tracker::PersistedObjectsTracker;
 use crate::persistence::persistence_manager::PersistenceManager;
 use crate::persistence::persistence_strategy::PersistenceStrategy;
 use crate::persistence::reset_database::reset_database_manager::{
@@ -299,6 +300,16 @@ pub fn register_classes(registry: &mut ClassRegistry) {
 }
 
 fn register_events(registry: &mut ClassRegistry) {
+    add(registry, PersistedObjectsTracker::CLASS, |_arguments| {
+        // the services resetter calls refresh()
+        Ok(CallableObject::new(Arc::new(PersistedObjectsTracker))
+            .with_methods(&["refresh"], |name, _arguments| {
+                name.eq_ignore_ascii_case("refresh")
+                    .then(|| PersistedObjectsTracker.refresh().map(|()| Value::Null))
+            })
+            .into_value())
+    });
+
     add(registry, HookListenerFilter::CLASS, |arguments| {
         let class = HookListenerFilter::CLASS;
         let listener = match argument(arguments, 0, "listener") {
@@ -364,6 +375,22 @@ fn register_configuration(registry: &mut ClassRegistry) {
                     })?,
                 ),
             };
+        let persisted_objects_tracker = match argument(arguments, 7, "persistedObjectsTracker") {
+            Value::Null => None,
+            value => Some(
+                callable_of(&value)
+                    .and_then(|object| object.downcast_ref::<PersistedObjectsTracker>().copied())
+                    .ok_or_else(|| {
+                        type_error(
+                            class,
+                            7,
+                            "persistedObjectsTracker",
+                            &format!("?{}", PersistedObjectsTracker::CLASS),
+                            &value,
+                        )
+                    })?,
+            ),
+        };
         let stories =
             required::<StoryRegistry>(arguments, class, 3, "stories", StoryRegistry::CLASS)?;
         let configuration = Configuration::new(
@@ -375,7 +402,11 @@ fn register_configuration(registry: &mut ClassRegistry) {
             flush_once,
             event_dispatcher,
         )
-        .with_in_memory_repository_registry(in_memory_repository_registry);
+        .with_in_memory_repository_registry(in_memory_repository_registry)
+        .with_auto_refresh(
+            persisted_objects_tracker,
+            argument(arguments, 8, "enableAutoRefreshWithLazyObjects").is_truthy(),
+        );
         Ok(ServiceObject::value(class, &[], Arc::new(configuration)))
     });
 

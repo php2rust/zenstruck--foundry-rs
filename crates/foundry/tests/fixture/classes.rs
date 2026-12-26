@@ -58,6 +58,9 @@ pub const OTHER_ENTITY: &str =
     "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EdgeCases\\RelationshipOnInterface\\OtherEntity";
 /// `...\Entity\EntityWithUid`.
 pub const ENTITY_WITH_UID: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityWithUid";
+/// `...\Entity\EntityWithOnlyPrivateProperties`.
+pub const ENTITY_WITH_ONLY_PRIVATE_PROPERTIES: &str =
+    "Zenstruck\\Foundry\\Tests\\Fixture\\Entity\\EntityWithOnlyPrivateProperties";
 /// `Zenstruck\Foundry\Tests\Fixture\ExtendedGenerator`.
 pub const EXTENDED_GENERATOR: &str = "Zenstruck\\Foundry\\Tests\\Fixture\\ExtendedGenerator";
 
@@ -78,6 +81,7 @@ pub fn register() {
     register_relationship_on_interface();
     register_entity_with_uid();
     register_with_unique_column();
+    register_auto_refresh();
     getter(
         RELATIONSHIP_WITH_GLOBAL_ENTITY,
         "getGlobalEntity",
@@ -95,14 +99,19 @@ pub fn register() {
     super::stories::register();
 }
 
-/// `$this->$name = $value`.
+/// `$this->$name = $value`, which loads a lazy object.
 pub(super) fn set(this: &Object, name: &str, value: Value) {
+    this.initialize_lazy().expect("the object loads");
     entity(this).set(name, value);
 }
 
 /// A getter: `return $this->$property;`.
 pub(super) fn getter(class: &str, name: &str, property: &'static str) {
-    register_method(class, name, method(move |this, _| Ok(prop(this, property))));
+    register_method(
+        class,
+        name,
+        method(move |this, _| Ok(entity(this).read(property)?.unwrap_or_default())),
+    );
 }
 
 /// A setter: `$this->$property = $value;` (`void`), returning `$this`
@@ -376,6 +385,18 @@ fn register_with_unique_column() {
     );
     getter(WITH_UNIQUE_COLUMN, "getUniqueCol", "uniqueCol");
     setter(WITH_UNIQUE_COLUMN, "setUniqueCol", "uniqueCol", true);
+}
+
+/// The entities of the auto-refresh tests.
+fn register_auto_refresh() {
+    getter(ENTITY_WITH_ONLY_PRIVATE_PROPERTIES, "getId", "id");
+    getter(ENTITY_WITH_ONLY_PRIVATE_PROPERTIES, "getProp1", "prop1");
+    setter(
+        ENTITY_WITH_ONLY_PRIVATE_PROPERTIES,
+        "setProp1",
+        "prop1",
+        false,
+    );
 }
 
 fn register_tag() {

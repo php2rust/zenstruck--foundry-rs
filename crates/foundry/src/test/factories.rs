@@ -32,13 +32,20 @@ pub type ConfigurationService = dyn Fn() -> Result<Option<Value>, Thrown>;
 pub fn boot_foundry(configuration_service: impl Fn() -> Result<Option<Value>, Thrown> + 'static) {
     // integration test
     Configuration::boot(Instance::Closure(Arc::new(move || {
-        let Some(service) = configuration_service()? else {
-            return Err(logic(
-                "ZenstruckFoundryBundle is not enabled. Ensure it is added to your config/bundles.php.",
-            ));
-        };
-        configuration_of(&service)
+        kernel_configuration(&configuration_service)
     })));
+}
+
+/// The configuration of the test's container.
+pub(crate) fn kernel_configuration(
+    configuration_service: impl Fn() -> Result<Option<Value>, Thrown>,
+) -> Result<Arc<Configuration>, Thrown> {
+    let Some(service) = configuration_service()? else {
+        return Err(logic(
+            "ZenstruckFoundryBundle is not enabled. Ensure it is added to your config/bundles.php.",
+        ));
+    };
+    configuration_of(&service)
 }
 
 /// `_bootFoundry()` for a unit test.

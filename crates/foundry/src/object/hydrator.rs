@@ -16,8 +16,6 @@
 //! `(array)` cast, with PHP's mangled names) back, as
 //! symfony/polyfill-deepclone's `deepclone_hydrate()` does.
 //!
-//! Not ported either: `hydrateFromOtherObject()` (auto-refresh).
-//!
 //! Upstream: zenstruck/foundry src/Object/Hydrator.php
 
 use std::slice;
@@ -26,7 +24,7 @@ use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value};
 use php2rs_doctrine_orm::collection_object::{self as collection, ArrayCollectionObject};
 use php2rs_doctrine_orm::object::{Call, EntityObject, find_method, invoke};
 use php2rs_doctrine_orm::run_now::run_now;
-use php2rs_doctrine_persistence::php_reflection::ReflectionProperty;
+use php2rs_doctrine_persistence::php_reflection::{ReflectionProperty, class_info};
 use symfony_string::inflector::{EnglishInflector, Inflector as _};
 
 use super::property_locator;
@@ -320,6 +318,36 @@ fn is_doctrine_collection(class: &str, property: &str) -> bool {
             })
         })
         .unwrap_or(false)
+}
+
+/// `Hydrator::hydrateFromOtherObject($object, $other)`: gives `object` the
+/// value of each initialized property of `other`.
+///
+/// # Errors
+///
+/// An `InvalidArgumentException` when `other` has no such property.
+pub fn hydrate_from_other_object(object: &Object, other: &Object) -> Result<(), Thrown> {
+    let mut properties: Vec<String> = Vec::new();
+    let mut class = class_info(object.class());
+    while let Some(info) = class {
+        for property in info.properties() {
+            if !properties.iter().any(|name| name == property.name()) {
+                properties.push(property.name().to_owned());
+            }
+        }
+        class = info.parent().and_then(class_info);
+    }
+
+    for property in properties {
+        let reflection = accessible_property(other, &property)?;
+        if reflection.is_static() || !reflection.is_initialized(other.as_ref()) {
+            continue;
+        }
+
+        // `forceSet(..., catchErrors: true)`
+        let _ = force_set(object, &property, &get(other, &property)?);
+    }
+    Ok(())
 }
 
 /// `Hydrator::hydrateFromSnapshot($object, $snapshot)`: writes each

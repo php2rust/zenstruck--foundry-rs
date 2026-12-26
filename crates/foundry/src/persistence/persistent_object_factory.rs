@@ -3,8 +3,6 @@
 //! `ObjectFactory` and `Factory` is in [`crate::object_factory`] and
 //! [`crate::factory`].
 //!
-//! Not ported: auto-refresh and data providers.
-//!
 //! [`FactoryKind::PersistentObject`]: crate::factory::FactoryKind::PersistentObject
 //!
 //! Upstream: zenstruck/foundry src/Persistence/PersistentObjectFactory.php
@@ -24,6 +22,7 @@ use super::doctrine_events_scope::DoctrineEventsScope;
 use super::event;
 use super::persist_mode::PersistMode;
 use super::persistence_manager::AfterPersistCallback;
+use super::proxy_generator::wrap_factory;
 use super::relationship::RelationshipMetadata;
 use super::repository_assertions::RepositoryAssertions;
 use super::repository_decorator::RepositoryDecorator;
@@ -384,6 +383,32 @@ impl Factory {
         clone
     }
 
+    /// `withAutorefresh()`.
+    #[must_use]
+    pub fn with_autorefresh(&self) -> Self {
+        let mut clone = self.clone();
+        clone.autorefresh_enabled = Some(true);
+        clone
+    }
+
+    /// `withoutAutorefresh()`.
+    #[must_use]
+    pub fn without_autorefresh(&self) -> Self {
+        let mut clone = self.clone();
+        clone.autorefresh_enabled = Some(false);
+        clone
+    }
+
+    /// `isAutorefreshEnabled()`.
+    ///
+    /// # Errors
+    ///
+    /// What booting Foundry throws.
+    pub fn is_autorefresh_enabled(&self) -> Result<bool, Thrown> {
+        self.autorefresh_enabled
+            .map_or_else(Configuration::auto_refresh_with_lazy_objects_is_enabled, Ok)
+    }
+
     /// `notRootFactory()`.
     #[must_use]
     pub fn not_root_factory(&self) -> Self {
@@ -417,6 +442,13 @@ impl Factory {
     /// `doCreate($attributes)`.
     fn do_create(&self, attributes: Attributes) -> Result<Object, Thrown> {
         let configuration = Configuration::instance()?;
+
+        // so `throwIfCannotCreateObject()` has no case here: it is for PHP before 8.4
+        if configuration.in_a_data_provider()
+            && (self.is_persisting()? || configuration.is_in_memory_enabled())
+        {
+            return wrap_factory(self.with(attributes));
+        }
 
         let object = self.object_create(attributes)?;
 

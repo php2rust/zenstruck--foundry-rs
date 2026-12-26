@@ -5,7 +5,7 @@
 //! thread); `random_int()` (a CSPRNG in PHP) is `rand`'s thread generator,
 //! as compatibility-tools has none.
 //!
-//! Not ported: the persisted objects tracker (auto-refresh) and proxies.
+//! Not ported: proxies.
 //!
 //! zenstruck/foundry source copyright (c) Kevin Bond; distributed under MIT.
 //!
@@ -36,6 +36,13 @@ const NOT_ENOUGH_OBJECTS: &str = "Zenstruck\\Foundry\\Persistence\\Exception\\No
 pub struct RepositoryDecorator {
     class: String,
     in_memory: bool,
+}
+
+/// `Configuration::instance()->persistedObjectsTracker?->add(...$objects)`.
+fn track<'a>(objects: impl IntoIterator<Item = &'a Object>) -> Result<(), Thrown> {
+    Configuration::instance()?
+        .persisted_objects_tracker()
+        .map_or(Ok(()), |tracker| tracker.add(objects))
 }
 
 impl RepositoryDecorator {
@@ -120,7 +127,11 @@ impl RepositoryDecorator {
         {
             return self.find_one_by(criteria);
         }
-        self.inner()?.find(id)
+        let object = self.inner()?.find(id)?;
+        if let Some(object) = &object {
+            track([object])?;
+        }
+        Ok(object)
     }
 
     /// `findOrFail($id)`.
@@ -163,8 +174,11 @@ impl RepositoryDecorator {
         limit: Option<i64>,
         offset: Option<i64>,
     ) -> Result<Vec<Object>, Thrown> {
-        self.inner()?
-            .find_by(&self.normalize(criteria)?, order_by, limit, offset)
+        let objects = self
+            .inner()?
+            .find_by(&self.normalize(criteria)?, order_by, limit, offset)?;
+        track(&objects)?;
+        Ok(objects)
     }
 
     /// `findOneBy($criteria)`.

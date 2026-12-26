@@ -366,6 +366,9 @@ pub struct Factory {
     pub(crate) persist: PersistMode,
     /// `PersistentObjectFactory::$afterPersist`.
     pub(crate) after_persist: Hooks<AfterPersist>,
+    /// `PersistentObjectFactory::$autorefreshEnabled`: `None` for the
+    /// configuration's value.
+    pub(crate) autorefresh_enabled: Option<bool>,
     /// `PersistentObjectFactory::$isRootFactory`.
     pub(crate) is_root: bool,
     /// `PersistentObjectFactory::$doctrineEventsScope`.
@@ -425,6 +428,7 @@ impl Factory {
             reused_objects: Vec::new(),
             persist: PersistMode::Persist,
             after_persist: BTreeMap::new(),
+            autorefresh_enabled: None,
             is_root: true,
             doctrine_events_scope: None,
             disabled_doctrine_event_classes: None,

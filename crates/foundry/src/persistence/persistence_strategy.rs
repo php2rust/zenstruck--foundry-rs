@@ -149,6 +149,17 @@ pub trait PersistenceStrategy: Send + Sync {
         callback: &mut dyn FnMut() -> Result<Value, Thrown>,
     ) -> Result<Value, Thrown>;
 
+    /// `registerPreFlushGhostInitializer($class)`: makes the object manager
+    /// of the class load the tracked lazy ghosts before it computes its
+    /// changes.
+    ///
+    /// # Errors
+    ///
+    /// What the registry throws.
+    fn register_pre_flush_ghost_initializer(&self, _class: &str) -> Result<(), Thrown> {
+        Ok(())
+    }
+
     /// `truncate($class)`: deletes every object of the class.
     ///
     /// # Errors

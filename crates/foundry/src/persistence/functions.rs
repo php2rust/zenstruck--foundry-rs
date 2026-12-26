@@ -96,6 +96,26 @@ pub fn repository(class: &str) -> Result<RepositoryDecorator, Thrown> {
     ))
 }
 
+/// `refresh_all()`: refreshes the persistent objects that Foundry created
+/// or found and that are in use.
+///
+/// # Errors
+///
+/// A `BadMethodCallException` when auto-refresh is not enabled, or
+/// `FoundryNotBooted`.
+pub fn refresh_all() -> Result<(), Thrown> {
+    Configuration::instance()?
+        .persisted_objects_tracker()
+        .ok_or_else(|| {
+            Thrown::new(
+                "BadMethodCallException",
+                "Cannot use refresh_all() if auto refresh with lazy objects is not enabled.",
+                0,
+            )
+        })?
+        .refresh()
+}
+
 /// `disable_persisting()`.
 ///
 /// # Errors
