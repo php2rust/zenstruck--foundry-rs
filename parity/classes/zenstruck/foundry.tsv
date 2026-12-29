@@ -134,7 +134,7 @@ src/Test/ResetDatabase.php	ResetDatabase ResetDatabase CommonResetDatabase	78	po
 src/Test/UnitTestConfig.php	UnitTestConfig	36	ported	crates/foundry/src/test/unit_test_config.rs
 src/ZenstruckFoundryBundle.php	ZenstruckFoundryBundle	442	ported	crates/foundry/src/zenstruck_foundry_bundle.rs
 src/functions.php	-	36	ported	crates/foundry/src/functions.rs crates/foundry/src/lazy_value.rs
-src/symfony_console.php	-	18	n/a: the resetters call the schema tool, not the console commands	
+src/symfony_console.php	-	18	ported	crates/foundry/src/symfony_console.rs
 utils/psalm/FixCreateHelpersReturnType.php	FixCreateHelpersReturnType	88	n/a: a plug-in for a tool that reads PHP code	
 utils/psalm/FixProxyFactoryMethodsReturnType.php	FixProxyFactoryMethodsReturnType	50	n/a: a plug-in for a tool that reads PHP code	
 utils/psalm/FoundryPlugin.php	FoundryPlugin	13	n/a: a plug-in for a tool that reads PHP code	

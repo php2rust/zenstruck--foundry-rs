@@ -696,12 +696,19 @@ pub fn globals() -> Arc<Mutex<Globals>> {
     globals_with(Persistence::Orm)
 }
 
+/// Whether the database of the tests is `SQLite`.
+pub fn uses_sqlite() -> bool {
+    env::var("FOUNDRY_DATABASE_URL").is_err()
+}
+
 /// The globals of a test with these persistence layers.
 pub fn globals_with(persistence: Persistence) -> Arc<Mutex<Globals>> {
     let mut php_globals = Globals::new();
     for (name, value) in DATA["env"].as_object().expect("env") {
         let value = match name.as_str() {
             "DATABASE_URL" if !persistence.has_orm() => String::new(),
+            "DATABASE_URL" => env::var("FOUNDRY_DATABASE_URL")
+                .unwrap_or_else(|_| value.as_str().unwrap_or_default().to_owned()),
             "MONGO_URL" if persistence.has_mongo() => mongo_url(),
             _ => value.as_str().unwrap_or_default().to_owned(),
         };
