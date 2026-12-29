@@ -3,10 +3,9 @@
 //!
 //! PHP runs Doctrine's console commands (`doctrine:schema:update
 //! --force`, `doctrine:schema:drop --full-database --force`); the port
-//! calls what they call, the ORM's `SchemaTool`. Only SQLite databases
-//! are reset before the first test (PHP drops and creates the others
-//! with `doctrine:database:drop` and `doctrine:database:create`, which
-//! are not ported).
+//! calls what they call, the ORM's `SchemaTool`. Before the first test, a
+//! database that is not SQLite is dropped and created with the commands of
+//! the bundle, `doctrine:database:drop` and `doctrine:database:create`.
 //!
 //! `$inFirstTest` is a static of the PHP process: one for the Rust test
 //! process too.
@@ -23,9 +22,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fmt, fs};
 
-use php2rs_compatibility_tools::value::{Key, Thrown, Value};
-use php2rs_doctrine_dbal::Connection;
-use php2rs_doctrine_dbal::platforms::SQLitePlatform;
+use php2rs_compatibility_tools::value::{Key, PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::platforms::{PostgreSQL120Platform, PostgreSQLPlatform, SQLitePlatform};
+use php2rs_doctrine_dbal::{Connection, ParameterTypes};
+use php2rs_doctrine_doctrinebundle::command::create_database_doctrine_command::CreateDatabaseDoctrineCommand;
+use php2rs_doctrine_doctrinebundle::command::drop_database_doctrine_command::DropDatabaseDoctrineCommand;
 use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rs_doctrine_orm::exception::from_dbal;
 use php2rs_doctrine_orm::run_now::run_now;
@@ -35,10 +36,13 @@ use php2rs_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::manager_registry_object::ManagerRegistryObject;
 
-use crate::exception::not_ported;
 use crate::persistence::reset_database::resetter::{
     BeforeEachTestResetter, BeforeFirstTestResetter,
 };
+use crate::symfony_console::run_command;
+
+/// The query that closes the other connections to a PostgreSQL database.
+const TERMINATE_BACKENDS: &str = "SELECT pid, pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()";
 
 /// `BaseOrmResetter::$inFirstTest`.
 static IN_FIRST_TEST: AtomicBool = AtomicBool::new(true);
@@ -107,11 +111,11 @@ impl SchemaDatabaseResetter {
                 connection
                     .get_database_platform()
                     .await
-                    .map(|platform| platform.class() == SQLitePlatform::CLASS)
+                    .map(|platform| platform.class().to_owned())
                     .map_err(|e| from_dbal(&e))
             })?;
 
-            if database_platform {
+            if database_platform == SQLitePlatform::CLASS {
                 // we don't need to create the sqlite database - it's created when the schema is created
                 // let's only drop the .db file
                 let db_path = connection
@@ -136,9 +140,33 @@ impl SchemaDatabaseResetter {
                 continue;
             }
 
-            return Err(not_ported(
-                "Dropping and creating a database that is not SQLite (doctrine:database:drop, doctrine:database:create)",
-            ));
+            if [PostgreSQLPlatform::CLASS, PostgreSQL120Platform::CLASS]
+                .contains(&database_platform.as_str())
+            {
+                // let's drop all connections to the database to be able to drop it
+                // (`dbal:run-sql`, which can fail)
+                let _can_fail = run_now(async {
+                    Ok(connection
+                        .fetch_all_associative(
+                            TERMINATE_BACKENDS,
+                            &PhpArray::new(),
+                            &ParameterTypes::new(),
+                        )
+                        .await
+                        .map(drop))
+                })?;
+            }
+
+            run_command(
+                DropDatabaseDoctrineCommand::command(Arc::clone(&registry)),
+                &format!(
+                    "doctrine:database:drop --connection={connection_name} --force --if-exists"
+                ),
+            )?;
+            run_command(
+                CreateDatabaseDoctrineCommand::command(Arc::clone(&registry)),
+                &format!("doctrine:database:create --connection={connection_name}"),
+            )?;
         }
         Ok(())
     }

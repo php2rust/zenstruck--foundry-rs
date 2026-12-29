@@ -42,6 +42,8 @@ php2rs-doctrine-orm = { workspace = true }
 php2rs-doctrine-persistence = { workspace = true }
 php2rs-doctrine-event-manager = { workspace = true }
 php2rs-doctrine-dbal = { workspace = true }
+# doctrine:database:drop and doctrine:database:create, which reset a database.
+php2rs-doctrine-doctrinebundle = { workspace = true }
 php2rs-doctrine-mongodb-odm = { workspace = true, optional = true }
 maker-bundle = { workspace = true, optional = true }
 symfony-property-info = { workspace = true, optional = true }
@@ -51,6 +53,8 @@ php2rs-fakerphp-faker = { workspace = true }
 rand = { workspace = true }
 
 [dev-dependencies]
+# The drivers of FOUNDRY_DATABASE_URL.
+php2rs-doctrine-dbal = { workspace = true, features = ["pdo_mysql", "pdo_pgsql"] }
 php2rs-compatibility-tools = { workspace = true, features = ["hash", "value", "vectors"] }
 rstest = { workspace = true }
 serde_json = { workspace = true }

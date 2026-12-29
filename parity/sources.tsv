@@ -122,6 +122,7 @@ crates/foundry/src/story.rs	zenstruck/foundry	src/Story.php	c8a3dd53c43b00443450
 crates/foundry/src/story.rs	zenstruck/foundry	src/StoryRegistry.php	c8a3dd53c43b004434502e9274548f1d27dec33b
 crates/foundry/src/story/fixture_story_resolver.rs	zenstruck/foundry	src/Story/FixtureStoryResolver.php	c8a3dd53c43b004434502e9274548f1d27dec33b
 crates/foundry/src/story/fixture_story_resolver.rs	zenstruck/foundry	src/Story/FixtureStoryNotFound.php	c8a3dd53c43b004434502e9274548f1d27dec33b
+crates/foundry/src/symfony_console.rs	zenstruck/foundry	src/symfony_console.php	c8a3dd53c43b004434502e9274548f1d27dec33b
 crates/foundry/src/test/factories.rs	zenstruck/foundry	src/Test/Factories.php	c8a3dd53c43b004434502e9274548f1d27dec33b
 crates/foundry/src/test/reset_database.rs	zenstruck/foundry	src/Test/ResetDatabase.php	c8a3dd53c43b004434502e9274548f1d27dec33b
 crates/foundry/src/test/unit_test_config.rs	zenstruck/foundry	src/Test/UnitTestConfig.php	c8a3dd53c43b004434502e9274548f1d27dec33b

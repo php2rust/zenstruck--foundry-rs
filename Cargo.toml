@@ -56,6 +56,7 @@ maker-bundle = { package = "php2rs-rustfony-maker-bundle", version = "0.1.0", gi
 php2rs-doctrine-mongodb-odm-bundle = { version = "0.1.0", git = "https://github.com/php2rust/doctrine--DoctrineMongoDBBundle-rs", branch = "main" }
 
 doctrine-bundle = { package = "php2rust-doctrine-bundle", git = "https://github.com/php2rust/doctrine--DoctrineBundle-rs", branch = "main" }
+php2rs-doctrine-doctrinebundle = { version = "0.1.0", git = "https://github.com/php2rust/doctrine--DoctrineBundle-rs", branch = "main", default-features = false }
 
 php2rs-fakerphp-faker = { version = "0.1.0", path = "crates/faker" }
 

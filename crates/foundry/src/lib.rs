@@ -30,6 +30,7 @@ pub mod phpunit;
 mod poison;
 pub mod services;
 pub mod story;
+mod symfony_console;
 pub mod test;
 pub mod zenstruck_foundry_bundle;
 

@@ -24,6 +24,7 @@ use crate::integration::orm::edge_case::entity_manager;
 use crate::integration::persistence::generic_factory_test_case::ok;
 use crate::kernel::foundry_test::KernelTest;
 use crate::kernel::own_process::in_own_process;
+use crate::kernel::uses_sqlite;
 
 /// `ResetDatabaseWithTraitsTest` (`use Factories, ResetDatabase;`).
 fn test(class: Class) -> KernelTest {
@@ -57,8 +58,14 @@ pub fn it_generates_valid_schema(class: Class) {
         .run(&mut input, &mut output)
         .map_err(ConsoleError::into_thrown));
 
-    // Don't know why sqlite always generate those requests with the derived entity
     let command_output = output.fetch();
+    if !uses_sqlite() {
+        assert_eq!(0, exit, "Schema is not valid: {command_output}");
+        drop(test);
+        return;
+    }
+
+    // Don't know why sqlite always generate those requests with the derived entity
     assert_eq!(2, exit, "Schema is not valid: {command_output}");
     for expected in [
         "5 schema diff(s) detected",
